@@ -1,0 +1,518 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  Client,
+  EmbedBuilder,
+  GatewayIntentBits,
+  MessageFlags,
+  PermissionFlagsBits,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+} from 'discord.js';
+import { config } from './config.js';
+import { db } from './db.js';
+import { engine, toPublicMonitor, ValidationError } from './engine.js';
+import { filtersToPublic } from './lib/filters.js';
+import { formatRelativeShort, formatMoney, startOfToday } from './lib/util.js';
+import { normalizeVintedUrl } from './lib/vinted.js';
+
+const COLOR = 0x8b5cf6;
+const STATUS_LABELS = {
+  active: 'Actif',
+  paused: 'En pause',
+  scanning: 'Scan en cours',
+  error: 'Erreur',
+  setup: 'Synchronisation',
+};
+
+function truncate(value, length = 1024) {
+  const string = String(value || '');
+  return string.length > length ? `${string.slice(0, length - 1)}…` : string;
+}
+
+function dashboardRow(label = 'Ouvrir ZNK COP') {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(config.publicUrl),
+  );
+}
+
+function commandDefinitions() {
+  return [
+    new SlashCommandBuilder()
+      .setName('znk')
+      .setDescription('Radar Vinted ZNK COP')
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+      .addSubcommand((sub) =>
+        sub
+          .setName('add')
+          .setDescription('Surveiller une recherche ou un dressing Vinted')
+          .addStringOption((option) =>
+            option.setName('url').setDescription('Lien Vinted à surveiller').setRequired(true).setMaxLength(1000),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('webhook')
+              .setDescription('Webhook Discord (facultatif, sinon alerte dans ce salon)')
+              .setRequired(false)
+              .setMaxLength(500),
+          )
+          .addIntegerOption((option) =>
+            option
+              .setName('frequence')
+              .setDescription('Fréquence de vérification')
+              .setRequired(false)
+              .addChoices(
+                { name: '1 minute', value: 60 },
+                { name: '2 minutes', value: 120 },
+                { name: '5 minutes', value: 300 },
+                { name: '15 minutes', value: 900 },
+                { name: '30 minutes', value: 1800 },
+              ),
+          )
+          .addStringOption((option) =>
+            option.setName('nom').setDescription('Nom de la surveillance').setRequired(false).setMaxLength(80),
+          ),
+      )
+      .addSubcommand((sub) => sub.setName('feeds').setDescription('Voir les surveillances actives'))
+      .addSubcommand((sub) =>
+        sub
+          .setName('remove')
+          .setDescription('Supprimer une surveillance')
+          .addStringOption((option) =>
+            option
+              .setName('url')
+              .setDescription('URL de la surveillance')
+              .setRequired(true)
+              .setAutocomplete(true)
+              .setMaxLength(1000),
+          ),
+      )
+      .addSubcommand((sub) => sub.setName('latest').setDescription('Voir les dernières annonces captées'))
+      .addSubcommand((sub) =>
+        sub
+          .setName('scan')
+          .setDescription('Lancer un scan immédiat')
+          .addStringOption((option) =>
+            option
+              .setName('url')
+              .setDescription('Surveillance à scanner (toutes si vide)')
+              .setRequired(false)
+              .setAutocomplete(true)
+              .setMaxLength(1000),
+          ),
+      )
+      .addSubcommand((sub) => sub.setName('status').setDescription('État du radar et statistiques')),
+  ].map((command) => command.toJSON());
+}
+
+async function registerCommands(client) {
+  const clientId = config.discordClientId || client.application?.id || client.user?.id;
+  if (!clientId) throw new Error('DISCORD_CLIENT_ID manquant.');
+  const rest = new REST({ version: '10' }).setToken(config.discordToken);
+  const body = commandDefinitions();
+  if (config.discordGuildId) {
+    await rest.put(Routes.applicationGuildCommands(clientId, config.discordGuildId), { body });
+    console.log(`[discord] Commandes enregistrées sur la guilde ${config.discordGuildId}.`);
+  } else {
+    await rest.put(Routes.applicationCommands(clientId), { body });
+    console.log('[discord] Commandes globales enregistrées (propagation jusqu’à 1 h).');
+  }
+}
+
+function statusEmbed(monitor) {
+  const destination = monitor.webhookConfigured
+    ? `Webhook Discord ${monitor.webhookHint}`
+    : monitor.discordConfigured
+      ? 'Alerte dans le salon Discord'
+      : 'Dashboard uniquement';
+  return {
+    name: truncate(monitor.name, 256),
+    value: truncate(
+      `**${STATUS_LABELS[monitor.status] || monitor.status}** · ${monitor.intervalSeconds / 60} min · ${monitor.itemCount} annonces\n${destination}\n[Voir la recherche](${monitor.url})`,
+      1024,
+    ),
+    inline: false,
+  };
+}
+
+async function safeReply(interaction, payload) {
+  try {
+    if (interaction.replied || interaction.deferred) return await interaction.followUp(payload);
+    return await interaction.reply(payload);
+  } catch (error) {
+    console.error('[discord] Réponse impossible :', error.message);
+  }
+}
+
+function serverErrorEmbed(message) {
+  return new EmbedBuilder()
+    .setColor(0xfb7185)
+    .setTitle('Action impossible')
+    .setDescription(truncate(message, 1900))
+    .setFooter({ text: 'ZNK COP · Radar Vinted' });
+}
+
+async function handleAdd(interaction) {
+  const url = interaction.options.getString('url', true);
+  const webhook = interaction.options.getString('webhook');
+  const interval = interaction.options.getInteger('frequence') || config.defaultIntervalSeconds;
+  const name = interaction.options.getString('nom');
+  if (!interaction.guildId) {
+    return safeReply(interaction, {
+      content: 'Cette commande doit être utilisée dans un serveur Discord.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  try {
+    const monitor = engine.createMonitor(
+      {
+        url,
+        name,
+        webhookUrl: webhook,
+        intervalSeconds: interval,
+        discordChannelId: interaction.channelId,
+        notify: true,
+      },
+      { source: 'discord' },
+    );
+    const publicMonitor = toPublicMonitor(monitor, engine);
+    const embed = new EmbedBuilder()
+      .setColor(COLOR)
+      .setAuthor({ name: 'Surveillance créée' })
+      .setTitle(truncate(monitor.name, 240))
+      .setDescription(
+        'Le premier scan démarre maintenant. Les annonces déjà en ligne servent de référence : seules les prochaines déclencheront une alerte.',
+      )
+      .addFields(
+        { name: 'Fréquence', value: `Toutes les ${monitor.interval_seconds / 60} min`, inline: true },
+        {
+          name: 'Alertes',
+          value: webhook ? 'Webhook Discord' : 'Ce salon Discord',
+          inline: true,
+        },
+        { name: 'Lien', value: truncate(monitor.url, 1024) },
+      )
+      .setFooter({ text: 'ZNK COP · Radar Vinted' })
+      .setTimestamp();
+    if (publicMonitor.filters.include.length || publicMonitor.filters.maxPrice) {
+      const bits = [];
+      if (publicMonitor.filters.include.length) bits.push(`Inclut : ${publicMonitor.filters.include.join(', ')}`);
+      if (publicMonitor.filters.maxPrice) bits.push(`Prix max : ${publicMonitor.filters.maxPrice} €`);
+      embed.addFields({ name: 'Filtres', value: truncate(bits.join(' · '), 1024) });
+    }
+    return interaction.editReply({ embeds: [embed], components: [dashboardRow()] });
+  } catch (error) {
+    return interaction.editReply({ embeds: [serverErrorEmbed(error.message)] });
+  }
+}
+
+async function handleFeeds(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const monitors = db.listMonitorsWithCounts(startOfToday().toISOString());
+  const publicMonitors = monitors.map((monitor) => toPublicMonitor(monitor, engine));
+  const embed = new EmbedBuilder()
+    .setColor(COLOR)
+    .setAuthor({ name: 'Surveillances Vinted' })
+    .setTitle(`${publicMonitors.length} source${publicMonitors.length > 1 ? 's' : ''} configurée${publicMonitors.length > 1 ? 's' : ''}`)
+    .setDescription(
+      publicMonitors.length
+        ? 'Gérez vos fréquences, filtres et webhooks depuis le dashboard.'
+        : 'Aucune surveillance pour le moment. Utilisez `/znk add` pour en créer une.',
+    )
+    .setFooter({ text: 'ZNK COP · Radar Vinted' });
+
+  for (const monitor of publicMonitors.slice(0, 8)) {
+    embed.addFields(statusEmbed(monitor));
+  }
+  if (publicMonitors.length > 8) {
+    embed.addFields({ name: `+ ${publicMonitors.length - 8} autres`, value: 'Retrouvez-les sur le dashboard.' });
+  }
+  return interaction.editReply({ embeds: [embed], components: [dashboardRow('Gérer sur le dashboard')] });
+}
+
+async function handleRemove(interaction) {
+  const input = interaction.options.getString('url', true);
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  let monitor = db.getMonitor(input);
+  if (!monitor) {
+    try {
+      const normalized = normalizeVintedUrl(input);
+      monitor = db.findMonitorByUrl(normalized.url);
+    } catch {
+      monitor = null;
+    }
+  }
+  if (!monitor) {
+    return interaction.editReply({ embeds: [serverErrorEmbed('Aucune surveillance ne correspond à cette URL.')] });
+  }
+  engine.deleteMonitor(monitor.id);
+  const embed = new EmbedBuilder()
+    .setColor(COLOR)
+    .setTitle('Surveillance supprimée')
+    .setDescription(`« ${truncate(monitor.name, 200)} » ne sera plus analysée.`)
+    .setFooter({ text: 'ZNK COP · Radar Vinted' });
+  return interaction.editReply({ embeds: [embed] });
+}
+
+async function handleLatest(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const items = db.getLatestItems(5);
+  if (!items.length) {
+    return interaction.editReply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(COLOR)
+          .setTitle('Aucune annonce pour le moment')
+          .setDescription('Les premières annonces apparaîtront ici après le scan initial.')
+          .setFooter({ text: 'ZNK COP · Radar Vinted' }),
+      ],
+      components: [dashboardRow()],
+    });
+  }
+
+  const embeds = items.slice(0, 5).map((item) => {
+    const embed = new EmbedBuilder()
+      .setColor(COLOR)
+      .setTitle(truncate(item.title, 240))
+      .setURL(item.url)
+      .setDescription(
+        truncate(
+          `${formatMoney(item.price_cents, item.currency)}${item.brand ? ` · ${item.brand}` : ''}${item.size ? ` · ${item.size}` : ''}\n${item.monitor_name}`,
+          400,
+        ),
+      )
+      .setFooter({ text: `ZNK COP · ${formatRelativeShort(item.discovered_at)}` });
+    if (item.image_url) embed.setImage(item.image_url);
+    return embed;
+  });
+  return interaction.editReply({ embeds, components: [dashboardRow('Voir toutes les annonces')] });
+}
+
+async function handleScan(interaction) {
+  const input = interaction.options.getString('url');
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  let monitor = null;
+  if (input) {
+    monitor = db.getMonitor(input);
+    if (!monitor) {
+      try {
+        monitor = db.findMonitorByUrl(normalizeVintedUrl(input).url);
+      } catch {
+        monitor = null;
+      }
+    }
+    if (!monitor) {
+      return interaction.editReply({ embeds: [serverErrorEmbed('Aucune surveillance ne correspond à cette URL.')] });
+    }
+    engine.trigger(monitor.id);
+  } else {
+    const monitors = db.listMonitors().filter((row) => row.enabled);
+    for (const row of monitors) engine.trigger(row.id);
+    monitor = { name: `${monitors.length} surveillance${monitors.length > 1 ? 's' : ''}` };
+  }
+  return interaction.editReply({
+    embeds: [
+      new EmbedBuilder()
+        .setColor(COLOR)
+        .setTitle('Scan lancé')
+        .setDescription(`Analyse en cours pour **${truncate(monitor.name, 200)}**.`)
+        .setFooter({ text: 'ZNK COP · Radar Vinted' }),
+    ],
+  });
+}
+
+async function handleStatus(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const stats = db.getStats(startOfToday().toISOString());
+  const monitors = db.listMonitorsWithCounts(startOfToday().toISOString()).map((row) => toPublicMonitor(row, engine));
+  const botState = activeBotClient?.isReady() ? 'Connecté' : 'Hors ligne';
+  const embed = new EmbedBuilder()
+    .setColor(COLOR)
+    .setAuthor({ name: 'État du radar' })
+    .setTitle('ZNK COP')
+    .addFields(
+      { name: 'Annonces suivies', value: String(stats.totalItems), inline: true },
+      { name: 'Nouvelles (24 h)', value: String(stats.todayItems), inline: true },
+      { name: 'Sources actives', value: `${stats.activeMonitors} / ${stats.totalMonitors}`, inline: true },
+      { name: 'Alertes envoyées', value: String(stats.sentTotal), inline: true },
+      { name: 'En attente', value: String(stats.pendingDeliveries), inline: true },
+      { name: 'Bot', value: botState, inline: true },
+    )
+    .setFooter({ text: `Dernier scan : ${formatRelativeShort(stats.lastSuccess)} · ZNK COP` })
+    .setTimestamp();
+  if (monitors.length) {
+    const errors = monitors.filter((monitor) => monitor.status === 'error');
+    if (errors.length) {
+      embed.addFields({
+        name: 'Attention',
+        value: truncate(errors.map((monitor) => `${monitor.name} : ${monitor.lastError || 'erreur inconnue'}`).join('\n')),
+      });
+    }
+  }
+  return interaction.editReply({ embeds: [embed], components: [dashboardRow()] });
+}
+
+async function handleAutocomplete(interaction) {
+  const focused = interaction.options.getFocused(true);
+  const query = String(focused.value || '').toLowerCase();
+  const choices = db
+    .listMonitors()
+    .filter((monitor) => !query || monitor.name.toLowerCase().includes(query) || monitor.url.toLowerCase().includes(query))
+    .slice(0, 25)
+    .map((monitor) => ({ name: truncate(monitor.name, 100), value: monitor.id }));
+  await interaction.respond(choices).catch(() => {});
+}
+
+class DiscordService {
+  constructor() {
+    this.client = null;
+    this.ready = false;
+    this.starting = false;
+  }
+
+  isReady() {
+    return this.ready && Boolean(this.client?.isReady());
+  }
+
+  async start() {
+    if (!config.discordToken || this.starting) return;
+    this.starting = true;
+    const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+    this.client = client;
+    activeBotClient = client;
+
+    client.once('ready', async () => {
+      this.ready = true;
+      console.log(`[discord] Connecté en tant que ${client.user.tag}.`);
+      client.user.setPresence({
+        status: 'online',
+        activities: [{ name: 'les nouveautés Vinted', type: 3 }],
+      });
+      try {
+        await registerCommands(client);
+      } catch (error) {
+        console.error('[discord] Enregistrement des commandes impossible :', error.message);
+      }
+    });
+
+    client.on('interactionCreate', async (interaction) => {
+      try {
+        if (interaction.isAutocomplete()) {
+          await handleAutocomplete(interaction);
+          return;
+        }
+        if (!interaction.isChatInputCommand()) return;
+        if (interaction.commandName !== 'znk') return;
+
+        if (!interaction.guildId) {
+          await safeReply(interaction, {
+            content: 'Les commandes ZNK COP sont disponibles uniquement dans un serveur.',
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
+        if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+          await safeReply(interaction, {
+            content: 'Vous devez avoir la permission « Gérer le serveur » pour utiliser ZNK COP.',
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
+
+        const subcommand = interaction.options.getSubcommand();
+        if (subcommand === 'add') return await handleAdd(interaction);
+        if (subcommand === 'feeds') return await handleFeeds(interaction);
+        if (subcommand === 'remove') return await handleRemove(interaction);
+        if (subcommand === 'latest') return await handleLatest(interaction);
+        if (subcommand === 'scan') return await handleScan(interaction);
+        if (subcommand === 'status') return await handleStatus(interaction);
+      } catch (error) {
+        console.error('[discord] Interaction :', error);
+        if (error instanceof ValidationError) {
+          await safeReply(interaction, {
+            content: error.message,
+            embeds: [serverErrorEmbed(error.message)],
+            flags: MessageFlags.Ephemeral,
+          });
+        } else {
+          await safeReply(interaction, {
+            content: 'Une erreur inattendue est survenue.',
+            embeds: [serverErrorEmbed(error.message || 'Erreur inconnue')],
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+      }
+    });
+
+    client.on('error', (error) => {
+      console.error('[discord]', error.message);
+    });
+
+    try {
+      await client.login(config.discordToken);
+    } catch (error) {
+      this.ready = false;
+      this.starting = false;
+      console.error('[discord] Connexion impossible :', error.message);
+    }
+  }
+
+  async sendToChannel(channelId, payload, monitorName = '') {
+    if (!this.isReady()) throw new Error('Le bot Discord est hors ligne.');
+    let channel;
+    try {
+      channel = await this.client.channels.fetch(channelId);
+    } catch (error) {
+      const wrapped = new Error(`Salon Discord introuvable ou inaccessible (${monitorName}).`);
+      wrapped.permanent = true;
+      throw wrapped;
+    }
+    if (!channel || !channel.isTextBased()) {
+      const error = new Error('La destination Discord n’est pas un salon textuel.');
+      error.permanent = true;
+      throw error;
+    }
+    try {
+      const sent = await Promise.race([
+        channel.send({
+          embeds: payload.embeds,
+          components: payload.components,
+          allowedMentions: { parse: [] },
+        }),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Discord n’a pas répondu dans le délai imparti.')), 15000),
+        ),
+      ]);
+      return sent;
+    } catch (error) {
+      const permanentCodes = [10003, 50001, 50013];
+      if (permanentCodes.includes(error.code)) {
+        const wrapped = new Error('Le bot n’a pas les permissions d’écrire dans ce salon.');
+        wrapped.permanent = true;
+        throw wrapped;
+      }
+      throw new Error(`Envoi Discord impossible : ${error.message}`);
+    }
+  }
+
+  async stop() {
+    this.ready = false;
+    if (this.client) {
+      await this.client.destroy().catch(() => {});
+      this.client = null;
+    }
+    activeBotClient = null;
+  }
+}
+
+let activeBotClient = null;
+
+export function createDiscordService() {
+  return new DiscordService();
+}
+
+export { DiscordService };

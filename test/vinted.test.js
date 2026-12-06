@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizeVintedUrl, parsePrice, parseVintedPage } from '../src/lib/vinted.js';
+
+test('normalizeVintedUrl accepts a Vinted search and forces newest order', () => {
+  const result = normalizeVintedUrl(
+    'www.vinted.fr/catalog?search_text=jordan%204&utm_source=newsletter&referrer=home&order=',
+  );
+
+  assert.equal(result.domain, 'www.vinted.fr');
+  assert.equal(result.kind, 'search');
+  assert.equal(result.url, 'https://www.vinted.fr/catalog?search_text=jordan+4&order=newest');
+  assert.equal(result.suggestedName, 'Recherche · Jordan 4');
+});
+
+test('normalizeVintedUrl handles literal percent signs in searches', () => {
+  const result = normalizeVintedUrl('https://www.vinted.fr/catalog?search_text=100%25%20nike');
+  assert.equal(result.suggestedName, 'Recherche · 100% Nike');
+});
+
+test('normalizeVintedUrl preserves an explicit sort order', () => {
+  const result = normalizeVintedUrl('https://vinted.fr/catalog?search_text=nike&order=price_low_to_high');
+  assert.equal(result.url, 'https://www.vinted.fr/catalog?search_text=nike&order=price_low_to_high');
+});
+
+test('normalizeVintedUrl cleans tracking parameters and trailing slashes', () => {
+  const result = normalizeVintedUrl(
+    'https://www.vinted.de/catalog?search_text=levis&utm_campaign=x&fbclid=abc&gclid=def&search_id=12',
+  );
+
+  assert.equal(result.domain, 'www.vinted.de');
+  assert.equal(result.path, '/catalog');
+  assert.equal(result.url, 'https://www.vinted.de/catalog?search_text=levis&order=newest');
+});
+
+test('normalizeVintedUrl understands member closets without duplicating the label', () => {
+  const named = normalizeVintedUrl('https://www.vinted.fr/member/12345-marie-dupont');
+  assert.equal(named.suggestedName, 'Dressing · Marie Dupont');
+  assert.equal(named.kind, 'closet');
+
+  const generic = normalizeVintedUrl('https://www.vinted.fr/member/12345-dressing');
+  assert.equal(generic.suggestedName, 'Dressing');
+});
+
+test('normalizeVintedUrl understands brand pages', () => {
+  const result = normalizeVintedUrl('https://www.vinted.fr/brand/42-nike');
+  assert.equal(result.suggestedName, 'Marque · Nike');
+  assert.equal(result.kind, 'brand');
+});
+
+test('normalizeVintedUrl rejects item pages, reserved pages and other hosts', () => {
+  assert.throws(
+    () => normalizeVintedUrl('https://www.vinted.fr/items/123-nike'),
+    /pointe vers une annonce/i,
+  );
+  assert.throws(() => normalizeVintedUrl('https://www.vinted.fr/login'), /ne peut pas être surveillée/i);
+  assert.throws(() => normalizeVintedUrl('https://www.vinted.fr/'), /page d'accueil/i);
+  assert.throws(() => normalizeVintedUrl('https://example.com/catalog?search_text=nike'), /lien Vinted/i);
+  assert.throws(() => normalizeVintedUrl('not a url'), /pas valide/i);
+});
+
+test('parsePrice handles French and international formats', () => {
+  assert.deepEqual(parsePrice('25,00 €'), { cents: 2500, currency: 'EUR' });
+  assert.deepEqual(parsePrice('1 234,56 €'), { cents: 123456, currency: 'EUR' });
+  assert.deepEqual(parsePrice('1.234,56 €'), { cents: 123456, currency: 'EUR' });
+  assert.deepEqual(parsePrice('10,5 €'), { cents: 1050, currency: 'EUR' });
+  assert.deepEqual(parsePrice('12 €'), { cents: 1200, currency: 'EUR' });
+  assert.deepEqual(parsePrice('£12.99'), { cents: 1299, currency: 'GBP' });
+  assert.deepEqual(parsePrice('USD 20'), { cents: 2000, currency: 'USD' });
+  assert.deepEqual(parsePrice('12,345.67'), { cents: 1234567, currency: 'EUR' });
+  assert.deepEqual(parsePrice(''), { cents: null, currency: 'EUR' });
+  assert.deepEqual(parsePrice('Gratuit'), { cents: null, currency: 'EUR' });
+});
+
+const CARD_HTML = `
+  <div data-testid="product-item-id-123456">
+    <a data-testid="product-item-id-123456--overlay-link" href="/items/123456-nike-tee?referrer=search" title="Nike tee, M"></a>
+    <div data-testid="product-item-id-123456--image">
+      <img src="https://images1.vinted.net/t/01_123/310x430/picture.webp" alt="Nike tee, 20,00 €" />
+    </div>
+    <div data-testid="product-item-id-123456--description-title">Nike</div>
+    <div data-testid="product-item-id-123456--description-subtitle">M · Très bon état</div>
+    <div data-testid="product-item-id-123456--price-text">20,00 €</div>
+    <div data-testid="total-combined-price">22,50 €</div>
+    <div data-testid="product-item-id-123456--favourite">
+      <span data-testid="favourite-count-text">12</span>
+    </div>
+  </div>
+`;
+
+test('parseVintedPage extracts a product card', () => {
+  const html = `<!doctype html><html><head><title>Nike | Vinted</title></head><body><main>${CARD_HTML}</main></body></html>`;
+  const result = parseVintedPage(html, 'https://www.vinted.fr/catalog?search_text=nike');
+
+  assert.equal(result.pageTitle, 'Nike | Vinted');
+  assert.equal(result.items.length, 1);
+  assert.deepEqual(result.items[0], {
+    vintedId: '123456',
+    title: 'Nike tee',
+    brand: 'Nike',
+    size: 'M',
+    condition: 'Très bon état',
+    priceCents: 2000,
+    totalPriceCents: 2250,
+    currency: 'EUR',
+    imageUrl: 'https://images1.vinted.net/t/01_123/310x430/picture.webp',
+    url: 'https://www.vinted.fr/items/123456-nike-tee',
+    favouriteCount: 12,
+  });
+});
+
+test('parseVintedPage rejects challenge pages', () => {
+  assert.throws(
+    () => parseVintedPage('<html><title>Just a moment...</title><body>Vinted enable JavaScript and cookies to continue</body></html>'),
+    /vérification de sécurité/i,
+  );
+});
+
+test('parseVintedPage accepts an explicitly empty Vinted result page', () => {
+  const result = parseVintedPage(
+    '<html><head><title>Vinted</title></head><body><h1>Aucun résultat</h1><p>Essayez une autre recherche.</p></body></html>',
+  );
+  assert.deepEqual(result.items, []);
+});
+
+test('parseVintedPage rejects pages that are not Vinted search results', () => {
+  assert.throws(
+    () => parseVintedPage('<html><body><h1>Something else</h1></body></html>'),
+    /n'a pas pu être analysée/i,
+  );
+});

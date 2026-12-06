@@ -1,0 +1,360 @@
+export const $ = (selector, root = document) => root.querySelector(selector);
+export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+export const app = $('#app');
+export const boot = $('#boot-screen');
+export const authScreen = $('#auth-screen');
+export const main = $('#main-content');
+export const monitorDialog = $('#monitor-dialog');
+export const confirmDialog = $('#confirm-dialog');
+export const guideDialog = $('#guide-dialog');
+export const monitorForm = $('#monitor-form');
+export const toastStack = $('#toast-stack');
+
+export const ROUTES = {
+  '/': { key: 'overview', label: "Vue d'ensemble", title: "Vue d'ensemble" },
+  '/annonces': { key: 'listings', label: 'Annonces', title: 'Annonces captées' },
+  '/surveillances': { key: 'monitors', label: 'Surveillances', title: 'Surveillances' },
+  '/alertes': { key: 'alertes', label: 'Alertes', title: 'Alertes Discord' },
+};
+
+export const STATUS = {
+  active: { label: 'Actif', pill: 'pill-green', dot: 'green' },
+  paused: { label: 'En pause', pill: '', dot: 'idle' },
+  scanning: { label: 'Scan en cours', pill: 'pill-accent is-scanning', dot: 'accent' },
+  error: { label: 'Erreur', pill: 'pill-red', dot: 'warning' },
+  setup: { label: 'Initialisation', pill: 'pill-accent is-scanning', dot: 'accent' },
+};
+
+export const ICON = (name, className = 'icon') =>
+  `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+
+export const state = {
+  auth: { required: false, authenticated: true, version: '1.0.0' },
+  overview: null,
+  monitors: [],
+  deliveries: [],
+  deliveriesLoading: false,
+  route: '/',
+  selectedInterval: 120,
+  editingMonitor: null,
+  clearWebhook: false,
+  webhookWasConfigured: false,
+  sourceIsDiscord: false,
+  autoName: '',
+  listingRequest: 0,
+  listingLoaded: false,
+  listingFilters: { monitor: '', search: '', sort: 'recent' },
+  listingItems: [],
+  listingPage: 1,
+  listingHasMore: false,
+  listingTotal: 0,
+  listingLimit: 24,
+  listingLoading: false,
+  newListings: 0,
+  liveItemBuffer: [],
+  liveToastTimer: null,
+  eventSource: null,
+  sseOpen: false,
+  confirmAction: null,
+  syncTimer: null,
+  searchTimer: null,
+  countdownTimer: null,
+  relativeTimer: null,
+  pollTimer: null,
+  lastOverviewFetch: 0,
+};
+
+const numberFormat = new Intl.NumberFormat('fr-FR');
+const compactNumber = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
+const priceFormats = new Map();
+
+export function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function formatNumber(value) {
+  return numberFormat.format(Number(value) || 0);
+}
+
+export function formatCompact(value) {
+  const numeric = Number(value) || 0;
+  return numeric > 999 ? compactNumber.format(numeric) : String(numeric);
+}
+
+export function formatPrice(cents, currency = 'EUR', fallback = '—') {
+  if (cents === null || cents === undefined || Number.isNaN(Number(cents))) return fallback;
+  const key = currency || 'EUR';
+  if (!priceFormats.has(key)) {
+    try {
+      priceFormats.set(
+        key,
+        new Intl.NumberFormat('fr-FR', {
+          style: 'currency',
+          currency: key,
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        }),
+      );
+    } catch {
+      priceFormats.set(key, new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }));
+    }
+  }
+  try {
+    return priceFormats.get(key).format(Number(cents) / 100);
+  } catch {
+    return fallback;
+  }
+}
+
+export function formatDateEyebrow(date = new Date()) {
+  return new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: 'short' })
+    .format(date)
+    .replace(/\./g, '')
+    .toUpperCase();
+}
+
+export function formatDateTime(iso) {
+  if (!iso) return '—';
+  try {
+    return new Intl.DateTimeFormat('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+      .format(new Date(iso))
+      .replace('.', '');
+  } catch {
+    return '—';
+  }
+}
+
+export function relativeTime(iso) {
+  if (!iso) return '—';
+  const timestamp = new Date(iso).getTime();
+  if (!Number.isFinite(timestamp)) return '—';
+  const delta = Math.max(0, Date.now() - timestamp);
+  if (delta < 45_000) return "à l'instant";
+  const minutes = Math.floor(delta / 60_000);
+  if (minutes < 60) return `il y a ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `il y a ${hours} h`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'hier';
+  if (days < 30) return `il y a ${days} j`;
+  return formatDateTime(iso);
+}
+
+export function nextScanLabel(iso, status) {
+  if (!iso) return '—';
+  if (status === 'paused') return 'En pause';
+  if (status === 'scanning') return 'En cours';
+  const delta = new Date(iso).getTime() - Date.now();
+  if (!Number.isFinite(delta)) return '—';
+  if (delta <= 0) return 'Imminent';
+  const seconds = Math.ceil(delta / 1000);
+  if (seconds < 60) return `Dans ${seconds} s`;
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return `Dans ${minutes} min`;
+  return `Dans ${Math.ceil(minutes / 60)} h`;
+}
+
+export function plural(count, singular, pluralValue = `${singular}s`) {
+  return Number(count) > 1 ? pluralValue : singular;
+}
+
+export function shortDomain(value) {
+  try {
+    const url = new URL(value);
+    return url.hostname.replace(/^www\./, '');
+  } catch {
+    return String(value || '').replace(/^www\./, '');
+  }
+}
+
+export function monitorPath(value) {
+  try {
+    const url = new URL(value);
+    const query = url.searchParams.get('search_text');
+    if (query) return `${url.hostname.replace(/^www\./, '')} · « ${query} »`;
+    return `${url.hostname.replace(/^www\./, '')}${url.pathname === '/' ? '' : url.pathname}`;
+  } catch {
+    return String(value || '');
+  }
+}
+
+export function monitorStatus(monitor) {
+  return STATUS[monitor.status] || STATUS.active;
+}
+
+export function destinationLabel(monitor) {
+  if (monitor.webhookConfigured) return `Webhook ${monitor.webhookHint || 'configuré'}`;
+  if (monitor.discordConfigured) return 'Salon Discord';
+  return 'Dashboard uniquement';
+}
+
+export function filtersSummary(filters) {
+  if (!filters) return '';
+  const parts = [];
+  if (filters.include?.length) parts.push(`+ ${filters.include.join(', ')}`);
+  if (filters.exclude?.length) parts.push(`− ${filters.exclude.join(', ')}`);
+  if (filters.minPrice !== null && filters.minPrice !== undefined) parts.push(`dès ${filters.minPrice} €`);
+  if (filters.maxPrice !== null && filters.maxPrice !== undefined) parts.push(`max ${filters.maxPrice} €`);
+  return parts.join(' · ');
+}
+
+export function statusPill(monitor) {
+  const meta = monitorStatus(monitor);
+  return `<span class="pill status-pill ${meta.pill}"><span class="status-pill-dot"></span>${esc(meta.label)}</span>`;
+}
+
+export function emptyState({ icon = 'radar', title, copy, action = '', secondary = '' }) {
+  return `
+    <div class="empty-state">
+      <div class="empty-icon">${ICON(icon)}</div>
+      <h3>${esc(title)}</h3>
+      <p>${esc(copy)}</p>
+      ${action || secondary ? `<div class="empty-actions">${action}${secondary}</div>` : ''}
+    </div>
+  `;
+}
+
+export function itemCard(item, { compact = false, arriving = false } = {}) {
+  const title = item.title || 'Annonce Vinted';
+  const monitorName = item.monitor?.name || 'Surveillance';
+  const meta = [];
+  if (item.brand) meta.push(item.brand);
+  if (item.size) meta.push(`Taille ${item.size}`);
+  if (item.condition) meta.push(item.condition);
+  const image = item.imageUrl
+    ? `<img src="${esc(item.imageUrl)}" alt="${esc(title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
+    : '';
+  return `
+    <article class="listing-card${arriving ? ' is-arriving' : ''}${compact ? ' is-compact' : ''}" data-item-id="${item.id}">
+      <a class="listing-media" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Voir ${esc(title)} sur Vinted">
+        <div class="listing-image-fallback">${ICON('tag')}<span>Image indisponible</span></div>
+        ${image}
+        ${item.isNew ? `<span class="badge-new"><span class="live-dot"></span>Nouveau</span>` : ''}
+        ${item.favouriteCount ? `<span class="listing-fav">${ICON('heart')}${formatCompact(item.favouriteCount)}</span>` : ''}
+        <span class="listing-source">${esc(monitorName)}</span>
+      </a>
+      <div class="listing-body">
+        <div class="listing-heading">
+          <h3 class="listing-title" title="${esc(title)}">${esc(title)}</h3>
+          <span class="listing-price">${formatPrice(item.priceCents, item.currency)}</span>
+        </div>
+        <div class="listing-meta">
+          ${meta
+            .slice(0, 2)
+            .map((value, index) => `${index ? '<span class="meta-separator"></span>' : ''}<span>${esc(value)}</span>`)
+            .join('')}
+        </div>
+        <div class="listing-foot">
+          <span class="listing-domain">${esc(shortDomain(item.url))}</span>
+          <a class="listing-open" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">
+            Ouvrir ${ICON('arrow-up-right')}
+          </a>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+export async function api(path, { method = 'GET', body, headers = {}, authAware = true } = {}) {
+  const requestHeaders = { accept: 'application/json', ...headers };
+  if (method !== 'GET') {
+    requestHeaders['x-znk-client'] = 'dashboard';
+    if (body !== undefined) requestHeaders['content-type'] = 'application/json';
+  }
+  const options = { method, headers: requestHeaders, credentials: 'same-origin' };
+  if (body !== undefined) options.body = JSON.stringify(body);
+
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error('Connexion impossible. Vérifiez votre réseau puis réessayez.');
+  }
+
+  let data = null;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    data = await response.json().catch(() => null);
+  }
+
+  if (response.status === 401 && authAware) {
+    showLogin();
+    const error = new Error('Votre session a expiré. Reconnectez-vous.');
+    error.code = 'AUTH_REQUIRED';
+    throw error;
+  }
+  if (!response.ok) {
+    const error = new Error(data?.error || `La requête a échoué (${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export function toast({ title, message = '', type = 'info', duration = 4200 } = {}) {
+  if (!toastStack) return;
+  const icon = type === 'success' ? 'check' : type === 'error' ? 'alert' : type === 'live' ? 'zap' : 'bell';
+  const element = document.createElement('div');
+  element.className = `toast is-${type}`;
+  element.innerHTML = `
+    <span class="toast-icon">${ICON(icon)}</span>
+    <div class="toast-copy">
+      <strong>${esc(title)}</strong>
+      ${message ? `<span>${esc(message)}</span>` : ''}
+    </div>
+    <button class="toast-close" type="button" aria-label="Fermer">${ICON('x')}</button>
+  `;
+  const remove = () => {
+    if (!element.isConnected) return;
+    element.classList.add('is-leaving');
+    setTimeout(() => element.remove(), 220);
+  };
+  element.querySelector('.toast-close').addEventListener('click', remove);
+  toastStack.appendChild(element);
+  const removeTimer = setTimeout(remove, duration);
+  element.addEventListener('mouseenter', () => clearTimeout(removeTimer));
+  while (toastStack.children.length > 4) toastStack.firstElementChild.remove();
+}
+
+export function showLogin() {
+  if (state.eventSource) {
+    state.eventSource.close();
+    state.eventSource = null;
+  }
+  if (app) app.hidden = true;
+  if (authScreen) authScreen.hidden = false;
+  hideBoot();
+  document.body.classList.add('is-login');
+  setTimeout(() => $('#login-password')?.focus(), 80);
+}
+
+export function hideBoot() {
+  if (!boot) return;
+  boot.classList.add('is-leaving');
+  setTimeout(() => boot.remove(), 380);
+}
+
+export function routeInfo() {
+  const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  return { path: ROUTES[path] ? path : '/', ...(ROUTES[path] || ROUTES['/']) };
+}
+
+export function isEditableElement() {
+  const active = document.activeElement;
+  return active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
+}
+
+export function dialogIsOpen() {
+  return Boolean(document.querySelector('dialog[open]'));
+}

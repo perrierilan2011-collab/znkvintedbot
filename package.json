@@ -1,0 +1,23 @@
+{
+  "name": "znk-cop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ZNK COP — radar Vinted et alertes Discord",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.1.2",
+    "compression": "^1.8.1",
+    "discord.js": "^14.24.2",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0"
+  }
+}
