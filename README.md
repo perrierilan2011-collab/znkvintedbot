@@ -45,7 +45,7 @@ npm test      # tests du parseur, des filtres et des utilitaires
 | Variable | Obligatoire | Rôle |
 | --- | --- | --- |
 | `PORT` | Non | Port HTTP. Railway le fournit automatiquement. |
-| `PUBLIC_URL` | Recommandé | URL publique complète, utilisée dans les boutons Discord. |
+| `PUBLIC_URL` | Recommandé | URL publique complète, utilisée dans les boutons Discord. Détectée automatiquement sur Railway via `RAILWAY_PUBLIC_DOMAIN` si elle est absente. |
 | `DATA_DIR` | Recommandé | Dossier SQLite. Sur Railway : `/data` avec un volume. |
 | `DASHBOARD_PASSWORD` | Recommandé | Active la protection par mot de passe. |
 | `SESSION_SECRET` | Recommandé | Secret de signature des sessions. |
