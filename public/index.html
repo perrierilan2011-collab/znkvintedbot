@@ -306,6 +306,24 @@
               </div>
             </div>
 
+            <div class="form-field">
+              <label class="field-label" for="monitor-max-age">Âge maximum de l'annonce</label>
+              <div class="select-field">
+                <select id="monitor-max-age" name="maxAgeHours">
+                  <option value="0">Toutes les annonces</option>
+                  <option value="1">1 heure maximum</option>
+                  <option value="6">6 heures maximum</option>
+                  <option value="24">24 heures maximum</option>
+                  <option value="72">3 jours maximum</option>
+                  <option value="168">7 jours maximum</option>
+                  <option value="720">30 jours maximum</option>
+                </select>
+              </div>
+              <p class="field-hint">
+                Les annonces plus anciennes restent visibles dans le dashboard, mais ne sont pas envoyées sur Discord.
+              </p>
+            </div>
+
             <div class="form-section">
               <div class="form-section-head">
                 <div>

@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeVintedUrl, parsePrice, parseVintedPage } from '../src/lib/vinted.js';
+import {
+  normalizeVintedUrl,
+  parsePrice,
+  parseVintedPage,
+  parseVintedUploadAge,
+} from '../src/lib/vinted.js';
 
 test('normalizeVintedUrl accepts a Vinted search and forces newest order', () => {
   const result = normalizeVintedUrl(
@@ -57,6 +62,39 @@ test('normalizeVintedUrl rejects item pages, reserved pages and other hosts', ()
   assert.throws(() => normalizeVintedUrl('https://www.vinted.fr/'), /page d'accueil/i);
   assert.throws(() => normalizeVintedUrl('https://example.com/catalog?search_text=nike'), /lien Vinted/i);
   assert.throws(() => normalizeVintedUrl('not a url'), /pas valide/i);
+});
+
+const AGE_HTML = (value) =>
+  `<div class="details-list__item-value" itemProp="upload_date"><span class="web_ui__Text__text">${value}</span></div>`;
+
+test('parseVintedUploadAge extracts the age shown on an item page', () => {
+  const now = Date.UTC(2026, 11, 6, 22, 0, 0);
+  const result = parseVintedUploadAge(AGE_HTML('Il y a 9 heures'), { now });
+
+  assert.equal(result.raw, 'Il y a 9 heures');
+  assert.equal(result.ageMinutes, 570);
+  assert.equal(result.ageMaxMinutes, 600);
+  assert.equal(result.uploadedAt, '2026-12-06T12:30:00.000Z');
+});
+
+test('parseVintedUploadAge understands days, weeks and other Vinted locales', () => {
+  const now = Date.UTC(2026, 11, 6, 22, 0, 0);
+  const bounds = (value) => {
+    const result = parseVintedUploadAge(AGE_HTML(value), { now });
+    return { ageMinutes: result.ageMinutes, ageMaxMinutes: result.ageMaxMinutes };
+  };
+
+  assert.deepEqual(bounds('Il y a 3 jours'), { ageMinutes: 5040, ageMaxMinutes: 5760 });
+  assert.deepEqual(bounds('Il y a une semaine'), { ageMinutes: 15120, ageMaxMinutes: 20160 });
+  assert.deepEqual(bounds('Added 2 hours ago'), { ageMinutes: 150, ageMaxMinutes: 180 });
+});
+
+test('parseVintedUploadAge falls back to an absolute date and rejects missing ages', () => {
+  const now = Date.UTC(2026, 11, 6, 22, 0, 0);
+  const result = parseVintedUploadAge(AGE_HTML('le 5 décembre 2026'), { now });
+  assert.equal(result.ageMinutes, 2040);
+  assert.equal(result.ageMaxMinutes, 3480);
+  assert.equal(parseVintedUploadAge('<html></html>', { now }), null);
 });
 
 test('parsePrice handles French and international formats', () => {

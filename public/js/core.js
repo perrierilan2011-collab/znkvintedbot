@@ -54,6 +54,7 @@ export const state = {
   newListings: 0,
   liveItemBuffer: [],
   liveToastTimer: null,
+  liveRenderTimer: null,
   eventSource: null,
   sseOpen: false,
   confirmAction: null,

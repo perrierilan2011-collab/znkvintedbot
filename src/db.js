@@ -27,6 +27,7 @@ export function initDatabase(dataDir) {
       webhook_url TEXT,
       discord_channel_id TEXT,
       notify INTEGER NOT NULL DEFAULT 1,
+      max_age_hours INTEGER NOT NULL DEFAULT 0,
       filters_json TEXT NOT NULL DEFAULT '{}',
       source TEXT NOT NULL DEFAULT 'dashboard',
       initial_sync_done INTEGER NOT NULL DEFAULT 0,
@@ -57,6 +58,8 @@ export function initDatabase(dataDir) {
       domain TEXT NOT NULL,
       favourite_count INTEGER,
       discovered_at TEXT NOT NULL,
+      posted_age_minutes INTEGER,
+      posted_at TEXT,
       is_baseline INTEGER NOT NULL DEFAULT 0,
       notification_status TEXT NOT NULL DEFAULT 'none',
       UNIQUE(monitor_id, vinted_id)
@@ -90,8 +93,19 @@ export function initDatabase(dataDir) {
     CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at DESC);
   `);
 
+  ensureColumn(database, 'monitors', 'max_age_hours', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(database, 'items', 'posted_age_minutes', 'INTEGER');
+  ensureColumn(database, 'items', 'posted_at', 'TEXT');
+
   database.prepare("UPDATE deliveries SET status = 'queued' WHERE status = 'sending'").run();
   return database;
+}
+
+function ensureColumn(conn, table, column, definition) {
+  const columns = conn.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some((entry) => entry.name === column)) {
+    conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
 }
 
 function getDb() {
@@ -125,6 +139,7 @@ export const db = {
     webhookUrl = null,
     discordChannelId = null,
     notify = true,
+    maxAgeHours = 0,
     filters = {},
     source = 'dashboard',
   }) {
@@ -133,9 +148,9 @@ export const db = {
       .prepare(
         `INSERT INTO monitors (
           id, name, url, normalized_url, domain, enabled, interval_seconds, webhook_url,
-          discord_channel_id, notify, filters_json, source, initial_sync_done, created_at,
+          discord_channel_id, notify, max_age_hours, filters_json, source, initial_sync_done, created_at,
           updated_at, next_check_at
-        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
       )
       .run(
         id,
@@ -147,6 +162,7 @@ export const db = {
         webhookUrl,
         discordChannelId,
         notify ? 1 : 0,
+        maxAgeHours,
         JSON.stringify(filters),
         source,
         now,
@@ -202,6 +218,7 @@ export const db = {
       webhookUrl: 'webhook_url',
       discordChannelId: 'discord_channel_id',
       notify: 'notify',
+      maxAgeHours: 'max_age_hours',
       filtersJson: 'filters_json',
       initialSyncDone: 'initial_sync_done',
       lastCheckedAt: 'last_checked_at',
@@ -240,8 +257,9 @@ export const db = {
     const insertItem = conn.prepare(
       `INSERT OR IGNORE INTO items (
         monitor_id, vinted_id, title, brand, size, condition, price_cents, total_price_cents,
-        currency, image_url, url, domain, favourite_count, discovered_at, is_baseline, notification_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        currency, image_url, url, domain, favourite_count, discovered_at, posted_age_minutes,
+        posted_at, is_baseline, notification_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertDelivery = conn.prepare(
       `INSERT INTO deliveries (
@@ -252,13 +270,21 @@ export const db = {
     const destinationType = monitor.webhook_url ? 'webhook' : monitor.discord_channel_id ? 'discord' : null;
     const destination = monitor.webhook_url || monitor.discord_channel_id || null;
     const shouldNotify = !baseline && Boolean(notify && monitor.notify && destinationType && destination);
+    const maxAgeMinutes = Math.max(0, Number(monitor.max_age_hours) || 0) * 60;
     const now = nowIso();
     const inserted = [];
 
     conn.exec('BEGIN IMMEDIATE');
     try {
       for (const item of items) {
-        const notificationStatus = baseline ? 'baseline' : shouldNotify ? 'queued' : 'none';
+        const ageMaxMinutes = Number.isFinite(item.ageMaxMinutes)
+          ? item.ageMaxMinutes
+          : Number.isFinite(item.postedAgeMinutes)
+            ? item.postedAgeMinutes
+            : null;
+        const withinAge = maxAgeMinutes === 0 || ageMaxMinutes === null || ageMaxMinutes <= maxAgeMinutes;
+        const notifyThisItem = shouldNotify && withinAge;
+        const notificationStatus = baseline ? 'baseline' : notifyThisItem ? 'queued' : !withinAge ? 'skipped_age' : 'none';
         const result = insertItem.run(
           monitor.id,
           item.vintedId,
@@ -274,6 +300,8 @@ export const db = {
           item.domain || monitor.domain,
           item.favouriteCount,
           now,
+          Number.isFinite(item.postedAgeMinutes) ? Math.round(item.postedAgeMinutes) : null,
+          item.postedAt || null,
           baseline ? 1 : 0,
           notificationStatus,
         );
@@ -286,7 +314,7 @@ export const db = {
             discoveredAt: now,
             notificationStatus,
           });
-          if (shouldNotify) {
+          if (notifyThisItem) {
             insertDelivery.run(monitor.id, itemId, destinationType, destination, now, now);
           }
         }

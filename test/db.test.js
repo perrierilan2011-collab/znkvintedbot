@@ -50,3 +50,56 @@ test('database stats keep baseline items out of new captures', () => {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('database age limit only queues recent listings', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-age-test-'));
+  try {
+    initDatabase(directory);
+    const monitor = db.createMonitor({
+      id: 'monitor-age-test',
+      name: 'Recherche âge',
+      url: 'https://www.vinted.fr/catalog?search_text=nike&order=newest',
+      normalizedUrl: 'https://www.vinted.fr/catalog?search_text=nike&order=newest',
+      domain: 'www.vinted.fr',
+      intervalSeconds: 60,
+      webhookUrl: 'https://discord.com/api/webhooks/123456789/token',
+      maxAgeHours: 24,
+      filters: {},
+    });
+
+    const item = (vintedId, ageMaxMinutes) => ({
+      vintedId,
+      title: `Annonce ${vintedId}`,
+      brand: 'Nike',
+      size: 'M',
+      condition: 'Bon état',
+      priceCents: 2000,
+      totalPriceCents: 2000,
+      currency: 'EUR',
+      imageUrl: 'https://images1.vinted.net/test.webp',
+      url: `https://www.vinted.fr/items/${vintedId}-test`,
+      favouriteCount: 0,
+      postedAgeMinutes: ageMaxMinutes - 30,
+      ageMaxMinutes,
+      postedAt: new Date(Date.now() - (ageMaxMinutes - 30) * 60_000).toISOString(),
+    });
+
+    const inserted = db.insertItems(monitor, [item('1', 120), item('2', 48 * 60)], {
+      baseline: false,
+      notify: true,
+    });
+
+    assert.equal(inserted.length, 2);
+    assert.equal(inserted[0].notificationStatus, 'queued');
+    assert.equal(inserted[1].notificationStatus, 'skipped_age');
+    assert.equal(db.getMonitor(monitor.id).max_age_hours, 24);
+    assert.equal(db.updateMonitor(monitor.id, { maxAgeHours: 72 }).max_age_hours, 72);
+
+    const deliveries = db.getDeliveries(10);
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0].item_title, 'Annonce 1');
+  } finally {
+    closeDatabase();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

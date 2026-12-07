@@ -56,6 +56,7 @@ function kpiCard({ label, value, unit = '', icon, detail, accent = false }) {
 function activityIcon(type) {
   const mapping = {
     items_found: 'zap',
+    items_aged: 'clock',
     baseline: 'radar',
     monitor_created: 'plus',
     monitor_updated: 'edit',
@@ -451,10 +452,21 @@ export function renderListingsPage() {
   renderNewItemsBanner();
 }
 
+function ageLimitLabel(hours) {
+  const value = Number(hours) || 0;
+  if (!value) return '';
+  if (value >= 24 && value % 24 === 0) {
+    const days = value / 24;
+    return days === 1 ? '24 h' : `${days} j`;
+  }
+  return `${value} h`;
+}
+
 function monitorCard(monitor) {
   const meta = monitorStatus(monitor);
   const filterText = filtersSummary(monitor.filters);
   const itemDestination = destinationLabel(monitor);
+  const ageLimit = ageLimitLabel(monitor.maxAgeHours);
   return `
     <article class="monitor-card${monitor.status === 'error' ? ' is-error' : ''}${!monitor.enabled ? ' is-paused' : ''}" data-monitor-card="${esc(monitor.id)}">
       <div class="monitor-head">
@@ -488,6 +500,11 @@ function monitorCard(monitor) {
           ${ICON(monitor.discordConfigured && !monitor.webhookConfigured ? 'message' : 'send')} ${esc(itemDestination)}
         </span>
         <span class="monitor-info-item">${ICON('clock')} <span data-relative="${esc(monitor.lastSuccessAt)}">${esc(relativeTime(monitor.lastSuccessAt))}</span></span>
+        ${
+          ageLimit
+            ? `<span class="monitor-info-item is-on" title="Les annonces plus anciennes ne sont pas envoyées sur Discord">${ICON('clock')} Âge max ${esc(ageLimit)}</span>`
+            : ''
+        }
         ${filterText ? `<span class="monitor-info-item is-on" title="${esc(filterText)}">${ICON('sliders')} ${esc(filterText)}</span>` : ''}
         ${monitor.source === 'discord' ? `<span class="monitor-info-item is-discord">${ICON('message')} via /znk</span>` : ''}
       </div>

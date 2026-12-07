@@ -503,6 +503,369 @@ export function parseVintedPage(html, pageUrl = 'https://www.vinted.fr/catalog')
   return { items, pageTitle, bytes: Buffer.byteLength(html) };
 }
 
+const AGE_UNITS = new Map([
+  ['seconde', 1 / 60],
+  ['secondes', 1 / 60],
+  ['second', 1 / 60],
+  ['seconds', 1 / 60],
+  ['sekunde', 1 / 60],
+  ['sekunden', 1 / 60],
+  ['segundo', 1 / 60],
+  ['segundos', 1 / 60],
+  ['secondo', 1 / 60],
+  ['secondi', 1 / 60],
+  ['seconden', 1 / 60],
+  ['minute', 1],
+  ['minutes', 1],
+  ['minuten', 1],
+  ['minuto', 1],
+  ['minutos', 1],
+  ['minuti', 1],
+  ['heure', 60],
+  ['heures', 60],
+  ['hour', 60],
+  ['hours', 60],
+  ['stunde', 60],
+  ['stunden', 60],
+  ['hora', 60],
+  ['horas', 60],
+  ['ora', 60],
+  ['ore', 60],
+  ['uur', 60],
+  ['uren', 60],
+  ['jour', 1440],
+  ['jours', 1440],
+  ['day', 1440],
+  ['days', 1440],
+  ['tag', 1440],
+  ['tage', 1440],
+  ['tagen', 1440],
+  ['dia', 1440],
+  ['dias', 1440],
+  ['giorno', 1440],
+  ['giorni', 1440],
+  ['dag', 1440],
+  ['dagen', 1440],
+  ['semaine', 10080],
+  ['semaines', 10080],
+  ['week', 10080],
+  ['weeks', 10080],
+  ['woche', 10080],
+  ['wochen', 10080],
+  ['semana', 10080],
+  ['semanas', 10080],
+  ['settimana', 10080],
+  ['settimane', 10080],
+  ['weken', 10080],
+  ['mois', 43200],
+  ['month', 43200],
+  ['months', 43200],
+  ['monat', 43200],
+  ['monate', 43200],
+  ['mes', 43200],
+  ['meses', 43200],
+  ['mese', 43200],
+  ['mesi', 43200],
+  ['maand', 43200],
+  ['maanden', 43200],
+  ['an', 525600],
+  ['ans', 525600],
+  ['annee', 525600],
+  ['annees', 525600],
+  ['year', 525600],
+  ['years', 525600],
+  ['jahr', 525600],
+  ['jahre', 525600],
+  ['ano', 525600],
+  ['anos', 525600],
+  ['anno', 525600],
+  ['anni', 525600],
+  ['jaar', 525600],
+  ['jaren', 525600],
+]);
+
+const NUMBER_WORDS = new Map([
+  ['un', 1],
+  ['une', 1],
+  ['one', 1],
+  ['a', 1],
+  ['an', 1],
+  ['ein', 1],
+  ['eine', 1],
+  ['uno', 1],
+  ['una', 1],
+  ['deux', 2],
+  ['two', 2],
+  ['zwei', 2],
+  ['dos', 2],
+  ['due', 2],
+  ['drie', 2],
+  ['trois', 3],
+  ['three', 3],
+  ['drei', 3],
+  ['tres', 3],
+  ['tre', 3],
+  ['quatre', 4],
+  ['four', 4],
+  ['vier', 4],
+  ['cuatro', 4],
+  ['quattro', 4],
+  ['cinq', 5],
+  ['five', 5],
+  ['funf', 5],
+  ['cinco', 5],
+  ['cinque', 5],
+  ['vijf', 5],
+  ['six', 6],
+  ['sechs', 6],
+  ['seis', 6],
+  ['sei', 6],
+  ['zes', 6],
+  ['sept', 7],
+  ['seven', 7],
+  ['sieben', 7],
+  ['siete', 7],
+  ['sette', 7],
+  ['zeven', 7],
+  ['huit', 8],
+  ['eight', 8],
+  ['acht', 8],
+  ['ocho', 8],
+  ['otto', 8],
+  ['neuf', 9],
+  ['nine', 9],
+  ['neun', 9],
+  ['nueve', 9],
+  ['nove', 9],
+  ['negen', 9],
+  ['dix', 10],
+  ['ten', 10],
+  ['zehn', 10],
+  ['diez', 10],
+  ['dieci', 10],
+  ['tien', 10],
+]);
+
+const MONTHS = new Map([
+  ['janvier', 1],
+  ['fevrier', 2],
+  ['mars', 3],
+  ['avril', 4],
+  ['mai', 5],
+  ['juin', 6],
+  ['juillet', 7],
+  ['aout', 8],
+  ['septembre', 9],
+  ['octobre', 10],
+  ['novembre', 11],
+  ['decembre', 12],
+  ['january', 1],
+  ['february', 2],
+  ['march', 3],
+  ['april', 4],
+  ['may', 5],
+  ['june', 6],
+  ['july', 7],
+  ['august', 8],
+  ['september', 9],
+  ['october', 10],
+  ['november', 11],
+  ['december', 12],
+  ['januar', 1],
+  ['februar', 2],
+  ['marz', 3],
+  ['juni', 6],
+  ['juli', 7],
+  ['oktober', 10],
+  ['dezember', 12],
+  ['enero', 1],
+  ['febrero', 2],
+  ['marzo', 3],
+  ['abril', 4],
+  ['mayo', 5],
+  ['junio', 6],
+  ['julio', 7],
+  ['agosto', 8],
+  ['septiembre', 9],
+  ['octubre', 10],
+  ['noviembre', 11],
+  ['diciembre', 12],
+  ['gennaio', 1],
+  ['febbraio', 2],
+  ['aprile', 4],
+  ['maggio', 5],
+  ['giugno', 6],
+  ['luglio', 7],
+  ['settembre', 9],
+  ['ottobre', 10],
+  ['dicembre', 12],
+  ['januari', 1],
+  ['februari', 2],
+  ['maart', 3],
+  ['mei', 5],
+  ['augustus', 8],
+]);
+
+const UNIT_PATTERN = [...AGE_UNITS.keys()].sort((left, right) => right.length - left.length).join('|');
+const NUMBER_PATTERN = [...NUMBER_WORDS.keys()].sort((left, right) => right.length - left.length).join('|');
+const RELATIVE_AGE_RE = new RegExp(`\\b(\\d+|${NUMBER_PATTERN})\\s+(${UNIT_PATTERN})\\b`, 'i');
+
+function normalizeAgeText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanHtmlText(value) {
+  return clean(
+    String(value || '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/\\"/g, '"'),
+  );
+}
+
+function extractUploadDateText(html) {
+  const patterns = [
+    /itemprop=["']upload_date["'][^>]*>\s*<span[^>]*>([^<]+)<\/span>/i,
+    /itemprop=["']upload_date["'][^>]*>([\s\S]{0,500}?)<\/div>/i,
+    /\\?"upload_date\\?"[\s\S]{0,300}?\\?"value\\?"\s*:\s*\\?"([^"\\]+)\\?"/i,
+  ];
+  for (const pattern of patterns) {
+    const match = html.match(pattern);
+    if (match) {
+      const value = cleanHtmlText(match[1]);
+      if (value) return value;
+    }
+  }
+  return '';
+}
+
+function parseAbsoluteAge(text, now) {
+  const normalized = normalizeAgeText(text);
+  let year;
+  let month;
+  let day;
+
+  const iso = normalized.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  const numeric = normalized.match(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/);
+  const monthName = normalized.match(
+    new RegExp(`\\b(\\d{1,2})(?:er)?\\s+(${[...MONTHS.keys()].join('|')})\\s+(\\d{4})\\b`),
+  );
+
+  if (iso) {
+    [, year, month, day] = iso;
+  } else if (numeric) {
+    [, day, month, year] = numeric;
+  } else if (monthName) {
+    [, day] = monthName;
+    month = MONTHS.get(monthName[2]);
+    year = monthName[3];
+  } else {
+    return null;
+  }
+
+  const timestamp = Date.UTC(Number(year), Number(month) - 1, Number(day), 12, 0, 0);
+  if (!Number.isFinite(timestamp)) return null;
+  const ageMinutes = Math.max(0, (now - timestamp) / 60_000);
+  return { ageMinutes, ageMaxMinutes: ageMinutes + 1440 };
+}
+
+function parseRelativeAge(text) {
+  const normalized = normalizeAgeText(text);
+
+  if (/\b(a l'instant|just now|gerade eben|ahora mismo|adesso|nu net)\b/.test(normalized)) {
+    return { ageMinutes: 0, ageMaxMinutes: 5 };
+  }
+  if (/\b(aujourd'hui|today|heute|hoy|oggi|vandaag)\b/.test(normalized)) {
+    return { ageMinutes: 720, ageMaxMinutes: 1440 };
+  }
+  if (/\b(avant-hier|day before yesterday|vorgestern|anteayer|l'altro ieri|eergisteren)\b/.test(normalized)) {
+    return { ageMinutes: 3600, ageMaxMinutes: 4320 };
+  }
+  if (/\b(hier|yesterday|gestern|ayer|ieri|gisteren)\b/.test(normalized)) {
+    return { ageMinutes: 2160, ageMaxMinutes: 2880 };
+  }
+
+  const match = normalized.match(RELATIVE_AGE_RE);
+  if (!match) return null;
+  const count = /^\d+$/.test(match[1]) ? Number(match[1]) : NUMBER_WORDS.get(match[1]);
+  const unitMinutes = AGE_UNITS.get(match[2]);
+  if (!Number.isFinite(count) || !Number.isFinite(unitMinutes)) return null;
+
+  return {
+    ageMinutes: count * unitMinutes + unitMinutes / 2,
+    ageMaxMinutes: (count + 1) * unitMinutes,
+  };
+}
+
+export function parseVintedUploadAge(html, { now = Date.now() } = {}) {
+  const text = extractUploadDateText(html);
+  if (!text) return null;
+  const parsed = parseAbsoluteAge(text, now) || parseRelativeAge(text);
+  if (!parsed) return null;
+  return {
+    raw: text,
+    ...parsed,
+    uploadedAt: new Date(now - parsed.ageMinutes * 60_000).toISOString(),
+  };
+}
+
+const itemAgeCache = new Map();
+const ITEM_AGE_CACHE_MS = 6 * 60 * 60 * 1000;
+
+export function normalizeItemUrl(input) {
+  if (typeof input !== 'string' || !input.trim()) {
+    throw new Error("L'annonce Vinted n'est pas valide.");
+  }
+  let url;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    throw new Error("L'annonce Vinted n'est pas valide.");
+  }
+  if (!isVintedHost(url.hostname) || !/^\/items\/\d+(?:[-/]|$)/.test(url.pathname)) {
+    throw new Error("L'annonce Vinted n'est pas valide.");
+  }
+  url.protocol = 'https:';
+  url.hash = '';
+  return url.toString();
+}
+
+export async function scrapeVintedItemAge(itemUrl, { now = Date.now() } = {}) {
+  const canonical = normalizeItemUrl(itemUrl);
+  const cacheKey = canonical.match(/\/items\/(\d+)/)?.[1] || canonical;
+  const cached = itemAgeCache.get(cacheKey);
+  if (cached && now - cached.fetchedAt < ITEM_AGE_CACHE_MS) {
+    const elapsed = (now - cached.fetchedAt) / 60_000;
+    const ageMinutes = cached.value.ageMinutes + elapsed;
+    const ageMaxMinutes = cached.value.ageMaxMinutes + elapsed;
+    return {
+      ...cached.value,
+      ageMinutes,
+      ageMaxMinutes,
+      uploadedAt: new Date(now - ageMinutes * 60_000).toISOString(),
+      cached: true,
+    };
+  }
+
+  const { text } = await fetchVintedPage(canonical);
+  const parsed = parseVintedUploadAge(text, { now });
+  if (!parsed) return null;
+  itemAgeCache.set(cacheKey, { fetchedAt: now, value: parsed });
+  if (itemAgeCache.size > 500) {
+    const oldestKey = itemAgeCache.keys().next().value;
+    itemAgeCache.delete(oldestKey);
+  }
+  return { ...parsed, cached: false };
+}
+
 export async function scrapeVintedPage(rawUrl, { useCache = false } = {}) {
   const normalized = normalizeVintedUrl(rawUrl);
   const cacheKey = normalized.url;
@@ -534,13 +897,17 @@ export async function scrapeVintedPage(rawUrl, { useCache = false } = {}) {
 
 export function clearScrapeCache() {
   pageCache.clear();
+  itemAgeCache.clear();
   cookieJar.clear();
 }
 
 export const vinted = {
   normalizeVintedUrl,
+  normalizeItemUrl,
   parseVintedPage,
+  parseVintedUploadAge,
   parsePrice,
+  scrapeVintedItemAge,
   scrapeVintedPage,
   isVintedHost,
 };

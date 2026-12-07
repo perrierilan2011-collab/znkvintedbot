@@ -341,9 +341,14 @@ async function loadListings({ reset = false, page = null } = {}) {
   try {
     const data = await api(`/api/items?${params.toString()}`);
     if (requestId !== state.listingRequest || state.route !== '/annonces') return;
-    state.listingItems = targetPage === 1 ? data.items : [...state.listingItems, ...data.items];
+    if (targetPage === 1) {
+      state.listingItems = data.items;
+    } else {
+      const known = new Set(state.listingItems.map((item) => item.id));
+      state.listingItems = [...state.listingItems, ...data.items.filter((item) => !known.has(item.id))];
+    }
     state.listingPage = data.page;
-    state.listingTotal = data.total;
+    state.listingTotal = Math.max(data.total, state.listingItems.length);
     state.listingHasMore = data.hasMore;
     state.listingLoaded = true;
     state.listingLoading = false;
@@ -891,6 +896,11 @@ function openMonitorDialog(monitor = null) {
   $$('#interval-segmented button').forEach((button) => {
     button.setAttribute('aria-checked', String(Number(button.dataset.interval) === state.selectedInterval));
   });
+  const maxAge = $('#monitor-max-age');
+  if (maxAge) {
+    const value = String(monitor?.maxAgeHours || 0);
+    maxAge.value = [...maxAge.options].some((option) => option.value === value) ? value : '0';
+  }
 
   const filters = monitor?.filters || {};
   $('#filter-include').value = (filters.include || []).join(', ');
@@ -966,6 +976,7 @@ async function submitMonitor(event) {
     url,
     name: name || analysis.suggestion,
     intervalSeconds: state.selectedInterval,
+    maxAgeHours: Number($('#monitor-max-age')?.value) || 0,
     notify,
     filters: { include, exclude, minPrice, maxPrice },
   };
@@ -1067,6 +1078,24 @@ function applyMonitorUpdate(monitor) {
   updateChrome();
 }
 
+function insertLiveListing(item) {
+  if (!state.listingLoaded || state.listingLoading) return;
+  if (state.listingFilters.sort !== 'recent' || state.listingFilters.search) return;
+  if (state.listingFilters.monitor && state.listingFilters.monitor !== item.monitor?.id) return;
+  const duplicate = state.listingItems.some(
+    (existing) => existing.id === item.id || (existing.vintedId && existing.vintedId === item.vintedId),
+  );
+  if (duplicate) return;
+  state.listingItems = [item, ...state.listingItems];
+  state.listingTotal += 1;
+  if (!state.liveRenderTimer) {
+    state.liveRenderTimer = setTimeout(() => {
+      state.liveRenderTimer = null;
+      updateListingsUI();
+    }, 120);
+  }
+}
+
 function onLiveItem(item) {
   if (!item) return;
   const overview = state.overview;
@@ -1079,6 +1108,7 @@ function onLiveItem(item) {
   }
   if (state.route === '/annonces') {
     state.newListings += 1;
+    insertLiveListing(item);
     renderNewItemsBanner();
   }
   state.liveItemBuffer.push(item);

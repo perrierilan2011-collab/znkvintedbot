@@ -3,10 +3,11 @@ import { config, ALLOWED_INTERVALS } from './config.js';
 import { db, nowIso } from './db.js';
 import { filtersFromDb, filtersToPublic, itemMatchesFilters, normalizeFilters } from './lib/filters.js';
 import { isDiscordChannelId, isDiscordWebhook, redactWebhook, uid } from './lib/util.js';
-import { normalizeVintedUrl, scrapeVintedPage } from './lib/vinted.js';
+import { normalizeVintedUrl, scrapeVintedItemAge, scrapeVintedPage } from './lib/vinted.js';
 import { notifications } from './notification.js';
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+const MAX_AGE_LIMIT_HOURS = 720;
 
 export class ValidationError extends Error {
   constructor(message, status = 400) {
@@ -37,6 +38,41 @@ function normalizeInterval(value, fallback) {
   return parsed;
 }
 
+function normalizeMaxAgeHours(value, fallback = 0) {
+  if (value === undefined) return fallback;
+  if (value === null || value === '') return 0;
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new ValidationError("L'âge maximum doit être un nombre d'heures positif.");
+  }
+  if (parsed > MAX_AGE_LIMIT_HOURS) {
+    throw new ValidationError(`L'âge maximum ne peut pas dépasser ${MAX_AGE_LIMIT_HOURS} heures.`);
+  }
+  return parsed;
+}
+
+function ageLimitLabel(hours) {
+  const value = Math.max(0, Number(hours) || 0);
+  if (!value) return 'toutes les annonces';
+  if (value % 24 === 0) {
+    const days = value / 24;
+    return days === 1 ? '24 h' : `${days} jours`;
+  }
+  return `${value} h`;
+}
+
+async function mapLimit(items, limit, worker) {
+  let index = 0;
+  const workers = Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {
+    while (index < items.length) {
+      const item = items[index];
+      index += 1;
+      await worker(item);
+    }
+  });
+  await Promise.all(workers);
+}
+
 function retryDelayFor(monitor, failures, error) {
   if (error?.retryAfter) {
     return Math.min(1800, Math.max(60, Number(error.retryAfter) + 5));
@@ -61,6 +97,7 @@ export function toPublicMonitor(monitor, engine = null) {
     enabled: Boolean(monitor.enabled),
     intervalSeconds: monitor.interval_seconds,
     notify: Boolean(monitor.notify),
+    maxAgeHours: Number(monitor.max_age_hours) || 0,
     webhookConfigured: Boolean(monitor.webhook_url),
     webhookHint: monitor.webhook_url ? redactWebhook(monitor.webhook_url) : null,
     discordConfigured: Boolean(monitor.discord_channel_id),
@@ -99,6 +136,8 @@ export function toPublicItem(row) {
     domain: row.domain,
     favouriteCount: row.favourite_count,
     discoveredAt: row.discovered_at,
+    postedAt: row.posted_at || null,
+    postedAgeMinutes: Number.isFinite(row.posted_age_minutes) ? row.posted_age_minutes : null,
     isBaseline: Boolean(row.is_baseline),
     notificationStatus: row.notification_status,
     isNew: !row.is_baseline && Date.now() - new Date(row.discovered_at).getTime() < TWENTY_FOUR_HOURS,
@@ -213,6 +252,7 @@ export class MonitorEngine {
     }
 
     const intervalSeconds = normalizeInterval(input.intervalSeconds, config.defaultIntervalSeconds);
+    const maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, 0);
     const webhookUrl = input.webhookUrl ? String(input.webhookUrl).trim() : null;
     if (webhookUrl && !isDiscordWebhook(webhookUrl)) {
       throw new ValidationError('Le webhook doit être une URL de webhook Discord valide.');
@@ -238,6 +278,7 @@ export class MonitorEngine {
       webhookUrl,
       discordChannelId,
       notify: input.notify !== false,
+      maxAgeHours,
       filters,
       source,
     });
@@ -259,6 +300,9 @@ export class MonitorEngine {
     }
     if (input.notify !== undefined) patch.notify = Boolean(input.notify);
     if (input.enabled !== undefined) patch.enabled = Boolean(input.enabled);
+    if (input.maxAgeHours !== undefined) {
+      patch.maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, Number(monitor.max_age_hours) || 0);
+    }
     if (input.filters !== undefined) {
       patch.filtersJson = JSON.stringify(normalizeFilters(input.filters));
     }
@@ -378,10 +422,31 @@ export class MonitorEngine {
 
         const baseline = !monitor.initial_sync_done;
         const wasEnabled = Boolean(monitor.enabled);
+        const maxAgeHours = Number(monitor.max_age_hours) || 0;
+        const canNotify =
+          wasEnabled && Boolean(monitor.notify) && Boolean(monitor.webhook_url || monitor.discord_channel_id);
+
+        if (!baseline && maxAgeHours > 0 && canNotify) {
+          const known = db.getKnownItemIds(id);
+          const candidates = matchingItems.filter((item) => !known.has(item.vintedId));
+          await mapLimit(candidates, 3, async (item) => {
+            try {
+              const age = await scrapeVintedItemAge(item.url);
+              if (!age) return;
+              item.postedAgeMinutes = age.ageMinutes;
+              item.ageMaxMinutes = age.ageMaxMinutes;
+              item.postedAt = age.uploadedAt;
+            } catch (error) {
+              console.warn(`[age:${id}] ${item.vintedId} : ${error.message}`);
+            }
+          });
+        }
+
         const inserted = db.insertItems(monitor, matchingItems, {
           baseline,
           notify: wasEnabled,
         });
+        const ageSkipped = inserted.filter((item) => item.notificationStatus === 'skipped_age').length;
 
         db.markMonitorSuccess(id, {
           durationMs: Date.now() - startedAt,
@@ -405,7 +470,14 @@ export class MonitorEngine {
             `${inserted.length} nouvelle${inserted.length > 1 ? 's' : ''} annonce${inserted.length > 1 ? 's' : ''} sur « ${fresh.name} »`,
             fresh,
           );
-          for (const item of inserted.slice(0, 20)) {
+          if (ageSkipped) {
+            db.addActivity(
+              'items_aged',
+              `${ageSkipped} annonce${ageSkipped > 1 ? 's' : ''} plus ancienne${ageSkipped > 1 ? 's' : ''} que ${ageLimitLabel(maxAgeHours)} ignorée${ageSkipped > 1 ? 's' : ''} sur « ${fresh.name} »`,
+              fresh,
+            );
+          }
+          for (const item of inserted) {
             this.emit('item:new', toPublicItem({ ...item, monitor_name: fresh.name, monitor_domain: fresh.domain }));
           }
         }
@@ -413,10 +485,11 @@ export class MonitorEngine {
         this.emit('scan:complete', {
           monitorId: id,
           found: inserted.length,
+          ignoredByAge: ageSkipped,
           totalVisible: scrape.items.length,
           baseline,
         });
-        return { inserted: inserted.length, items: matchingItems.length, baseline };
+        return { inserted: inserted.length, items: matchingItems.length, baseline, ignoredByAge: ageSkipped };
       } catch (error) {
         if (!db.getMonitor(id)) return null;
         this.recordScanFailure(id, error, checkedAt);
