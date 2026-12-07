@@ -16,26 +16,45 @@ import {
   toPublicMonitor,
   ValidationError,
 } from './engine.js';
+import {
+  actorFromSessionToken,
+  actorFromUser,
+  authRequired as authRequiredMode,
+  buildAuthorizeUrl,
+  createOAuthState,
+  createSessionToken,
+  ensureDiscordUser,
+  exchangeDiscordCode,
+  fetchDiscordProfile,
+  oauthConfigured,
+  openActor,
+  passwordActor,
+  publicUser,
+  SESSION_TTL_MS,
+  verifyOAuthState,
+} from './auth.js';
+import { buildAccess, FEATURES, featureMeta } from './features.js';
 import { filtersToPublic } from './lib/filters.js';
 import { startOfToday } from './lib/util.js';
 import { notifications } from './notification.js';
 import { clearScrapeCache } from './lib/vinted.js';
+import { persistence } from './persistence.js';
+import {
+  DEFAULT_WEBHOOK_TEMPLATE,
+  WEBHOOK_VARIABLES,
+  validateWebhookTemplate,
+} from './webhook-template.js';
 
 initDatabase(config.dataDir);
+await persistence.restore();
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-const sessionSecret =
-  config.sessionSecret ||
-  crypto
-    .createHash('sha256')
-    .update(`znk-cop::${config.dashboardPassword || 'open'}::${config.publicUrl}`)
-    .digest('hex');
-const authRequired = Boolean(config.dashboardPassword);
+const authRequired = authRequiredMode();
 const COOKIE_NAME = 'znk_session';
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const OAUTH_STATE_COOKIE = 'znk_oauth_state';
 
 const discordService = createDiscordService();
 notifications.setDiscordService(discordService);
@@ -43,38 +62,6 @@ notifications.setDiscordService(discordService);
 const loginAttempts = new Map();
 const mutationWindows = new Map();
 const activeSseClients = new Set();
-
-function sign(value) {
-  return crypto.createHmac('sha256', sessionSecret).update(value).digest('base64url');
-}
-
-function createSessionToken() {
-  const exp = Date.now() + SESSION_TTL_MS;
-  const payload = `v1.${exp}.${crypto.randomBytes(12).toString('base64url')}`;
-  return `${payload}.${sign(payload)}`;
-}
-
-function verifySessionToken(token) {
-  if (!token || typeof token !== 'string') return false;
-  const parts = token.split('.');
-  if (parts.length !== 4 || parts[0] !== 'v1') return false;
-  const payload = parts.slice(0, 3).join('.');
-  const expected = check(parts[3], sign(payload));
-  if (!expected) return false;
-  const exp = Number(parts[1]);
-  return Number.isFinite(exp) && exp > Date.now();
-}
-
-function check(left, right) {
-  try {
-    const a = Buffer.from(String(left));
-    const b = Buffer.from(String(right));
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
-  } catch {
-    return false;
-  }
-}
 
 function parseCookies(header) {
   const cookies = {};
@@ -95,17 +82,61 @@ function parseCookies(header) {
   return cookies;
 }
 
-function isAuthenticated(req) {
-  if (!authRequired) return true;
+function actorForRequest(req) {
+  if (!authRequired) return openActor();
   const token = parseCookies(req.headers.cookie)[COOKIE_NAME];
-  return verifySessionToken(token);
+  return actorFromSessionToken(token);
 }
 
 function requireAuth(req, res, next) {
-  if (!isAuthenticated(req)) {
+  req.actor = req.actor || actorForRequest(req);
+  if (!req.actor) {
     return res.status(401).json({ error: 'Authentification requise.', code: 'AUTH_REQUIRED' });
   }
   next();
+}
+
+function requireAdmin(req, res, next) {
+  req.actor = req.actor || actorForRequest(req);
+  if (!req.actor) {
+    return res.status(401).json({ error: 'Authentification requise.', code: 'AUTH_REQUIRED' });
+  }
+  if (!req.actor.isAdmin) {
+    return res.status(403).json({ error: 'Accès réservé à l’administrateur.' });
+  }
+  next();
+}
+
+function scopeOwnerId(actor) {
+  return actor?.id && !actor?.isAdmin ? actor.id : null;
+}
+
+function sessionCookieOptions(maxAge = SESSION_TTL_MS) {
+  return {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.isProduction,
+    path: '/',
+    maxAge,
+  };
+}
+
+function setSessionCookie(res, token) {
+  res.cookie(COOKIE_NAME, token, sessionCookieOptions());
+}
+
+function clearSessionCookie(res) {
+  res.clearCookie(COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.isProduction,
+    path: '/',
+  });
+}
+
+function isClientError(error) {
+  const status = Number(error?.status);
+  return Number.isInteger(status) && status >= 400 && status < 500;
 }
 
 function requireDashboardHeader(req, res, next) {
@@ -151,7 +182,14 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", 'data:', 'https://*.vinted.net', 'https://*.vinted.com'],
+        imgSrc: [
+          "'self'",
+          'data:',
+          'https://*.vinted.net',
+          'https://*.vinted.com',
+          'https://cdn.discordapp.com',
+          'https://media.discordapp.net',
+        ],
         connectSrc: ["'self'"],
         fontSrc: ["'self'"],
         objectSrc: ["'none'"],
@@ -197,16 +235,58 @@ app.get('/api/health', (req, res) => {
 });
 
 app.get('/api/auth/status', (req, res) => {
+  const actor = actorForRequest(req);
   res.json({
     required: authRequired,
-    authenticated: isAuthenticated(req),
+    authenticated: Boolean(actor),
+    oauth: oauthConfigured(),
+    password: Boolean(config.dashboardPassword),
+    user: actor,
     product: 'ZNK COP',
     version: config.version,
   });
 });
 
+app.get('/api/auth/discord', authRateLimit, (req, res) => {
+  if (!oauthConfigured()) {
+    return res.status(503).type('text').send('La connexion Discord n’est pas configurée.');
+  }
+  const state = createOAuthState();
+  res.cookie(OAUTH_STATE_COOKIE, state, sessionCookieOptions(10 * 60 * 1000));
+  res.redirect(buildAuthorizeUrl(state));
+});
+
+app.get('/api/auth/discord/callback', authRateLimit, async (req, res) => {
+  const stateCookie = parseCookies(req.headers.cookie)[OAUTH_STATE_COOKIE];
+  res.clearCookie(OAUTH_STATE_COOKIE, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.isProduction,
+    path: '/',
+  });
+  if (!oauthConfigured()) return res.redirect('/?auth=discord_unconfigured');
+  if (req.query.error) return res.redirect('/?auth=discord_denied');
+  if (!req.query.code || !req.query.state || req.query.state !== stateCookie || !verifyOAuthState(req.query.state)) {
+    return res.redirect('/?auth=discord_state');
+  }
+  try {
+    const token = await exchangeDiscordCode(req.query.code);
+    const profile = await fetchDiscordProfile(token.access_token);
+    const user = ensureDiscordUser(profile);
+    setSessionCookie(res, createSessionToken({ mode: 'discord', userId: user.id }));
+    loginAttempts.delete(req.ip || 'unknown');
+    return res.redirect('/');
+  } catch (error) {
+    console.error('[oauth]', error.message);
+    return res.redirect('/?auth=discord_error');
+  }
+});
+
 app.post('/api/auth/login', requireDashboardHeader, authRateLimit, async (req, res) => {
   if (!authRequired) return res.json({ ok: true });
+  if (!config.dashboardPassword) {
+    return res.status(400).json({ error: 'Utilisez la connexion Discord pour accéder au radar.' });
+  }
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const expected = config.dashboardPassword;
   const passwordHash = crypto.createHash('sha256').update(password).digest();
@@ -216,23 +296,12 @@ app.post('/api/auth/login', requireDashboardHeader, authRateLimit, async (req, r
     return res.status(401).json({ error: 'Mot de passe incorrect.' });
   }
   loginAttempts.delete(req.ip || 'unknown');
-  res.cookie(COOKIE_NAME, createSessionToken(), {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.isProduction,
-    path: '/',
-    maxAge: SESSION_TTL_MS,
-  });
+  setSessionCookie(res, createSessionToken({ mode: 'admin' }));
   res.json({ ok: true });
 });
 
 app.post('/api/auth/logout', requireDashboardHeader, (req, res) => {
-  res.clearCookie(COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.isProduction,
-    path: '/',
-  });
+  clearSessionCookie(res);
   res.json({ ok: true });
 });
 
@@ -252,13 +321,39 @@ function monitorResponse(monitor) {
   return toPublicMonitor(monitor, engine);
 }
 
+function canAccessMonitor(actor, monitor) {
+  if (!monitor) return false;
+  if (!actor?.id || actor.isAdmin) return true;
+  return monitor.owner_id === actor.id;
+}
+
+function accessPayload(actor) {
+  return buildAccess(actor, db.getFeatureFlags());
+}
+
+function eventMonitorId(event) {
+  if (event?.type === 'item:new') return event.payload?.monitor?.id || null;
+  if (event?.type === 'scan:complete') return event.payload?.monitorId || null;
+  return event?.payload?.id || null;
+}
+
+function canReceiveEvent(actor, event) {
+  if (!actor) return false;
+  if (!actor.id || actor.isAdmin) return true;
+  const monitorId = eventMonitorId(event);
+  if (!monitorId) return false;
+  const monitor = db.getMonitor(monitorId);
+  return Boolean(monitor && monitor.owner_id === actor.id);
+}
+
 app.get('/api/overview', (req, res) => {
   const today = startOfToday().toISOString();
-  const stats = db.getStats(today);
-  const monitors = db.listMonitorsWithCounts(today).map(monitorResponse);
-  const items = db.getLatestItems(9).map(toPublicItem);
-  const activity = db.getActivity(9).map(toPublicActivity);
-  const days = db.getItemsByDay(7);
+  const ownerId = scopeOwnerId(req.actor);
+  const stats = db.getStats(today, ownerId);
+  const monitors = db.listMonitorsWithCounts(today, ownerId).map(monitorResponse);
+  const items = db.getLatestItems(9, ownerId).map(toPublicItem);
+  const activity = db.getActivity(9, ownerId).map(toPublicActivity);
+  const days = db.getItemsByDay(7, ownerId);
   const errors = monitors.filter((monitor) => monitor.status === 'error').length;
   res.json({
     stats: {
@@ -268,6 +363,7 @@ app.get('/api/overview', (req, res) => {
       discordConfigured: Boolean(config.discordToken),
       authRequired,
     },
+    access: accessPayload(req.actor),
     monitors,
     items,
     activity,
@@ -278,12 +374,12 @@ app.get('/api/overview', (req, res) => {
 
 app.get('/api/monitors', (req, res) => {
   const today = startOfToday().toISOString();
-  res.json({ monitors: db.listMonitorsWithCounts(today).map(monitorResponse) });
+  res.json({ monitors: db.listMonitorsWithCounts(today, scopeOwnerId(req.actor)).map(monitorResponse) });
 });
 
 app.post('/api/monitors', (req, res) => {
   try {
-    const monitor = engine.createMonitor(req.body || {}, { source: 'dashboard' });
+    const monitor = engine.createMonitor(req.body || {}, { source: 'dashboard', actor: req.actor });
     res.status(201).json({ monitor: monitorResponse(db.getMonitor(monitor.id)) });
   } catch (error) {
     sendApiError(res, error);
@@ -292,7 +388,7 @@ app.post('/api/monitors', (req, res) => {
 
 app.patch('/api/monitors/:id', (req, res) => {
   try {
-    engine.updateMonitor(req.params.id, req.body || {});
+    engine.updateMonitor(req.params.id, req.body || {}, { actor: req.actor });
     res.json({ monitor: monitorResponse(db.getMonitor(req.params.id)) });
   } catch (error) {
     sendApiError(res, error);
@@ -301,7 +397,7 @@ app.patch('/api/monitors/:id', (req, res) => {
 
 app.delete('/api/monitors/:id', (req, res) => {
   try {
-    const monitor = engine.deleteMonitor(req.params.id);
+    const monitor = engine.deleteMonitor(req.params.id, { actor: req.actor });
     res.json({ ok: true, monitor: { id: monitor.id, name: monitor.name } });
   } catch (error) {
     sendApiError(res, error);
@@ -310,20 +406,31 @@ app.delete('/api/monitors/:id', (req, res) => {
 
 app.post('/api/monitors/:id/scan', (req, res) => {
   const monitor = db.getMonitor(req.params.id);
-  if (!monitor) return res.status(404).json({ error: 'Surveillance introuvable.' });
+  if (!monitor || !canAccessMonitor(req.actor, monitor)) {
+    return res.status(404).json({ error: 'Surveillance introuvable.' });
+  }
+  if (!accessPayload(req.actor).manualScan) {
+    return res.status(403).json({ error: 'Le scan manuel est réservé aux comptes VIP.' });
+  }
   if (engine.isScanning(monitor.id)) {
     return res.status(202).json({ ok: true, alreadyScanning: true });
   }
-  engine.trigger(monitor.id);
+  engine.trigger(monitor.id, { actor: req.actor });
   res.status(202).json({ ok: true });
 });
 
 app.post('/api/scan-all', (req, res) => {
-  const monitors = db.listMonitors().filter((monitor) => monitor.enabled);
+  if (!accessPayload(req.actor).manualScan) {
+    return res.status(403).json({ error: 'Le scan manuel est réservé aux comptes VIP.' });
+  }
+  const ownerId = scopeOwnerId(req.actor);
+  const monitors = db
+    .listMonitors()
+    .filter((monitor) => monitor.enabled && (!ownerId || monitor.owner_id === ownerId));
   let launched = 0;
   for (const monitor of monitors) {
     if (!engine.isScanning(monitor.id)) {
-      engine.trigger(monitor.id);
+      engine.trigger(monitor.id, { actor: req.actor });
       launched += 1;
     }
   }
@@ -332,7 +439,11 @@ app.post('/api/scan-all', (req, res) => {
 
 app.post('/api/monitors/:id/test', async (req, res) => {
   try {
-    const result = await engine.testNotification(req.params.id);
+    const monitor = db.getMonitor(req.params.id);
+    if (!monitor || !canAccessMonitor(req.actor, monitor)) {
+      return res.status(404).json({ error: 'Surveillance introuvable.' });
+    }
+    const result = await engine.testNotification(req.params.id, { actor: req.actor });
     res.json({ ok: true, destination: result.type });
   } catch (error) {
     sendApiError(res, error);
@@ -345,7 +456,14 @@ app.get('/api/items', (req, res) => {
   const sort = ['recent', 'price_asc', 'price_desc'].includes(req.query.sort) ? req.query.sort : 'recent';
   const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 80) : '';
   const monitorId = typeof req.query.monitor === 'string' ? req.query.monitor : null;
-  const { rows, total } = db.getItems({ monitorId, search, page, limit, sort });
+  const { rows, total } = db.getItems({
+    monitorId,
+    search,
+    page,
+    limit,
+    sort,
+    ownerId: scopeOwnerId(req.actor),
+  });
   res.json({
     items: rows.map(toPublicItem),
     page,
@@ -358,24 +476,122 @@ app.get('/api/items', (req, res) => {
 app.get('/api/items/:id', (req, res) => {
   const item = db.getItem(Number.parseInt(req.params.id, 10));
   if (!item) return res.status(404).json({ error: 'Annonce introuvable.' });
+  if (req.actor?.id && !req.actor.isAdmin && item.monitor_owner_id !== req.actor.id) {
+    return res.status(404).json({ error: 'Annonce introuvable.' });
+  }
   res.json({ item: toPublicItem(item) });
 });
 
 app.get('/api/activity', (req, res) => {
   const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 30));
-  res.json({ activity: db.getActivity(limit).map(toPublicActivity) });
+  res.json({ activity: db.getActivity(limit, scopeOwnerId(req.actor)).map(toPublicActivity) });
 });
 
 app.get('/api/deliveries', (req, res) => {
   const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 40));
-  res.json({ deliveries: db.getDeliveries(limit).map(toPublicDelivery) });
+  res.json({ deliveries: db.getDeliveries(limit, scopeOwnerId(req.actor)).map(toPublicDelivery) });
 });
 
 app.post('/api/deliveries/:id/retry', (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
+  const delivery = db.getDeliveries(500, scopeOwnerId(req.actor)).find((row) => row.id === id);
+  if (!delivery) return res.status(404).json({ error: 'Alerte introuvable.' });
   const changed = db.retryDelivery(id);
   if (!changed) return res.status(404).json({ error: 'Alerte introuvable ou déjà en cours.' });
   res.json({ ok: true });
+});
+
+app.get('/api/admin/overview', requireAdmin, async (req, res) => {
+  try {
+    const today = startOfToday().toISOString();
+    const flags = db.getFeatureFlags();
+    const guild = discordService.getGuildStats ? await discordService.getGuildStats() : null;
+    const memory = process.memoryUsage();
+    res.json({
+      stats: {
+        ...db.getAdminStats(today),
+        uptime: Math.round(process.uptime()),
+        memoryBytes: memory.rss,
+        heapBytes: memory.heapUsed,
+        node: process.version,
+        platform: process.platform,
+      },
+      discord: {
+        configured: Boolean(config.discordToken),
+        ready: discordService.isReady(),
+        guild,
+      },
+      persistence: persistence.status(),
+      features: FEATURES.map((feature) => ({
+        ...feature,
+        vipOnly: Boolean(flags[feature.key]),
+      })),
+      webhookTemplate: db.getWebhookTemplate(),
+      variables: WEBHOOK_VARIABLES,
+      defaultWebhookTemplate: DEFAULT_WEBHOOK_TEMPLATE,
+      days: db.getItemsByDay(7),
+      serverTime: new Date().toISOString(),
+    });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+app.get('/api/admin/users', requireAdmin, (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 80) : '';
+  const limit = Math.min(500, Math.max(1, Number.parseInt(req.query.limit, 10) || 200));
+  res.json({
+    users: db.listUsers({ search, limit }).map(publicUser),
+    total: db.countUsers(),
+  });
+});
+
+app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
+  const user = db.getUser(req.params.id);
+  if (!user) return res.status(404).json({ error: 'Compte introuvable.' });
+  if (typeof req.body?.isVip !== 'boolean') {
+    return res.status(400).json({ error: 'Le statut VIP est invalide.' });
+  }
+  const updated = db.setUserVip(user.id, req.body.isVip);
+  if (!updated) return res.status(404).json({ error: 'Compte introuvable.' });
+  db.addActivity(
+    'admin_vip',
+    `${req.body.isVip ? 'VIP activé' : 'VIP retiré'} pour ${updated.username}`,
+    null,
+    updated.id,
+  );
+  res.json({ user: publicUser(updated) });
+});
+
+app.patch('/api/admin/features', requireAdmin, (req, res) => {
+  const key = typeof req.body?.key === 'string' ? req.body.key : '';
+  if (!featureMeta(key)) return res.status(400).json({ error: 'Fonctionnalité inconnue.' });
+  if (typeof req.body?.vipOnly !== 'boolean') {
+    return res.status(400).json({ error: 'Valeur VIP invalide.' });
+  }
+  db.setFeatureVipOnly(key, req.body.vipOnly);
+  const flags = db.getFeatureFlags();
+  res.json({
+    features: FEATURES.map((feature) => ({ ...feature, vipOnly: Boolean(flags[feature.key]) })),
+  });
+});
+
+app.get('/api/admin/webhook-template', requireAdmin, (req, res) => {
+  res.json({
+    template: db.getWebhookTemplate(),
+    variables: WEBHOOK_VARIABLES,
+    defaultTemplate: DEFAULT_WEBHOOK_TEMPLATE,
+  });
+});
+
+app.put('/api/admin/webhook-template', requireAdmin, (req, res) => {
+  try {
+    const template = validateWebhookTemplate(req.body || {});
+    db.setWebhookTemplate(template);
+    res.json({ template });
+  } catch (error) {
+    sendApiError(res, error);
+  }
 });
 
 app.get('/api/events', (req, res) => {
@@ -396,7 +612,7 @@ app.get('/api/events', (req, res) => {
   heartbeat.unref?.();
 
   const onEvent = (event) => {
-    if (!client.alive) return;
+    if (!client.alive || !canReceiveEvent(req.actor, event)) return;
     res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
   };
   engine.events.on('event', onEvent);
@@ -415,7 +631,7 @@ app.use('/api', (req, res) => {
 });
 
 function sendApiError(res, error) {
-  if (error instanceof ValidationError) {
+  if (error instanceof ValidationError || isClientError(error)) {
     return res.status(error.status).json({ error: error.message });
   }
   console.error('[api]', error);
@@ -433,9 +649,14 @@ app.use(
   express.static(publicDir, {
     index: false,
     etag: true,
-    maxAge: config.isProduction ? '1h' : 0,
+    maxAge: 0,
     setHeaders(res, filePath) {
-      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+      if (filePath.endsWith('.html') || /\.(js|css)$/.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+      if (filePath.includes(`${path.sep}fonts${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
     },
   }),
 );
@@ -477,13 +698,25 @@ server.headersTimeout = 50_000;
 server.listen(config.port, '0.0.0.0', () => {
   console.log(`[znk-cop] Dashboard disponible sur http://localhost:${config.port}`);
   console.log(`[znk-cop] Stockage : ${db.path}`);
-  console.log(`[znk-cop] Authentification : ${authRequired ? 'activée' : 'ouverte (DASHBOARD_PASSWORD non défini)'}`);
+  console.log(
+    `[znk-cop] Authentification : ${
+      oauthConfigured()
+        ? 'Discord OAuth activé'
+        : authRequired
+          ? 'mot de passe activé'
+          : 'ouverte (configurez Discord OAuth ou DASHBOARD_PASSWORD)'
+    }`,
+  );
+  if (persistence.configured) {
+    console.log(`[znk-cop] Persistance Supabase : ${persistence.ready ? 'prête' : 'indisponible'}`);
+  }
   if (config.discordToken) {
     void discordService.start();
   } else {
     console.log('[discord] Bot désactivé (DISCORD_TOKEN non défini). Les webhooks restent disponibles.');
   }
   engine.start();
+  persistence.start();
 });
 
 let shuttingDown = false;
@@ -498,6 +731,7 @@ async function shutdown(signal) {
     } catch {}
   }
   await discordService.stop().catch(() => {});
+  await persistence.stop().catch(() => {});
   clearScrapeCache();
   server.close(() => {
     closeDatabase();

@@ -1,50 +1,33 @@
 import { db } from './db.js';
-import { cleanSingleLine, formatMoney, truncate } from './lib/util.js';
+import { truncate } from './lib/util.js';
+import { DEFAULT_WEBHOOK_TEMPLATE, templateToEmbed } from './webhook-template.js';
 
 const BRAND_COLOR = 0x8b5cf6;
 const MAX_ATTEMPTS = 3;
 
-export function buildItemMessage(job) {
-  const details = [];
-  if (job.brand) details.push(`Marque · ${cleanSingleLine(job.brand, 80)}`);
-  if (job.size) details.push(`Taille · ${cleanSingleLine(job.size, 40)}`);
-  if (job.condition) details.push(`État · ${cleanSingleLine(job.condition, 80)}`);
-  details.push(`Prix · ${formatMoney(job.price_cents, job.currency)}`);
-  if (job.total_price_cents && job.total_price_cents !== job.price_cents) {
-    details.push(`Protection comprise · ${formatMoney(job.total_price_cents, job.currency)}`);
-  }
-
-  const embed = {
-    author: { name: `Nouvelle annonce · ${truncate(job.monitor_name, 100)}` },
-    title: cleanSingleLine(job.title, 240) || 'Nouvelle annonce Vinted',
-    url: job.url,
-    description: details.join('\n'),
-    color: BRAND_COLOR,
-    footer: { text: 'ZNK COP · Radar Vinted' },
-    timestamp: new Date().toISOString(),
-  };
-
-  if (job.image_url) {
-    embed.image = { url: job.image_url };
+export function buildItemMessage(job, template = DEFAULT_WEBHOOK_TEMPLATE) {
+  const { rendered, embed } = templateToEmbed(template, job);
+  const components = [];
+  if (rendered.button) {
+    components.push({
+      type: 1,
+      components: [
+        {
+          type: 2,
+          style: 5,
+          label: rendered.button,
+          url: job.url,
+        },
+      ],
+    });
   }
 
   return {
     username: 'ZNK COP',
     allowed_mentions: { parse: [] },
+    ...(rendered.content ? { content: rendered.content } : {}),
     embeds: [embed],
-    components: [
-      {
-        type: 1,
-        components: [
-          {
-            type: 2,
-            style: 5,
-            label: "Voir l'annonce",
-            url: job.url,
-          },
-        ],
-      },
-    ],
+    ...(components.length ? { components } : {}),
   };
 }
 
@@ -155,6 +138,7 @@ export class NotificationService {
     this.processing = true;
     try {
       const jobs = db.getDeliveryJobs(4);
+      const template = db.getWebhookTemplate();
       for (const job of jobs) {
         if (this.stopped) break;
         db.markDeliverySending(job.delivery_id);
@@ -162,7 +146,7 @@ export class NotificationService {
           await this.sendToDestination({
             destinationType: job.destination_type,
             destination: job.destination,
-            payload: buildItemMessage(job),
+            payload: buildItemMessage(job, template),
             monitorName: job.monitor_name,
           });
           db.markDeliverySent(job.delivery_id, job.item_id);

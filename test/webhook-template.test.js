@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_WEBHOOK_TEMPLATE,
+  renderWebhookTemplate,
+  templateToEmbed,
+  templateValuesForJob,
+  validateWebhookTemplate,
+} from '../src/webhook-template.js';
+
+const job = {
+  title: 'Nike Air Max',
+  brand: 'Nike',
+  size: 'M',
+  condition: 'Très bon état',
+  price_cents: 4500,
+  total_price_cents: 4989,
+  currency: 'EUR',
+  image_url: 'https://images1.vinted.net/test.webp',
+  url: 'https://www.vinted.fr/items/123-nike-air-max',
+  monitor_name: 'Nike — taille M',
+  vinted_id: '123',
+};
+
+test('webhook template rejects unknown variables and invalid titles', () => {
+  assert.throws(() => validateWebhookTemplate({ title: '{inconnue}' }), /Variable inconnue/);
+  assert.throws(() => validateWebhookTemplate({ title: '   ' }), /titre/);
+  assert.throws(() => validateWebhookTemplate({ description: 12 }), /texte/);
+});
+
+test('webhook template fills defaults and normalizes color', () => {
+  const template = validateWebhookTemplate({ title: '{titre}', color: 'violet' });
+  assert.equal(template.title, '{titre}');
+  assert.equal(template.color, DEFAULT_WEBHOOK_TEMPLATE.color);
+  assert.equal(template.author, DEFAULT_WEBHOOK_TEMPLATE.author);
+  assert.equal(template.showImage, true);
+});
+
+test('webhook rendering replaces braces and drops empty detail lines', () => {
+  const rendered = renderWebhookTemplate(DEFAULT_WEBHOOK_TEMPLATE, job);
+  assert.match(rendered.title, /Nike Air Max/);
+  assert.match(rendered.author, /Nike — taille M/);
+  assert.match(rendered.description, /Marque · Nike/);
+  assert.match(rendered.description, /Prix · 45,00/);
+  assert.match(rendered.description, /Protection comprise · 49,89/);
+  assert.doesNotMatch(rendered.description, /\{[a-z_]+\}/);
+});
+
+test('webhook rendering removes empty priced details instead of blank labels', () => {
+  const rendered = renderWebhookTemplate(DEFAULT_WEBHOOK_TEMPLATE, {
+    ...job,
+    brand: '',
+    size: '',
+    condition: '',
+    total_price_cents: 4500,
+  });
+  assert.match(rendered.description, /Prix · 45,00/);
+  assert.doesNotMatch(rendered.description, /Marque/);
+  assert.doesNotMatch(rendered.description, /Protection comprise/);
+});
+
+test('webhook embed honors custom content, footer, button and image toggle', () => {
+  const template = validateWebhookTemplate({
+    content: '🔥 {titre}',
+    author: '{marque}',
+    title: '{titre}',
+    description: '{taille} · {etat}',
+    footer: 'ZNK COP · {surveillance}',
+    button: 'Ouvrir',
+    color: '#112233',
+    showImage: false,
+  });
+  const { rendered, embed } = templateToEmbed(template, job);
+  assert.equal(rendered.content, '🔥 Nike Air Max');
+  assert.equal(embed.color, 0x112233);
+  assert.equal(embed.author.name, 'Nike');
+  assert.equal(embed.title, 'Nike Air Max');
+  assert.equal(embed.footer.text, 'ZNK COP · Nike — taille M');
+  assert.equal(embed.image, undefined);
+});
+
+test('template values format prices and derive the domain', () => {
+  const values = templateValuesForJob(job);
+  assert.match(values.prix, /45,00/);
+  assert.match(values.prix_total, /49,89/);
+  assert.equal(values.domaine, 'www.vinted.fr');
+  assert.equal(values.id, '123');
+});

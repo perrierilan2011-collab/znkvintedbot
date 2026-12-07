@@ -5,6 +5,7 @@ import {
   ROUTES,
   formatCompact,
   formatDateEyebrow,
+  formatDateTime,
   formatInterval,
   formatNumber,
   formatPrice,
@@ -347,7 +348,7 @@ function listingsGrid() {
       action:
         state.listingFilters.search || state.listingFilters.monitor
           ? `<button class="btn btn-ghost" type="button" data-action="clear-listing-filters">${ICON('refresh')}<span>Réinitialiser</span></button>`
-          : `<button class="btn btn-quiet" type="button" data-action="scan-all">${ICON('scan')}<span>Scanner maintenant</span></button>`,
+          : `<button class="btn btn-quiet${state.access?.manualScan === false ? ' is-vip-locked' : ''}" type="button" data-action="scan-all" ${state.access?.manualScan === false ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner maintenant</span></button>`,
     });
   }
   return state.listingItems
@@ -469,6 +470,16 @@ function monitorCard(monitor) {
   const filterText = filtersSummary(monitor.filters);
   const itemDestination = destinationLabel(monitor);
   const ageLimit = ageLimitLabel(monitor.maxAgeHours);
+  const linkCount = Number(monitor.linkCount || monitor.links?.length || 1);
+  const scanBlocked = state.access?.manualScan === false;
+  const testVipBlocked = state.access?.webhookTest === false;
+  const testUnavailable = !monitor.webhookConfigured && !monitor.discordConfigured;
+  const testDisabled = testVipBlocked || testUnavailable;
+  const testTitle = testVipBlocked
+    ? 'Le test des alertes est réservé aux comptes VIP'
+    : testUnavailable
+      ? 'Ajoutez un webhook ou un salon Discord pour tester'
+      : 'Envoyer un message de test';
   return `
     <article class="monitor-card${monitor.status === 'error' ? ' is-error' : ''}${!monitor.enabled ? ' is-paused' : ''}" data-monitor-card="${esc(monitor.id)}">
       <div class="monitor-head">
@@ -480,6 +491,7 @@ function monitorCard(monitor) {
           </div>
           <a class="monitor-url" href="${esc(monitor.url)}" target="_blank" rel="noopener noreferrer" title="${esc(monitor.url)}">
             ${ICON('link')} ${esc(monitorPath(monitor.url))}
+            ${linkCount > 1 ? `<span class="monitor-link-count">+${linkCount - 1} lien${linkCount - 1 > 1 ? 's' : ''}</span>` : ''}
           </a>
         </div>
         <div class="monitor-actions-head">
@@ -516,8 +528,8 @@ function monitorCard(monitor) {
           : ''
       }
       <div class="monitor-foot">
-        <button class="btn btn-quiet" type="button" data-action="scan-monitor" data-id="${esc(monitor.id)}">${ICON('scan')}<span>Scanner</span></button>
-        <button class="btn btn-ghost${!monitor.webhookConfigured && !monitor.discordConfigured ? ' is-unavailable' : ''}" type="button" data-action="test-monitor" data-id="${esc(monitor.id)}" ${!monitor.webhookConfigured && !monitor.discordConfigured ? 'disabled title="Ajoutez un webhook pour tester"' : ''}>
+        <button class="btn btn-quiet${scanBlocked ? ' is-vip-locked' : ''}" type="button" data-action="scan-monitor" data-id="${esc(monitor.id)}" ${scanBlocked ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner</span></button>
+        <button class="btn btn-ghost${testDisabled ? ' is-unavailable' : ''}" type="button" data-action="test-monitor" data-id="${esc(monitor.id)}" ${testDisabled ? `disabled title="${testTitle}"` : ''}>
           ${ICON('send')}<span>Tester</span>
         </button>
         <span class="monitor-foot-spacer"></span>
@@ -712,6 +724,380 @@ export function renderAlertsPage() {
   `;
 }
 
+function formatBytes(value) {
+  const bytes = Number(value) || 0;
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} Go`;
+}
+
+function formatUptime(seconds) {
+  const value = Math.max(0, Number(seconds) || 0);
+  const days = Math.floor(value / 86400);
+  const hours = Math.floor((value % 86400) / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  if (days) return `${days} j ${hours} h`;
+  if (hours) return `${hours} h ${minutes} min`;
+  return `${minutes} min`;
+}
+
+function adminUserRow(user) {
+  const name = user.globalName || user.username || user.id;
+  const avatar = user.avatarUrl
+    ? `<img src="${esc(user.avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
+    : esc((name || '?').slice(0, 1).toUpperCase());
+  return `
+    <div class="admin-user-row">
+      <div class="admin-user-avatar">${avatar}</div>
+      <div class="admin-user-copy">
+        <div class="admin-user-name">
+          <strong>${esc(name)}</strong>
+          ${user.isAdmin ? '<span class="admin-badge">ADMIN</span>' : ''}
+          ${user.isVip ? `<span class="vip-badge">${ICON('crown')} VIP</span>` : ''}
+        </div>
+        <span>@${esc(user.username || user.id)} <span class="meta-separator"></span> ${esc(user.id)}</span>
+      </div>
+      <div class="admin-user-meta">
+        <span><strong>${formatNumber(user.monitorCount)}</strong> surveillance${user.monitorCount > 1 ? 's' : ''}</span>
+        <span title="${esc(formatDateTime(user.createdAt))}">Inscrit ${esc(relativeTime(user.createdAt))}</span>
+      </div>
+      <button class="btn ${user.isVip ? 'btn-ghost' : 'btn-primary'} btn-sm admin-vip-btn" type="button" data-action="toggle-vip" data-id="${esc(user.id)}" data-vip="${user.isVip ? 'true' : 'false'}">
+        ${ICON('crown')}
+        <span>${user.isVip ? 'Retirer VIP' : 'Passer VIP'}</span>
+      </button>
+    </div>
+  `;
+}
+
+export function renderAdminUsers() {
+  const root = $('#admin-user-list');
+  if (!root) return;
+  if (state.adminUsersLoading) {
+    root.innerHTML = `<div class="admin-users-loading"><span class="loader-ring"></span><span>Recherche des comptes…</span></div>`;
+    return;
+  }
+  if (!state.adminUsers.length) {
+    root.innerHTML = `<div class="activity-empty">${
+      state.adminSearch ? 'Aucun compte ne correspond à cette recherche.' : 'Aucun compte Discord enregistré pour le moment.'
+    }</div>`;
+    return;
+  }
+  root.innerHTML = state.adminUsers.map(adminUserRow).join('');
+}
+
+function featureGroupList(features = []) {
+  const groups = new Map();
+  for (const feature of features) {
+    if (!groups.has(feature.group)) groups.set(feature.group, []);
+    groups.get(feature.group).push(feature);
+  }
+  return [...groups.entries()]
+    .map(
+      ([group, items]) => `
+        <div class="feature-group">
+          <p class="feature-group-title">${esc(group)}</p>
+          ${items
+            .map(
+              (feature) => `
+              <label class="feature-row">
+                <span class="feature-copy">
+                  <strong>${esc(feature.label)}</strong>
+                  <span>${esc(feature.description)}</span>
+                </span>
+                <span class="feature-switch">
+                  <span class="feature-switch-label">${feature.vipOnly ? 'VIP' : 'LIBRE'}</span>
+                  <span class="switch">
+                    <input type="checkbox" data-feature-key="${esc(feature.key)}" ${feature.vipOnly ? 'checked' : ''} />
+                    <span class="switch-track"><span></span></span>
+                  </span>
+                </span>
+              </label>
+            `,
+            )
+            .join('')}
+        </div>
+      `,
+    )
+    .join('');
+}
+
+function variableChips(variables = []) {
+  return variables
+    .map(
+      (variable) =>
+        `<button class="variable-chip" type="button" data-action="insert-variable" data-variable="{${esc(variable.key)}}" title="${esc(variable.label)}">{${esc(variable.key)}}</button>`,
+    )
+    .join('');
+}
+
+export function renderAdminPage() {
+  if (!state.auth.user?.isAdmin && !state.access?.isAdmin) {
+    main.innerHTML = `<section class="panel">${emptyState({
+      icon: 'lock',
+      title: 'Accès administrateur requis.',
+      copy: 'Ce panel est réservé au compte Discord défini dans ADMIN_DISCORD.',
+      action: `<a class="btn btn-primary" href="/" data-nav="overview">${ICON('arrow-right')}<span>Retour au radar</span></a>`,
+    })}</section>`;
+    return;
+  }
+  if (!state.admin) {
+    main.innerHTML = `
+      <div class="initial-loader">
+        <span class="loader-ring"></span>
+        <p>Chargement du panel admin…</p>
+      </div>
+    `;
+    return;
+  }
+
+  const admin = state.admin;
+  const stats = admin.stats || {};
+  const guild = admin.discord?.guild;
+  const persistence = admin.persistence || {};
+  const template = admin.webhookTemplate || {};
+  const defaultTemplate = admin.defaultWebhookTemplate || {};
+  const features = admin.features || [];
+  const vipOnlyCount = features.filter((feature) => feature.vipOnly).length;
+  const persistenceTone = persistence.configured ? (persistence.ready ? 'pill-green' : 'pill-red') : 'pill-amber';
+  const persistenceLabel = persistence.configured
+    ? persistence.ready
+      ? 'SUPABASE ACTIF'
+      : 'SUPABASE EN ERREUR'
+    : 'LOCAL UNIQUEMENT';
+
+  main.innerHTML = `
+    <div class="page-head">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-line"></span>Administration <span class="meta-separator"></span> ${eyebrowDate()}</div>
+        <h1>Le serveur, sous contrôle.</h1>
+        <p>Comptes Discord, statut VIP, fonctionnalités et message des webhooks. Tout se pilote ici.</p>
+      </div>
+      <div class="page-actions">
+        <span class="pill ${persistenceTone}">${ICON('database')} ${persistenceLabel}</span>
+        <button class="btn btn-quiet" type="button" data-action="refresh-admin">${ICON('refresh')}<span>Actualiser</span></button>
+      </div>
+    </div>
+
+    <div class="kpi-grid admin-kpi-grid">
+      ${kpiCard({ label: 'Comptes Discord', value: stats.users, icon: 'users', detail: `${formatNumber(stats.admins)} admin${stats.admins > 1 ? 's' : ''} · ${formatNumber(stats.vipUsers)} VIP` })}
+      ${kpiCard({ label: 'Surveillances', value: stats.activeMonitors, unit: `/ ${formatNumber(stats.totalMonitors)}`, icon: 'radar', detail: `${formatNumber(stats.links)} lien${stats.links > 1 ? 's' : ''} suivi${stats.links > 1 ? 's' : ''}` })}
+      ${kpiCard({ label: 'Annonces', value: stats.totalItems, icon: 'tag', detail: `+${formatNumber(stats.todayItems)} depuis minuit`, accent: true })}
+      ${kpiCard({ label: 'Alertes envoyées', value: stats.sentTotal, icon: 'send', detail: `${formatNumber(stats.pendingDeliveries)} en file · ${formatNumber(stats.failedDeliveries)} échec${stats.failedDeliveries > 1 ? 's' : ''}` })}
+    </div>
+
+    <div class="admin-grid">
+      <section class="panel admin-accounts-panel">
+        <div class="panel-head admin-panel-head">
+          <div>
+            <h2 class="panel-title">${ICON('users')}Comptes</h2>
+            <p class="panel-subtitle">${formatNumber(state.adminUsersTotal)} compte${state.adminUsersTotal > 1 ? 's' : ''} enregistré${state.adminUsersTotal > 1 ? 's' : ''}</p>
+          </div>
+          <div class="admin-search">
+            ${ICON('search')}
+            <input id="admin-user-search" type="search" autocomplete="off" placeholder="Rechercher un pseudo ou un ID…" value="${esc(state.adminSearch)}" />
+          </div>
+        </div>
+        <div class="admin-user-list" id="admin-user-list">${state.adminUsers.map(adminUserRow).join('')}</div>
+      </section>
+
+      <aside class="admin-side">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">${ICON('crown')}Fonctionnalités VIP</h2>
+              <p class="panel-subtitle">${vipOnlyCount} fonctionnalité${vipOnlyCount > 1 ? 's' : ''} réservée${vipOnlyCount > 1 ? 's' : ''} aux VIP</p>
+            </div>
+            <span class="pill pill-accent">${formatNumber(features.length)} RÉGLAGES</span>
+          </div>
+          <div class="feature-list">${featureGroupList(features)}</div>
+        </section>
+      </aside>
+
+      <section class="panel admin-template-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${ICON('message')}Message des webhooks</h2>
+            <p class="panel-subtitle">Personnalisez chaque alerte avec des variables entre accolades.</p>
+          </div>
+          <span class="pill pill-accent">GLOBAL</span>
+        </div>
+        <form id="webhook-template-form" class="admin-template-form" novalidate>
+          <div class="template-fields">
+            <div class="form-field">
+              <label class="field-label" for="template-content">Texte au-dessus de l’embed <span class="optional">(facultatif)</span></label>
+              <textarea id="template-content" data-template-field="content" rows="2" maxlength="500" placeholder="🔥 Nouvelle annonce">${esc(template.content || '')}</textarea>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label class="field-label" for="template-author">Auteur</label>
+                <input id="template-author" data-template-field="author" type="text" maxlength="256" value="${esc(template.author || '')}" />
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="template-title">Titre</label>
+                <input id="template-title" data-template-field="title" type="text" maxlength="256" value="${esc(template.title || '')}" />
+              </div>
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="template-description">Description</label>
+              <textarea id="template-description" data-template-field="description" rows="6" maxlength="3900">${esc(template.description || '')}</textarea>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label class="field-label" for="template-footer">Pied de page</label>
+                <input id="template-footer" data-template-field="footer" type="text" maxlength="2048" value="${esc(template.footer || '')}" />
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="template-button">Bouton</label>
+                <input id="template-button" data-template-field="button" type="text" maxlength="80" value="${esc(template.button || '')}" />
+              </div>
+            </div>
+            <div class="template-options">
+              <label class="form-field template-color-field">
+                <span class="field-label">Couleur de l’embed</span>
+                <span class="color-field"><input id="template-color" data-template-field="color" type="color" value="${esc(template.color || '#8b5cf6')}" /><span>${esc(template.color || '#8b5cf6')}</span></span>
+              </label>
+              <label class="switch template-image-switch">
+                <input type="checkbox" id="template-show-image" ${template.showImage !== false ? 'checked' : ''} />
+                <span class="switch-track"><span></span></span>
+                <span class="switch-label">Afficher la photo</span>
+              </label>
+            </div>
+            <div class="template-variables">
+              <p class="field-label">Variables disponibles <span class="optional">— cliquez pour insérer</span></p>
+              <div class="variable-chips">${variableChips(admin.variables || [])}</div>
+            </div>
+            <p class="form-error form-error-block" id="template-error" role="alert"></p>
+            <div class="template-actions">
+              <button class="btn btn-ghost" type="button" data-action="reset-webhook-template">Réinitialiser</button>
+              <button class="btn btn-primary" type="submit" id="template-submit">
+                ${ICON('check')}
+                <span>Enregistrer le message</span>
+              </button>
+            </div>
+          </div>
+          <aside class="template-preview-wrap">
+            <p class="field-label">Aperçu</p>
+            <div class="discord-preview admin-template-preview" id="template-preview">
+              ${renderTemplatePreview(template)}
+            </div>
+            <div class="template-vars-note">
+              ${ICON('sparkles')}
+              <p>Chaque alerte utilise ce modèle. Les variables vides sont retirées automatiquement des lignes de détail.</p>
+            </div>
+          </aside>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${ICON('server')}Serveur & Discord</h2>
+            <p class="panel-subtitle">État technique en temps réel</p>
+          </div>
+          <span class="pill ${admin.discord?.ready ? 'pill-green' : 'pill-amber'}">${admin.discord?.ready ? 'BOT CONNECTÉ' : admin.discord?.configured ? 'BOT HORS LIGNE' : 'BOT DÉSACTIVÉ'}</span>
+        </div>
+        <div class="admin-server-grid">
+          <div class="admin-server-card">
+            <span class="admin-server-label">Discord</span>
+            ${
+              guild
+                ? `<strong>${esc(guild.name || 'Serveur Discord')}</strong>
+                   <span>${formatNumber(guild.memberCount)} membres · ${formatNumber(guild.boostCount)} boost${guild.boostCount > 1 ? 's' : ''} · ${formatNumber(guild.channelCount)} salons</span>`
+                : `<strong>Aucun serveur détecté</strong><span>Ajoutez le bot Discord avec DISCORD_TOKEN et DISCORD_GUILD_ID.</span>`
+            }
+          </div>
+          <div class="admin-server-card">
+            <span class="admin-server-label">Sauvegarde Supabase</span>
+            <strong>${persistence.configured ? 'Synchronisation active' : 'Stockage local uniquement'}</strong>
+            <span>${persistence.lastSavedAt ? `Dernière sauvegarde ${relativeTime(persistence.lastSavedAt)}` : persistence.restoredAt ? `Restauré ${relativeTime(persistence.restoredAt)}` : 'Aucune sauvegarde distante'}</span>
+            ${persistence.lastError ? `<span class="admin-error">${esc(persistence.lastError)}</span>` : ''}
+          </div>
+          <div class="admin-server-card">
+            <span class="admin-server-label">Base locale</span>
+            <strong>${formatBytes(stats.databaseBytes)}</strong>
+            <span>${formatNumber(stats.links)} liens · ${formatNumber(stats.totalMonitors)} surveillances</span>
+          </div>
+          <div class="admin-server-card">
+            <span class="admin-server-label">Processus</span>
+            <strong>${esc(stats.node || 'Node.js')}</strong>
+            <span>${formatUptime(stats.uptime)} · ${formatBytes(stats.memoryBytes)} RAM · ${esc(stats.platform || '')}</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="admin-chart-panel">
+        ${renderChart(admin.days || [])}
+      </div>
+    </div>
+  `;
+  renderAdminUsers();
+  updateTemplatePreview();
+}
+
+export function renderTemplatePreview(template = {}) {
+  const sample = {
+    titre: 'Nike Air Max 95 Essential',
+    marque: 'Nike',
+    taille: 'M',
+    etat: 'Très bon état',
+    prix: '45,00 €',
+    prix_total: '49,89 €',
+    devise: 'EUR',
+    lien: '#',
+    image: '',
+    surveillance: 'Nike — taille M',
+    domaine: 'www.vinted.fr',
+    id: '123456',
+    date: new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date()),
+  };
+  const replace = (value) =>
+    String(value || '').replace(/\{([a-z_]+)\}/g, (match, key) => (key in sample ? sample[key] : match));
+  const dropEmpty = (value) =>
+    String(value || '')
+      .split('\n')
+      .filter((line) => !/^\s*[^·\n]{1,48}\s*·\s*$/.test(line))
+      .join('\n')
+      .trim();
+  const content = replace(template.content || '').trim();
+  const author = replace(template.author || 'Nouvelle annonce · {surveillance}');
+  const title = replace(template.title || '{titre}');
+  const description = dropEmpty(replace(template.description || ''));
+  const footer = replace(template.footer || 'ZNK COP · Radar Vinted');
+  const button = replace(template.button || "Voir l'annonce");
+  return `
+    ${content ? `<p class="preview-content">${esc(content)}</p>` : ''}
+    <div class="discord-preview-embed">
+      <span class="preview-author">${esc(author)}</span>
+      <strong>${esc(title)}</strong>
+      <p>${esc(description).replace(/\n/g, '<br />')}</p>
+      ${template.showImage !== false ? '<div class="preview-image-placeholder">Photo de l’annonce</div>' : ''}
+      <span class="preview-button">${esc(button)} ${ICON('arrow-up-right')}</span>
+      ${footer ? `<span class="preview-footer">${esc(footer)}</span>` : ''}
+    </div>
+  `;
+}
+
+function updateTemplatePreview() {
+  const preview = $('#template-preview');
+  if (!preview) return;
+  preview.innerHTML = renderTemplatePreview(serializeTemplateForm());
+}
+
+export function serializeTemplateForm() {
+  const get = (field) => $(`[data-template-field="${field}"]`)?.value ?? '';
+  return {
+    content: get('content'),
+    author: get('author'),
+    title: get('title'),
+    description: get('description'),
+    footer: get('footer'),
+    button: get('button'),
+    color: $('#template-color')?.value || '#8b5cf6',
+    showImage: $('#template-show-image')?.checked !== false,
+  };
+}
+
 export function renderRoute() {
   const route = routeInfo();
   state.route = route.path;
@@ -723,6 +1109,7 @@ export function renderRoute() {
   else if (route.key === 'listings') renderListingsPage();
   else if (route.key === 'monitors') renderMonitorsPage();
   else if (route.key === 'alertes') renderAlertsPage();
+  else if (route.key === 'admin') renderAdminPage();
   updateChrome();
   main.setAttribute('aria-busy', 'false');
 }
@@ -745,9 +1132,12 @@ export function updateChrome() {
       (target === 'overview' && route.key === 'overview') ||
         (target === 'listings' && route.key === 'listings') ||
         (target === 'monitors' && route.key === 'monitors') ||
-        (target === 'alerts' && route.key === 'alertes'),
+        (target === 'alerts' && route.key === 'alertes') ||
+        (target === 'admin' && route.key === 'admin'),
     );
   });
+  const adminNav = $('#nav-admin');
+  if (adminNav) adminNav.hidden = !state.auth.user?.isAdmin && !state.access?.isAdmin;
 
   const listCount = $('#nav-listings-count');
   if (listCount) listCount.textContent = formatCompact(stats?.totalItems || 0);
@@ -788,14 +1178,38 @@ export function updateChrome() {
 
   const globalScan = $('#global-scan-btn');
   if (globalScan) {
-    globalScan.disabled = active === 0;
-    globalScan.title = active ? 'Lancer un scan sur toutes les sources' : 'Aucune source active';
+    const scanBlocked = state.access?.manualScan === false;
+    globalScan.disabled = active === 0 || scanBlocked;
+    globalScan.title = scanBlocked
+      ? 'Le scan manuel est réservé aux comptes VIP'
+      : active
+        ? 'Lancer un scan sur toutes les sources'
+        : 'Aucune source active';
+    globalScan.classList.toggle('is-vip-locked', scanBlocked);
   }
 
-  const avatar = $('.topbar-avatar');
-  if (avatar) avatar.hidden = !state.auth.required;
-  const sidebarUser = $('#sidebar-user');
-  if (sidebarUser) sidebarUser.hidden = !state.auth.required;
+  const user = state.auth.user;
+  const displayName = user?.globalName || user?.username || 'Administrateur';
+  const role = user?.isAdmin
+    ? user?.isVip
+      ? 'Administrateur · VIP'
+      : 'Administrateur'
+    : user?.isVip
+      ? 'Compte VIP'
+      : user?.mode === 'open'
+        ? 'Accès libre'
+        : 'Compte Discord';
+  const avatarHtml = user?.avatarUrl
+    ? `<img src="${esc(user.avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
+    : esc((displayName || 'Z').slice(0, 1).toUpperCase());
+  const topbarAvatar = $('#topbar-avatar');
+  if (topbarAvatar) topbarAvatar.innerHTML = avatarHtml;
+  const sidebarAvatar = $('#sidebar-user-avatar');
+  if (sidebarAvatar) sidebarAvatar.innerHTML = avatarHtml;
+  const sidebarName = $('#sidebar-user-name');
+  if (sidebarName) sidebarName.textContent = displayName;
+  const sidebarRole = $('#sidebar-user-role');
+  if (sidebarRole) sidebarRole.textContent = role;
 }
 
 export function updateCountdowns() {

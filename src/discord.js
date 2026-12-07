@@ -13,7 +13,9 @@ import {
 } from 'discord.js';
 import { config } from './config.js';
 import { db } from './db.js';
+import { actorFromUser, ensureDiscordUser } from './auth.js';
 import { engine, toPublicMonitor, ValidationError } from './engine.js';
+import { buildAccess } from './features.js';
 import { filtersToPublic } from './lib/filters.js';
 import { formatRelativeShort, formatMoney, startOfToday } from './lib/util.js';
 import { normalizeVintedUrl } from './lib/vinted.js';
@@ -30,6 +32,10 @@ const STATUS_LABELS = {
 function truncate(value, length = 1024) {
   const string = String(value || '');
   return string.length > length ? `${string.slice(0, length - 1)}…` : string;
+}
+
+function scopeOwnerId(actor) {
+  return actor?.id && !actor?.isAdmin ? actor.id : null;
 }
 
 function dashboardRow(label = 'Ouvrir ZNK COP') {
@@ -50,6 +56,13 @@ function commandDefinitions() {
           .setDescription('Surveiller une recherche ou un dressing Vinted')
           .addStringOption((option) =>
             option.setName('url').setDescription('Lien Vinted à surveiller').setRequired(true).setMaxLength(1000),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('liens')
+              .setDescription('Autres liens Vinted, séparés par des virgules (VIP)')
+              .setRequired(false)
+              .setMaxLength(1000),
           )
           .addStringOption((option) =>
             option
@@ -183,8 +196,9 @@ function serverErrorEmbed(message) {
     .setFooter({ text: 'ZNK COP · Radar Vinted' });
 }
 
-async function handleAdd(interaction) {
+async function handleAdd(interaction, actor) {
   const url = interaction.options.getString('url', true);
+  const extraLinks = interaction.options.getString('liens');
   const webhook = interaction.options.getString('webhook');
   const interval = interaction.options.getInteger('frequence') || config.defaultIntervalSeconds;
   const maxAgeHours = interaction.options.getInteger('age') ?? -1;
@@ -198,9 +212,10 @@ async function handleAdd(interaction) {
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   try {
+    const urls = [url, ...String(extraLinks || '').split(',').map((entry) => entry.trim()).filter(Boolean)];
     const monitor = engine.createMonitor(
       {
-        url,
+        urls,
         name,
         webhookUrl: webhook,
         intervalSeconds: interval,
@@ -208,7 +223,7 @@ async function handleAdd(interaction) {
         discordChannelId: interaction.channelId,
         notify: true,
       },
-      { source: 'discord' },
+      { source: 'discord', actor },
     );
     const publicMonitor = toPublicMonitor(monitor, engine);
     const embed = new EmbedBuilder()
@@ -237,7 +252,13 @@ async function handleAdd(interaction) {
                 : 'Toutes les annonces',
           inline: true,
         },
-        { name: 'Lien', value: truncate(monitor.url, 1024) },
+        {
+          name: 'Liens',
+          value: truncate(
+            publicMonitor.links.map((link) => link.url).join('\n'),
+            1024,
+          ),
+        },
       )
       .setFooter({ text: 'ZNK COP · Radar Vinted' })
       .setTimestamp();
@@ -253,9 +274,9 @@ async function handleAdd(interaction) {
   }
 }
 
-async function handleFeeds(interaction) {
+async function handleFeeds(interaction, actor) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const monitors = db.listMonitorsWithCounts(startOfToday().toISOString());
+  const monitors = db.listMonitorsWithCounts(startOfToday().toISOString(), scopeOwnerId(actor));
   const publicMonitors = monitors.map((monitor) => toPublicMonitor(monitor, engine));
   const embed = new EmbedBuilder()
     .setColor(COLOR)
@@ -277,7 +298,7 @@ async function handleFeeds(interaction) {
   return interaction.editReply({ embeds: [embed], components: [dashboardRow('Gérer sur le dashboard')] });
 }
 
-async function handleRemove(interaction) {
+async function handleRemove(interaction, actor) {
   const input = interaction.options.getString('url', true);
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let monitor = db.getMonitor(input);
@@ -289,10 +310,10 @@ async function handleRemove(interaction) {
       monitor = null;
     }
   }
-  if (!monitor) {
+  if (!monitor || (actor?.id && !actor.isAdmin && monitor.owner_id !== actor.id)) {
     return interaction.editReply({ embeds: [serverErrorEmbed('Aucune surveillance ne correspond à cette URL.')] });
   }
-  engine.deleteMonitor(monitor.id);
+  engine.deleteMonitor(monitor.id, { actor });
   const embed = new EmbedBuilder()
     .setColor(COLOR)
     .setTitle('Surveillance supprimée')
@@ -301,9 +322,9 @@ async function handleRemove(interaction) {
   return interaction.editReply({ embeds: [embed] });
 }
 
-async function handleLatest(interaction) {
+async function handleLatest(interaction, actor) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const items = db.getLatestItems(5);
+  const items = db.getLatestItems(5, scopeOwnerId(actor));
   if (!items.length) {
     return interaction.editReply({
       embeds: [
@@ -335,9 +356,13 @@ async function handleLatest(interaction) {
   return interaction.editReply({ embeds, components: [dashboardRow('Voir toutes les annonces')] });
 }
 
-async function handleScan(interaction) {
+async function handleScan(interaction, actor) {
   const input = interaction.options.getString('url');
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!buildAccess(actor, db.getFeatureFlags()).manualScan) {
+    return interaction.editReply({ embeds: [serverErrorEmbed('Le scan manuel est réservé aux comptes VIP.')] });
+  }
+  const ownerId = scopeOwnerId(actor);
   let monitor = null;
   if (input) {
     monitor = db.getMonitor(input);
@@ -348,13 +373,15 @@ async function handleScan(interaction) {
         monitor = null;
       }
     }
-    if (!monitor) {
+    if (!monitor || (ownerId && monitor.owner_id !== ownerId)) {
       return interaction.editReply({ embeds: [serverErrorEmbed('Aucune surveillance ne correspond à cette URL.')] });
     }
-    engine.trigger(monitor.id);
+    engine.trigger(monitor.id, { actor });
   } else {
-    const monitors = db.listMonitors().filter((row) => row.enabled);
-    for (const row of monitors) engine.trigger(row.id);
+    const monitors = db
+      .listMonitors()
+      .filter((row) => row.enabled && (!ownerId || row.owner_id === ownerId));
+    for (const row of monitors) engine.trigger(row.id, { actor });
     monitor = { name: `${monitors.length} surveillance${monitors.length > 1 ? 's' : ''}` };
   }
   return interaction.editReply({
@@ -368,10 +395,12 @@ async function handleScan(interaction) {
   });
 }
 
-async function handleStatus(interaction) {
+async function handleStatus(interaction, actor) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const stats = db.getStats(startOfToday().toISOString());
-  const monitors = db.listMonitorsWithCounts(startOfToday().toISOString()).map((row) => toPublicMonitor(row, engine));
+  const ownerId = scopeOwnerId(actor);
+  const today = startOfToday().toISOString();
+  const stats = db.getStats(today, ownerId);
+  const monitors = db.listMonitorsWithCounts(today, ownerId).map((row) => toPublicMonitor(row, engine));
   const botState = activeBotClient?.isReady() ? 'Connecté' : 'Hors ligne';
   const embed = new EmbedBuilder()
     .setColor(COLOR)
@@ -399,11 +428,13 @@ async function handleStatus(interaction) {
   return interaction.editReply({ embeds: [embed], components: [dashboardRow()] });
 }
 
-async function handleAutocomplete(interaction) {
+async function handleAutocomplete(interaction, actor) {
   const focused = interaction.options.getFocused(true);
   const query = String(focused.value || '').toLowerCase();
+  const ownerId = scopeOwnerId(actor);
   const choices = db
     .listMonitors()
+    .filter((monitor) => !ownerId || monitor.owner_id === ownerId)
     .filter((monitor) => !query || monitor.name.toLowerCase().includes(query) || monitor.url.toLowerCase().includes(query))
     .slice(0, 25)
     .map((monitor) => ({ name: truncate(monitor.name, 100), value: monitor.id }));
@@ -419,6 +450,30 @@ class DiscordService {
 
   isReady() {
     return this.ready && Boolean(this.client?.isReady());
+  }
+
+  async getGuildStats() {
+    if (!this.isReady()) return null;
+    try {
+      const guild = config.discordGuildId
+        ? await this.client.guilds.fetch(config.discordGuildId)
+        : this.client.guilds.cache.first();
+      if (!guild) return null;
+      return {
+        id: guild.id,
+        name: guild.name,
+        memberCount: guild.memberCount,
+        boostCount: guild.premiumSubscriptionCount || 0,
+        boostTier: guild.premiumTier,
+        channelCount: guild.channels.cache.size,
+        roleCount: guild.roles.cache.size,
+        createdAt: guild.createdAt?.toISOString() || null,
+        iconUrl: guild.iconURL?.({ size: 128 }) || null,
+      };
+    } catch (error) {
+      console.warn(`[discord] Statistiques du serveur indisponibles : ${error.message}`);
+      return null;
+    }
   }
 
   async start() {
@@ -444,11 +499,18 @@ class DiscordService {
 
     client.on('interactionCreate', async (interaction) => {
       try {
+        if (!interaction.isAutocomplete() && !interaction.isChatInputCommand()) return;
+        let actor = null;
+        try {
+          const user = ensureDiscordUser(interaction.user);
+          actor = actorFromUser(user, 'discord');
+        } catch (error) {
+          console.error('[discord] Compte impossible à enregistrer :', error.message);
+        }
         if (interaction.isAutocomplete()) {
-          await handleAutocomplete(interaction);
+          await handleAutocomplete(interaction, actor);
           return;
         }
-        if (!interaction.isChatInputCommand()) return;
         if (interaction.commandName !== 'znk') return;
 
         if (!interaction.guildId) {
@@ -467,12 +529,12 @@ class DiscordService {
         }
 
         const subcommand = interaction.options.getSubcommand();
-        if (subcommand === 'add') return await handleAdd(interaction);
-        if (subcommand === 'feeds') return await handleFeeds(interaction);
-        if (subcommand === 'remove') return await handleRemove(interaction);
-        if (subcommand === 'latest') return await handleLatest(interaction);
-        if (subcommand === 'scan') return await handleScan(interaction);
-        if (subcommand === 'status') return await handleStatus(interaction);
+        if (subcommand === 'add') return await handleAdd(interaction, actor);
+        if (subcommand === 'feeds') return await handleFeeds(interaction, actor);
+        if (subcommand === 'remove') return await handleRemove(interaction, actor);
+        if (subcommand === 'latest') return await handleLatest(interaction, actor);
+        if (subcommand === 'scan') return await handleScan(interaction, actor);
+        if (subcommand === 'status') return await handleStatus(interaction, actor);
       } catch (error) {
         console.error('[discord] Interaction :', error);
         if (error instanceof ValidationError) {
@@ -522,6 +584,7 @@ class DiscordService {
     try {
       const sent = await Promise.race([
         channel.send({
+          ...(payload.content ? { content: payload.content } : {}),
           embeds: payload.embeds,
           components: payload.components,
           allowedMentions: { parse: [] },

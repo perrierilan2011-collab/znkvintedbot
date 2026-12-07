@@ -6,16 +6,20 @@ ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted
 
 ## Fonctionnalités
 
-- **Surveillances illimitées** : URL de recherche, dressing (`/member/...`) ou marque (`/brand/...`).
-- **Scan continu** : mode instantané (5 secondes) par défaut ou fréquence de 1 à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
-- **Détection sans doublons** : chaque annonce est mémorisée par son identifiant Vinted.
+- **Surveillances illimitées** : URL de recherche, dressing (`/member/...`) ou marque (`/brand/...`), avec plusieurs liens Vinted par surveillance.
+- **Scan continu** : mode instantané (5 secondes) ou fréquence de 1 à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
+- **Détection sans doublons** : chaque annonce est mémorisée par son identifiant Vinted, y compris lorsqu'elle apparaît sur plusieurs liens d'une même surveillance.
 - **Scan initial silencieux** : les annonces déjà en ligne servent de référence et ne déclenchent aucune alerte.
 - **Seulement les nouvelles** : chaque annonce détectée après le scan initial est envoyée immédiatement. Un âge maximum (1 h, 6 h, 24 h, 3 j, 7 j ou 30 j) peut aussi être imposé ; les annonces trop anciennes restent visibles dans le dashboard mais ne sont pas envoyées sur Discord.
 - **Alertes Discord** : webhook par surveillance, avec aperçu photo, marque, taille, état, prix et bouton « Voir l'annonce ».
+- **Message personnalisable** : l'administrateur modifie le contenu, l'auteur, le titre, la description, le pied de page, le bouton, la couleur et la photo depuis `/admin`, avec des variables entre accolades.
+- **Comptes Discord** : connexion OAuth2 (`identify`). Chaque compte ne voit et ne gère que ses propres surveillances ; l'administrateur voit tout.
+- **VIP et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, activation du VIP par fonctionnalité, état Discord et Supabase.
+- **Persistance Supabase** : les comptes, surveillances, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et alertes dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des sources, journal des envois, statistiques 7 jours, activité en temps réel (SSE).
 - **Filtres par source** : mots-clés inclus/exclus et fourchette de prix.
-- **Sécurité** : mot de passe facultatif, sessions signées, en-tête anti-CSRF, limitation de débit, webhooks masqués dans l'API, CSP stricte.
+- **Sécurité** : sessions signées, OAuth Discord, en-tête anti-CSRF, limitation de débit, webhooks masqués dans l'API, CSP stricte, clé Supabase exclusivement côté serveur.
 
 ## Stack
 
@@ -23,6 +27,7 @@ ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted
 - Express 5, Cheerio, Discord.js, Helmet, compression
 - Frontend autonome en HTML/CSS/JS (aucun build, aucune dépendance front)
 - SQLite en fichier local ou volume persistant
+- Supabase (PostgREST + JSONB) pour la sauvegarde distante
 
 ## Démarrage local
 
@@ -34,11 +39,11 @@ npm start
 
 Ouvrir **http://localhost:3000**.
 
-Le dashboard est ouvert par défaut. Pour le protéger, renseignez `DASHBOARD_PASSWORD` dans `.env` puis redémarrez. Utilisez `SESSION_SECRET` avec une valeur aléatoire longue en production.
+Sans `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` ni `DASHBOARD_PASSWORD`, le dashboard est ouvert et un administrateur local est simulé. Pour activer les comptes, configurez Discord OAuth (voir ci-dessous). `DASHBOARD_PASSWORD` reste disponible comme solution de secours.
 
 ```bash
 npm run dev   # rechargement automatique
-npm test      # tests du parseur, des filtres et des utilitaires
+npm test      # tests du parseur, des filtres, des comptes et de la persistance
 ```
 
 ## Variables d'environnement
@@ -46,84 +51,151 @@ npm test      # tests du parseur, des filtres et des utilitaires
 | Variable | Obligatoire | Rôle |
 | --- | --- | --- |
 | `PORT` | Non | Port HTTP. Railway le fournit automatiquement. |
-| `PUBLIC_URL` | Recommandé | URL publique complète, utilisée dans les boutons Discord. Détectée automatiquement sur Railway via `RAILWAY_PUBLIC_DOMAIN` si elle est absente. |
+| `PUBLIC_URL` | Recommandé | URL publique complète, utilisée dans les boutons Discord et l'URL OAuth. Détectée automatiquement sur Railway via `RAILWAY_PUBLIC_DOMAIN` si elle est absente. |
 | `DATA_DIR` | Recommandé | Dossier SQLite. Sur Railway : `/data` avec un volume. |
-| `DASHBOARD_PASSWORD` | Recommandé | Active la protection par mot de passe. |
+| `DASHBOARD_PASSWORD` | Non | Protection de secours par mot de passe. |
 | `SESSION_SECRET` | Recommandé | Secret de signature des sessions. |
+| `DISCORD_CLIENT_ID` | OAuth/bot | Identifiant de l'application Discord (OAuth et bot). |
+| `DISCORD_CLIENT_SECRET` | OAuth | Secret OAuth2 de l'application Discord. |
+| `DISCORD_REDIRECT_URI` | Non | URL de retour OAuth. Par défaut `${PUBLIC_URL}/api/auth/discord/callback`. |
+| `ADMIN_DISCORD` | OAuth | ID Discord et/ou pseudo `@` de l'administrateur, séparés par des virgules. |
+| `ADMIN_DISCORD_ID` | Non | Alias de `ADMIN_DISCORD`. |
+| `SUPABASE_URL` | Non | URL du projet Supabase. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Non | Clé `service_role` (jamais exposée au frontend). |
+| `SUPABASE_STATE_TABLE` | Non | Nom de la table d'état, `znk_state` par défaut. |
 | `NODE_ENV` | Non | `production` en ligne. |
 | `SCAN_CONCURRENCY` | Non | Scans simultanés (1 à 5, défaut 2). |
 | `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (5 à 3600, défaut 5). |
+| `MAX_MONITOR_LINKS` | Non | Nombre maximal de liens par surveillance (défaut 10). |
 | `DISCORD_TOKEN` | Non | Active le bot Discord. |
-| `DISCORD_CLIENT_ID` | Non | Identifiant de l'application Discord. |
 | `DISCORD_GUILD_ID` | Non | Serveur cible pour enregistrer les commandes immédiatement. |
 | `VINTED_COOKIE` | Non | Cookie Vinted si une session est nécessaire. |
 | `VINTED_USER_AGENT` | Non | User-Agent HTTP personnalisé. |
 
-Les webhooks Discord se configurent **par surveillance**, directement dans le dashboard : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook. Aucune variable d'environnement n'est nécessaire pour les webhooks.
+Les webhooks Discord se configurent **par surveillance**, directement dans le dashboard : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook.
 
-### Guide Discord bot (facultatif)
+## Comptes Discord, VIP et panel admin
 
 1. Créez une application sur le [portail développeur Discord](https://discord.com/developers/applications).
-2. Ajoutez un bot, copiez son token dans `DISCORD_TOKEN` et l'application ID dans `DISCORD_CLIENT_ID`.
-3. Invitez le bot avec les scopes `bot` + `applications.commands` et la permission « Envoyer des messages ».
-4. Renseignez `DISCORD_GUILD_ID` pour un enregistrement immédiat des commandes, sinon elles se propagent globalement en une heure.
-5. Les commandes `/znk` nécessitent la permission « Gérer le serveur ».
+2. Dans **OAuth2 → General**, ajoutez l'URL de retour :
+   `https://votre-domaine/api/auth/discord/callback`
+   (en local : `http://localhost:3000/api/auth/discord/callback`).
+3. Renseignez `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` et `ADMIN_DISCORD`.
+4. Redémarrez ZNK COP et connectez-vous avec **Continuer avec Discord**.
+5. Le premier compte administrateur revendique automatiquement les surveillances historiques sans propriétaire.
+
+`ADMIN_DISCORD` accepte un ID Discord (recommandé) ou un pseudo avec `@`, et plusieurs valeurs séparées par des virgules :
+
+```env
+ADMIN_DISCORD=123456789012345678,@monpseudo
+```
+
+Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statistiques du serveur, tous les comptes Discord, une recherche par pseudo ou ID, et un bouton **Passer VIP / Retirer VIP**. Il permet aussi d'activer ou de désactiver le VIP pour chaque fonctionnalité.
+
+Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Un administrateur ou un VIP ignore ces verrous ; les comptes standards peuvent conserver une surveillance existante mais ne peuvent pas choisir une fréquence verrouillée.
+
+Les surveillances sont rattachées à leur propriétaire. Un compte standard ne voit que ses surveillances, ses annonces et son activité. L'administrateur voit l'ensemble du serveur.
+
+## Persistance Supabase
+
+Supabase conserve l'état complet de SQLite dans une seule ligne JSONB. C'est la solution recommandée sur Railway si le volume persistant n'est pas disponible.
+
+1. Créez un projet Supabase.
+2. Ouvrez le **SQL Editor** et exécutez [`supabase/schema.sql`](supabase/schema.sql).
+3. Renseignez `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et éventuellement `SUPABASE_STATE_TABLE`.
+4. Déployez.
+
+Au démarrage, ZNK COP restaure la sauvegarde distante si la base locale est vide. Si une base locale contient déjà des données, elle est conservée en priorité. L'état est ensuite sauvegardé quelques secondes après chaque modification et une dernière fois à l'arrêt du serveur. La table `znk_state` doit contenir la ligne `id = 1` ; le schéma fourni s'en charge.
+
+La clé `service_role` contourne les policies RLS : gardez-la uniquement dans les variables du serveur. Le schéma active RLS sans policy publique, donc la clé anonyme ne peut rien lire.
 
 ## Déploiement Railway
 
 1. Poussez le dépôt sur GitHub puis connectez-le à un service Railway.
 2. Railway détecte `package.json` et `railway.json` (Node 24, `npm start`, healthcheck `/api/health`).
-3. Ajoutez un **volume** monté sur `/data`.
-4. Renseignez les variables : `PUBLIC_URL`, `DATA_DIR=/data`, `DASHBOARD_PASSWORD`, `SESSION_SECRET`, puis éventuellement les variables Discord.
-5. Déployez. L'URL de production attendue est `https://znkvintedbot-production.up.railway.app`.
+3. Ajoutez un **volume** monté sur `/data` si vous voulez garder SQLite, ou configurez Supabase pour la persistance.
+4. Renseignez au minimum `PUBLIC_URL`, `SESSION_SECRET`, les variables Discord OAuth (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `ADMIN_DISCORD`) et, si utilisé, Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
+5. Vérifiez que l'URL de retour OAuth déclarée dans Discord correspond exactement à `PUBLIC_URL + /api/auth/discord/callback`.
+6. Déployez. L'URL de production attendue est `https://znkvintedbot-production.up.railway.app`.
 
-Sans volume persistant, la base SQLite est perdue à chaque redéploiement. Si le dashboard n'a pas de mot de passe, toute personne disposant de l'URL peut accéder aux surveillances et aux webhooks : protégez-le en production.
+Sans volume ni Supabase, la base SQLite est perdue à chaque redéploiement. Protégez toujours le dashboard : en l'absence de mot de passe et de Discord OAuth, toute personne disposant de l'URL accède à l'ensemble des surveillances.
+
+## Bot Discord (facultatif)
+
+1. Dans la même application Discord, ajoutez un bot et copiez son token dans `DISCORD_TOKEN`.
+2. Invitez le bot avec les scopes `bot` + `applications.commands` et la permission « Envoyer des messages ».
+3. Renseignez `DISCORD_GUILD_ID` pour un enregistrement immédiat des commandes, sinon elles se propagent globalement en une heure.
+4. Les commandes `/znk` créent des surveillances au nom du compte Discord qui les utilise. L'option `liens` accepte des liens supplémentaires séparés par des virgules (VIP).
+
+## Alertes et modèle de webhook
+
+Le message envoyé sur Discord est construit à partir du modèle global défini dans `/admin`. Variables disponibles entre accolades :
+
+`{titre}`, `{marque}`, `{taille}`, `{etat}`, `{prix}`, `{prix_total}`, `{devise}`, `{lien}`, `{image}`, `{surveillance}`, `{domaine}`, `{id}`, `{date}`.
+
+Le champ « texte au-dessus de l'embed » est facultatif. Les lignes de détail dont la variable est vide (par exemple « Protection comprise · ») sont retirées automatiquement. Le modèle est validé côté serveur : une variable inconnue est refusée avec un message explicite.
 
 ## API interne
 
-Toutes les routes `/api/*` sont protégées si `DASHBOARD_PASSWORD` est défini. Les mutations exigent l'en-tête `x-znk-client: dashboard`.
+Toutes les routes `/api/*` sont protégées par Discord OAuth ou `DASHBOARD_PASSWORD` lorsqu'un de ces modes est actif. Les mutations exigent l'en-tête `x-znk-client: dashboard`.
 
 | Méthode | Route | Usage |
 | --- | --- | --- |
 | `GET` | `/api/health` | État technique (public). |
-| `GET` | `/api/overview` | Statistiques, sources, dernières annonces, activité, graphique. |
-| `GET` | `/api/monitors` | Liste des surveillances. |
-| `POST` | `/api/monitors` | Créer une surveillance. |
-| `PATCH` | `/api/monitors/:id` | Modifier, mettre en pause ou changer les filtres. |
+| `GET` | `/api/auth/status` | Mode d'authentification et compte courant. |
+| `GET` | `/api/auth/discord` | Redirection vers Discord OAuth2. |
+| `GET` | `/api/auth/discord/callback` | Retour OAuth et création de session. |
+| `POST` | `/api/auth/logout` | Déconnexion. |
+| `GET` | `/api/overview` | Statistiques, droits, sources, annonces, activité, graphique. |
+| `GET` | `/api/monitors` | Liste des surveillances accessibles. |
+| `POST` | `/api/monitors` | Créer une surveillance (`urls` ou `links` pour plusieurs liens). |
+| `PATCH` | `/api/monitors/:id` | Modifier, mettre en pause ou changer les liens et filtres. |
 | `DELETE` | `/api/monitors/:id` | Supprimer une surveillance et ses annonces. |
 | `POST` | `/api/monitors/:id/scan` | Lancer un scan immédiat. |
 | `POST` | `/api/monitors/:id/test` | Envoyer un message de test au webhook/salon. |
 | `GET` | `/api/items` | Pagination, recherche, tri, filtre par source. |
 | `GET` | `/api/deliveries` | Journal des alertes. |
 | `POST` | `/api/deliveries/:id/retry` | Réessayer un envoi échoué. |
+| `GET` | `/api/admin/overview` | Statistiques serveur, fonctionnalités, modèle, persistance (admin). |
+| `GET` | `/api/admin/users` | Comptes Discord et recherche (admin). |
+| `PATCH` | `/api/admin/users/:id` | Passer ou retirer le VIP (admin). |
+| `PATCH` | `/api/admin/features` | Basculer une fonctionnalité en VIP-only (admin). |
+| `GET`/`PUT` | `/api/admin/webhook-template` | Lire ou enregistrer le modèle des alertes (admin). |
 | `GET` | `/api/events` | Flux SSE temps réel. |
 
 ## Notes techniques
 
-- Le scan interroge le service de recherche public de Vinted (`svc-catalogue`) et le dressing (`/api/v2/wardrobe`), avec repli automatique sur le HTML si l'API refuse la requête. Les résultats de recherche Vinted sont mis en cache environ deux minutes ; le scan varie donc légèrement la requête à chaque passage pour contourner ce cache et voir les nouvelles annonces tout de suite. Une vérification de sécurité ou une limitation de Vinted place la source en erreur et déclenche un réessai avec backoff.
+- Le scan interroge le service de recherche public de Vinted (`svc-catalogue`) et le dressing (`/api/v2/wardrobe`), avec repli automatique sur le HTML si l'API refuse la requête. Les résultats de recherche Vinted sont mis en cache environ deux minutes ; le scan varie donc légèrement la requête à chaque passage pour contourner ce cache. Une vérification de sécurité ou une limitation de Vinted place la source en erreur et déclenche un réessai avec backoff.
+- Une surveillance à plusieurs liens est scannée lien par lien (deux requêtes simultanées au maximum). Les annonces sont fusionnées, dédupliquées par identifiant Vinted et comparées à la référence de chaque lien. Si un lien échoue, les autres continuent et l'incident apparaît dans l'activité.
 - Vinted met lui-même 15 à 30 secondes à indexer une nouvelle annonce dans ses résultats. Aucun outil ne peut la voir avant. Le mode instantané vérifie toutes les 5 secondes et envoie l'alerte dès qu'elle apparaît : le délai réel est donc d'environ 20 à 35 secondes après la publication, principalement dû à Vinted.
-- « Seulement les nouvelles » compare chaque scan à l'annonce connue la plus récente : seules les annonces apparues au-dessus sont envoyées, ce qui évite de reprendre d'anciennes annonces qui entrent dans la première page. Les annonces sponsorisées sont ignorées et, pour les dressings, l'horodatage de la photo avec une fenêtre de fraîcheur de 20 minutes écarte les anciennes annonces. Les filtres d'âge numériques lisent l'âge affiché sur la page de l'annonce (« Ajouté il y a… ») ; pour les dressings, l'horodatage exact de l'API est utilisé. Quand un filtre d'âge est actif, une requête supplémentaire est faite pour chaque nouvelle annonce dont l'âge n'est pas déjà connu ; si l'âge ne peut pas être lu, l'alerte est envoyée par prudence et l'incident apparaît dans les logs du serveur.
-- Les images sont servies par le CDN Vinted (`vinted.net`), avec validation d'hôte ; les liens s'ouvrent sur Vinted dans un nouvel onglet.
-- Les données sont conservées 90 jours pour les annonces, livraisons et activités anciennes.
+- « Seulement les nouvelles » compare chaque scan à l'annonce connue la plus récente de chaque lien : seules les annonces apparues au-dessus sont envoyées, ce qui évite de reprendre d'anciennes annonces qui entrent dans la première page. Les annonces sponsorisées sont ignorées et, pour les dressings, l'horodatage de la photo avec une fenêtre de fraîcheur de 20 minutes écarte les anciennes annonces. Les filtres d'âge numériques lisent l'âge affiché sur la page de l'annonce ; pour les dressings, l'horodatage exact de l'API est utilisé.
+- Les images sont servies par le CDN Vinted (`vinted.net`) et les avatars par le CDN Discord, avec validation d'hôte ; les liens s'ouvrent sur Vinted dans un nouvel onglet.
+- Les données locales sont conservées 90 jours pour les annonces, livraisons et activités anciennes. L'instantané Supabase contient l'état complet au moment de la sauvegarde.
 
 ## Structure
 
 ```
 src/
-  server.js        API Express, auth, SSE, fichiers statiques
-  engine.js        planificateur, scans, détection des nouveautés
-  db.js            schéma SQLite et requêtes
-  notification.js  file d'envoi Discord et embeds
-  discord.js       bot facultatif et commandes /znk
+  server.js            API Express, OAuth, admin, SSE, fichiers statiques
+  auth.js              OAuth Discord, sessions signées, comptes et admin
+  features.js          catalogue VIP et calcul des droits
+  persistence.js       sauvegarde/restauration Supabase
+  webhook-template.js  variables, validation et rendu des alertes
+  engine.js            planificateur, scans multi-liens, détection
+  db.js                schéma SQLite et requêtes
+  notification.js      file d'envoi Discord et embeds
+  discord.js           bot facultatif et commandes /znk
   lib/
-    vinted.js      normalisation d'URL, fetch et parseur HTML
-    filters.js     mots-clés et prix
-    util.js        validation, formats, masquage des webhooks
+    vinted.js          normalisation d'URL, fetch et parseur HTML
+    filters.js         mots-clés et prix
+    util.js            validation, formats, masquage des webhooks
 public/
-  index.html       shell du dashboard et dialogues
-  styles.css       direction artistique noir & violet
-  app.js           auth, routage, actions, SSE
-  js/core.js       état, helpers et composants
-  js/views.js      rendu des pages
-test/              tests unitaires
+  index.html           shell du dashboard et dialogues
+  styles.css           direction artistique noir & violet
+  app.js               auth, routage, actions, SSE
+  js/core.js           état, helpers et composants
+  js/views.js          rendu des pages
+supabase/
+  schema.sql           table znk_state et RLS
+test/                  tests unitaires
 ```

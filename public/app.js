@@ -1,9 +1,12 @@
 import {
   $,
   $$,
+  AGE_FEATURE,
   ICON,
+  INTERVAL_FEATURE,
   api,
   app,
+  applyAuthMode,
   authScreen,
   boot,
   confirmDialog,
@@ -21,7 +24,15 @@ import {
   state,
   toast,
 } from './js/core.js';
-import { renderNewItemsBanner, renderRoute, updateChrome, updateListingsUI } from './js/views.js';
+import {
+  renderAdminUsers,
+  renderNewItemsBanner,
+  renderRoute,
+  renderTemplatePreview,
+  serializeTemplateForm,
+  updateChrome,
+  updateListingsUI,
+} from './js/views.js';
 
 let started = false;
 let overviewPromise = null;
@@ -206,10 +217,21 @@ async function init() {
   bindStaticEvents();
   try {
     const auth = await api('/api/auth/status', { authAware: false });
-    state.auth = { ...state.auth, ...auth };
+    applyAuthMode(auth);
     hideBoot();
+    const authError = new URLSearchParams(window.location.search).get('auth');
+    if (authError) {
+      const messages = {
+        discord_denied: 'Connexion Discord annulée.',
+        discord_state: 'La session de connexion Discord a expiré. Réessayez.',
+        discord_error: 'Discord n’a pas pu confirmer votre compte. Réessayez dans un instant.',
+        discord_unconfigured: 'La connexion Discord n’est pas encore configurée sur ce serveur.',
+      };
+      toast({ type: 'error', title: 'Connexion impossible', message: messages[authError] || 'Réessayez.' });
+      history.replaceState({}, '', window.location.pathname);
+    }
     if (auth.required && !auth.authenticated) {
-      showLogin();
+      showLogin(auth);
       return;
     }
     await startApp();
@@ -254,6 +276,7 @@ async function startApp() {
 
   if (state.route === '/annonces') await loadListings({ reset: true });
   if (state.route === '/alertes') await loadDeliveries({ skeleton: true });
+  if (state.route === '/admin') await loadAdmin();
 
   connectStream();
   startTimers();
@@ -277,6 +300,7 @@ async function loadOverviewData() {
     .then((data) => {
       state.overview = data;
       state.monitors = data.monitors || [];
+      state.access = data.access || state.access;
       state.lastOverviewFetch = Date.now();
       updateChrome();
       return data;
@@ -385,11 +409,16 @@ async function loadDeliveries({ skeleton = true, silent = false } = {}) {
 
 function navigate(path, { replace = false } = {}) {
   const clean = path.replace(/\/+$/, '') || '/';
-  if (!['/', '/annonces', '/surveillances', '/alertes'].includes(clean)) return;
+  if (!['/', '/annonces', '/surveillances', '/alertes', '/admin'].includes(clean)) return;
+  if (clean === '/admin' && !state.auth.user?.isAdmin && !state.access?.isAdmin) {
+    toast({ type: 'error', title: 'Accès refusé', message: 'Le panel admin est réservé à l’administrateur.' });
+    return;
+  }
   if (clean === state.route) {
     closeMobileMenu();
     if (clean === '/annonces') void loadListings({ reset: true });
     if (clean === '/alertes') void loadDeliveries({ skeleton: true });
+    if (clean === '/admin') void loadAdmin();
     return;
   }
   if (replace) history.replaceState({}, '', clean);
@@ -401,6 +430,7 @@ function navigate(path, { replace = false } = {}) {
   updateChrome();
   if (clean === '/annonces') void loadListings({ reset: true });
   if (clean === '/alertes') void loadDeliveries({ skeleton: true });
+  if (clean === '/admin') void loadAdmin();
   if (clean === '/' && Date.now() - state.lastOverviewFetch > 15_000) {
     void backgroundRefresh({ render: true });
   }
@@ -418,6 +448,9 @@ function bindStaticEvents() {
       state.listingFilters.sort = event.target.value;
       void loadListings({ reset: true });
     }
+    if (event.target.matches('[data-feature-key]')) {
+      void toggleFeature(event.target);
+    }
   });
 
   document.addEventListener('input', (event) => {
@@ -434,6 +467,32 @@ function bindStaticEvents() {
     if (event.target.id === 'monitor-webhook') {
       state.clearWebhook = false;
       updateWebhookHint();
+    }
+    if (event.target.classList.contains('monitor-link-input') && event.target.id === 'monitor-url') {
+      updateUrlFeedback();
+    }
+    if (event.target.id === 'admin-user-search') {
+      state.adminSearch = event.target.value;
+      clearTimeout(state.adminSearchTimer);
+      state.adminSearchTimer = setTimeout(() => {
+        void loadAdminUsers({ search: state.adminSearch });
+      }, 280);
+    }
+    if (event.target.matches('[data-template-field]') || event.target.id === 'template-show-image' || event.target.id === 'template-color') {
+      if (event.target.matches('[data-template-field]')) {
+        state.templateFocus = event.target.dataset.templateField;
+      }
+      if (event.target.id === 'template-color') {
+        const label = event.target.closest('.color-field')?.querySelector('span');
+        if (label) label.textContent = event.target.value;
+      }
+      updateAdminTemplatePreview();
+    }
+  });
+
+  document.addEventListener('focusin', (event) => {
+    if (event.target.matches('[data-template-field]')) {
+      state.templateFocus = event.target.dataset.templateField;
     }
   });
 
@@ -477,6 +536,14 @@ function bindStaticEvents() {
     }
   });
 
+  $('#discord-login')?.addEventListener('click', () => {
+    window.location.href = '/api/auth/discord';
+  });
+
+  document.addEventListener('submit', (event) => {
+    if (event.target.id === 'webhook-template-form') saveWebhookTemplate(event);
+  });
+
   const loginForm = $('#login-form');
   loginForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -515,7 +582,7 @@ function bindStaticEvents() {
   $('#monitor-url')?.addEventListener('input', updateUrlFeedback);
   $('#interval-segmented')?.addEventListener('click', (event) => {
     const button = event.target.closest('[data-interval]');
-    if (!button) return;
+    if (!button || button.disabled) return;
     state.selectedInterval = Number(button.dataset.interval);
     $$('#interval-segmented button').forEach((item) => {
       item.setAttribute('aria-checked', String(item === button));
@@ -529,7 +596,7 @@ function bindStaticEvents() {
     });
   });
 
-  [monitorDialog, confirmDialog, guideDialog].forEach((dialog) => {
+  [monitorDialog, confirmDialog, guideDialog, state.accountDialog].forEach((dialog) => {
     if (!dialog) return;
     dialog.addEventListener('click', (event) => {
       if (event.target !== dialog) return;
@@ -609,17 +676,36 @@ async function handleAction(action, element) {
       await scanAll(element);
       break;
     case 'open-account':
-      if (!state.auth.required) {
-        toast({ title: 'Accès libre', message: 'Ajoutez DASHBOARD_PASSWORD dans les variables pour protéger le dashboard.' });
-      } else {
-        openLogoutConfirm();
-      }
+      openAccountDialog();
+      break;
+    case 'open-admin':
+      state.accountDialog?.close();
+      navigate('/admin');
       break;
     case 'logout':
       openLogoutConfirm();
       break;
     case 'clear-webhook':
       clearWebhookField();
+      break;
+    case 'add-monitor-link':
+      addMonitorLink();
+      break;
+    case 'remove-monitor-link':
+      removeMonitorLink(element.closest('.link-input-row'));
+      break;
+    case 'toggle-vip':
+      await toggleVip(element);
+      break;
+    case 'insert-variable':
+      insertTemplateVariable(element.dataset.variable);
+      break;
+    case 'reset-webhook-template':
+      resetWebhookTemplate();
+      break;
+    case 'refresh-admin':
+      await loadAdmin();
+      toast({ type: 'success', title: 'Panel actualisé' });
       break;
     case 'load-more':
       await loadListings();
@@ -868,6 +954,98 @@ function clearWebhookField() {
   updateWebhookHint();
 }
 
+function linkRow(value = '', index = 0) {
+  const row = document.createElement('div');
+  row.className = 'text-field text-field-lg link-input-row';
+  row.innerHTML = `
+    <span class="input-icon"><svg class="icon"><use href="#i-link"></use></svg></span>
+    <input
+      class="monitor-link-input"
+      ${index === 0 ? 'id="monitor-url"' : ''}
+      name="url${index || ''}"
+      type="url"
+      inputmode="url"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="${index === 0 ? 'https://www.vinted.fr/catalog?search_text=...' : 'Un autre lien Vinted…'}"
+    />
+    <button type="button" class="icon-btn mini link-remove" data-action="remove-monitor-link" aria-label="Retirer ce lien" hidden>
+      <svg class="icon"><use href="#i-x"></use></svg>
+    </button>
+  `;
+  row.querySelector('input').value = value;
+  return row;
+}
+
+function setMonitorLinks(values = ['']) {
+  const container = $('#monitor-links');
+  if (!container) return;
+  const list = values.length ? values : [''];
+  container.innerHTML = '';
+  list.forEach((value, index) => container.appendChild(linkRow(value, index)));
+  syncLinkControls();
+}
+
+function getMonitorLinkValues() {
+  return $$('#monitor-links .monitor-link-input').map((input) => input.value.trim());
+}
+
+function syncLinkControls() {
+  const inputs = $$('#monitor-links .monitor-link-input');
+  inputs.forEach((input) => {
+    const remove = input.closest('.link-input-row')?.querySelector('.link-remove');
+    if (remove) remove.hidden = inputs.length <= 1;
+  });
+  const add = $('#add-monitor-link');
+  const allowed = state.access?.multipleLinks !== false;
+  if (add) {
+    add.disabled = !allowed;
+    add.title = allowed ? 'Ajouter un autre lien Vinted' : 'Les liens multiples sont réservés aux comptes VIP';
+  }
+  const vip = $('#multi-link-vip');
+  if (vip) vip.hidden = allowed;
+  const hint = $('#multi-link-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Regroupez plusieurs recherches, dressings ou marques dans une seule surveillance.'
+      : 'Les liens supplémentaires sont réservés aux comptes VIP. Vous pouvez conserver les liens déjà configurés.';
+  }
+}
+
+function addMonitorLink() {
+  if (state.access?.multipleLinks === false) {
+    toast({ type: 'error', title: 'Fonctionnalité VIP', message: 'Les liens multiples sont réservés aux comptes VIP.' });
+    return;
+  }
+  const values = getMonitorLinkValues();
+  setMonitorLinks([...values, '']);
+  const inputs = $$('#monitor-links .monitor-link-input');
+  inputs[inputs.length - 1]?.focus();
+}
+
+function removeMonitorLink(row) {
+  if (!row) return;
+  const inputs = $$('#monitor-links .monitor-link-input');
+  const index = inputs.findIndex((input) => row.contains(input));
+  if (index < 0 || inputs.length <= 1) return;
+  const values = inputs.map((input) => input.value);
+  values.splice(index, 1);
+  setMonitorLinks(values);
+  updateUrlFeedback();
+}
+
+function allowedIntervalFor(monitor = null) {
+  if (monitor?.intervalSeconds) return monitor.intervalSeconds;
+  const access = state.access?.intervals || {};
+  return [5, 60, 120, 300, 900, 1800].find((value) => access[value] !== false) || 300;
+}
+
+function allowedAgeFor(monitor = null) {
+  if (monitor) return Number(monitor.maxAgeHours ?? -1);
+  const access = state.access?.ages || {};
+  return Number([-1, 1, 6, 24, 72, 168, 720, 0].find((value) => access[value] !== false) ?? 0);
+}
+
 function openMonitorDialog(monitor = null) {
   state.editingMonitor = monitor || null;
   state.clearWebhook = false;
@@ -883,24 +1061,45 @@ function openMonitorDialog(monitor = null) {
     : "Collez un lien Vinted. Le radar s'occupe du reste.";
   $('#monitor-submit-label').textContent = monitor ? 'Enregistrer les modifications' : 'Lancer la surveillance';
   $('#monitor-id').value = monitor?.id || '';
-  $('#monitor-url').value = monitor?.url || '';
+  setMonitorLinks(monitor?.links?.length ? monitor.links.map((link) => link.url) : [monitor?.url || '']);
   $('#monitor-name').value = monitor?.name || '';
-  $('#monitor-notify').checked = monitor ? monitor.notify : true;
+  $('#monitor-notify').checked = monitor ? monitor.notify : state.access?.discordAlerts !== false;
+  $('#monitor-notify').disabled = state.access?.discordAlerts === false;
   $('#monitor-webhook').value = '';
   $('#monitor-webhook').placeholder = monitor?.webhookConfigured
     ? `Webhook configuré (${monitor.webhookHint || '••••'}) — laisser vide pour conserver`
     : 'https://discord.com/api/webhooks/...';
   $('#clear-webhook-btn').hidden = !monitor?.webhookConfigured;
   $('#discord-channel-banner').hidden = !monitor?.discordConfigured;
-  state.selectedInterval = monitor?.intervalSeconds || 5;
+  state.selectedInterval = allowedIntervalFor(monitor);
   $$('#interval-segmented button').forEach((button) => {
-    button.setAttribute('aria-checked', String(Number(button.dataset.interval) === state.selectedInterval));
+    const seconds = Number(button.dataset.interval);
+    const key = INTERVAL_FEATURE[seconds];
+    const allowed = !key || state.access?.intervals?.[seconds] !== false;
+    button.setAttribute('aria-checked', String(seconds === state.selectedInterval));
+    button.disabled = !allowed;
+    button.classList.toggle('is-vip-locked', !allowed);
+    button.title = allowed ? '' : 'Fonctionnalité réservée aux comptes VIP';
   });
   const maxAge = $('#monitor-max-age');
   if (maxAge) {
-    const value = String(monitor?.maxAgeHours ?? -1);
-    maxAge.value = [...maxAge.options].some((option) => option.value === value) ? value : '-1';
+    const value = String(allowedAgeFor(monitor));
+    maxAge.value = [...maxAge.options].some((option) => option.value === value) ? value : '0';
+    [...maxAge.options].forEach((option) => {
+      const key = AGE_FEATURE[option.value];
+      option.disabled = Boolean(key) && state.access?.ages?.[option.value] === false;
+    });
   }
+  const filtersAllowed = state.access?.filters !== false;
+  $$('#filters-details input').forEach((input) => {
+    input.disabled = !filtersAllowed;
+  });
+  const filtersDetails = $('#filters-details');
+  if (filtersDetails) {
+    filtersDetails.classList.toggle('is-vip-locked', !filtersAllowed);
+    filtersDetails.title = filtersAllowed ? '' : 'Les filtres avancés sont réservés aux comptes VIP';
+  }
+  syncLinkControls();
 
   const filters = monitor?.filters || {};
   $('#filter-include').value = (filters.include || []).join(', ');
@@ -937,7 +1136,7 @@ async function submitMonitor(event) {
   setFormError('');
   const submit = $('#monitor-submit');
   const editing = state.editingMonitor;
-  const url = $('#monitor-url').value.trim();
+  const urls = [...new Set(getMonitorLinkValues().filter(Boolean))];
   const name = $('#monitor-name').value.trim();
   const webhook = $('#monitor-webhook').value.trim();
   const notify = $('#monitor-notify').checked;
@@ -948,11 +1147,24 @@ async function submitMonitor(event) {
   const minPrice = minRaw === '' ? null : Number(minRaw);
   const maxPrice = maxRaw === '' ? null : Number(maxRaw);
 
-  const analysis = analyzeVintedUrl(url);
-  if (!analysis.valid) {
-    setFormError(analysis.message);
+  if (!urls.length) {
+    setFormError('Ajoutez au moins un lien Vinted.');
     $('#monitor-url')?.focus();
     return;
+  }
+  if (urls.length > 1 && state.access?.multipleLinks === false) {
+    setFormError('Les liens multiples sont réservés aux comptes VIP.');
+    return;
+  }
+  let suggestion = 'Surveillance Vinted';
+  for (let index = 0; index < urls.length; index += 1) {
+    const analysis = analyzeVintedUrl(urls[index]);
+    if (!analysis.valid) {
+      setFormError(urls.length > 1 ? `Lien ${index + 1} : ${analysis.message}` : analysis.message);
+      $$('#monitor-links .monitor-link-input')[index]?.focus();
+      return;
+    }
+    if (index === 0) suggestion = analysis.suggestion;
   }
   if (webhook && !/^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w.-]+$/.test(webhook)) {
     setFormError('Le webhook Discord n’est pas valide. Vérifiez l’URL copiée.');
@@ -973,8 +1185,8 @@ async function submitMonitor(event) {
   }
 
   const payload = {
-    url,
-    name: name || analysis.suggestion,
+    urls,
+    name: name || suggestion,
     intervalSeconds: state.selectedInterval,
     maxAgeHours: Number($('#monitor-max-age')?.value) || 0,
     notify,
@@ -1011,6 +1223,235 @@ async function submitMonitor(event) {
     if (error.code !== 'AUTH_REQUIRED') setFormError(error.message);
   } finally {
     setFormLoading(submit, false);
+  }
+}
+
+async function loadAdmin() {
+  if (state.route !== '/admin') return;
+  state.adminLoading = true;
+  if (!state.admin) renderRoute();
+  try {
+    const data = await api('/api/admin/overview');
+    state.admin = data;
+    state.adminLoading = false;
+    await loadAdminUsers({ search: state.adminSearch, silent: true });
+    if (state.route === '/admin') renderRoute();
+  } catch (error) {
+    state.adminLoading = false;
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Panel admin indisponible', message: error.message });
+      if (state.route === '/admin') renderRoute();
+    }
+  }
+}
+
+async function loadAdminUsers({ search = state.adminSearch, silent = false } = {}) {
+  state.adminUsersLoading = true;
+  if (!silent && state.route === '/admin') renderAdminUsers();
+  try {
+    const params = new URLSearchParams({ search: search || '', limit: '200' });
+    const data = await api(`/api/admin/users?${params.toString()}`);
+    state.adminUsers = data.users || [];
+    state.adminUsersTotal = data.total || state.adminUsers.length;
+    state.adminUsersLoading = false;
+    if (state.route === '/admin') renderAdminUsers();
+    const total = $('#admin-users-total');
+    if (total) {
+      total.textContent = `${state.adminUsersTotal} compte${state.adminUsersTotal > 1 ? 's' : ''} enregistré${state.adminUsersTotal > 1 ? 's' : ''}`;
+    }
+  } catch (error) {
+    state.adminUsersLoading = false;
+    if (state.route === '/admin') renderAdminUsers();
+    if (!silent && error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Comptes indisponibles', message: error.message });
+    }
+  }
+}
+
+async function toggleFeature(input) {
+  const key = input.dataset.featureKey;
+  if (!key) return;
+  const vipOnly = input.checked;
+  input.disabled = true;
+  try {
+    const data = await api('/api/admin/features', {
+      method: 'PATCH',
+      body: { key, vipOnly },
+    });
+    state.admin.features = data.features;
+    const label = input.closest('.feature-switch')?.querySelector('.feature-switch-label');
+    if (label) label.textContent = vipOnly ? 'VIP' : 'LIBRE';
+    const count = state.admin.features.filter((feature) => feature.vipOnly).length;
+    const subtitle = $('.admin-side .panel-subtitle');
+    if (subtitle) {
+      subtitle.textContent = `${count} fonctionnalité${count > 1 ? 's' : ''} réservée${count > 1 ? 's' : ''} aux VIP`;
+    }
+    toast({
+      type: 'success',
+      title: vipOnly ? 'Fonctionnalité passée en VIP' : 'Fonctionnalité ouverte à tous',
+      message: state.admin.features.find((feature) => feature.key === key)?.label || key,
+    });
+  } catch (error) {
+    input.checked = !vipOnly;
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Réglage impossible', message: error.message });
+    }
+  } finally {
+    input.disabled = false;
+  }
+}
+
+async function toggleVip(button) {
+  const id = button.dataset.id;
+  if (!id) return;
+  const isVip = button.dataset.vip === 'true';
+  setFormLoading(button, true, isVip ? 'Retrait…' : 'Activation…');
+  try {
+    const data = await api(`/api/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { isVip: !isVip },
+    });
+    const index = state.adminUsers.findIndex((user) => user.id === id);
+    if (index >= 0) state.adminUsers[index] = data.user;
+    if (state.admin?.stats) {
+      state.admin.stats.vipUsers = Math.max(
+        0,
+        (state.admin.stats.vipUsers || 0) + (data.user.isVip ? 1 : -1),
+      );
+    }
+    if (state.auth.user?.id === id) state.auth.user = { ...state.auth.user, isVip: data.user.isVip };
+    renderAdminUsers();
+    toast({
+      type: 'success',
+      title: data.user.isVip ? 'Compte passé en VIP' : 'Statut VIP retiré',
+      message: data.user.globalName || data.user.username,
+    });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Action impossible', message: error.message });
+    }
+  } finally {
+    setFormLoading(button, false);
+  }
+}
+
+function openAccountDialog() {
+  const dialog = state.accountDialog;
+  if (!dialog) return;
+  const user = state.auth.user;
+  const name = user?.globalName || user?.username || 'Administrateur';
+  const avatar = $('#account-avatar');
+  if (avatar) {
+    avatar.innerHTML = user?.avatarUrl
+      ? `<img src="${esc(user.avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
+      : esc((name || 'Z').slice(0, 1).toUpperCase());
+  }
+  const title = $('#account-title');
+  if (title) title.textContent = name;
+  const subtitle = $('#account-subtitle');
+  if (subtitle) {
+    subtitle.textContent =
+      user?.mode === 'open'
+        ? 'Accès libre. Configurez Discord OAuth pour activer les comptes et le VIP.'
+        : 'Votre accès Discord à ZNK COP.';
+  }
+  const handle = $('#account-handle');
+  if (handle) handle.textContent = user?.id ? `@${user.username} · ${user.id}` : 'Session administrateur locale';
+  const badges = $('#account-badges');
+  if (badges) {
+    const values = [];
+    if (user?.isAdmin) values.push(`<span class="admin-badge">${ICON('shield')} ADMIN</span>`);
+    if (user?.isVip) values.push(`<span class="vip-badge">${ICON('crown')} VIP</span>`);
+    if (!values.length) values.push('<span class="pill">COMPTE STANDARD</span>');
+    badges.innerHTML = values.join('');
+  }
+  const meta = $('#account-meta');
+  if (meta) {
+    meta.innerHTML = user?.id
+      ? `<span>Compte créé ${esc(relativeTime(user.createdAt))}</span><span>Dernière connexion ${esc(relativeTime(user.lastLoginAt))}</span>`
+      : '<span>Accès administrateur sans compte Discord.</span>';
+  }
+  const adminButton = $('#account-admin-btn');
+  if (adminButton) adminButton.hidden = !(user?.isAdmin || state.access?.isAdmin);
+  dialog.showModal();
+}
+
+function updateAdminTemplatePreview() {
+  const preview = $('#template-preview');
+  if (!preview) return;
+  preview.innerHTML = renderTemplatePreview(serializeTemplateForm());
+}
+
+function insertTemplateVariable(variable) {
+  if (!variable) return;
+  const fieldMap = {
+    content: 'content',
+    author: 'author',
+    title: 'title',
+    description: 'description',
+    footer: 'footer',
+    button: 'button',
+  };
+  const field = fieldMap[state.templateFocus] || 'description';
+  const input = $(`[data-template-field="${field}"]`);
+  if (!input) return;
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? input.value.length;
+  input.value = `${input.value.slice(0, start)}${variable}${input.value.slice(end)}`;
+  input.focus();
+  input.selectionStart = start + variable.length;
+  input.selectionEnd = start + variable.length;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function resetWebhookTemplate() {
+  const template = state.admin?.defaultWebhookTemplate;
+  if (!template) return;
+  for (const field of ['content', 'author', 'title', 'description', 'footer', 'button']) {
+    const input = $(`[data-template-field="${field}"]`);
+    if (input) input.value = template[field] || '';
+  }
+  const color = $('#template-color');
+  if (color) color.value = template.color || '#8b5cf6';
+  const colorLabel = color?.closest('.color-field')?.querySelector('span');
+  if (colorLabel) colorLabel.textContent = color?.value || '#8b5cf6';
+  const showImage = $('#template-show-image');
+  if (showImage) showImage.checked = template.showImage !== false;
+  const error = $('#template-error');
+  if (error) {
+    error.textContent = '';
+    error.classList.remove('is-visible');
+  }
+  updateAdminTemplatePreview();
+  toast({ title: 'Modèle réinitialisé', message: 'Enregistrez pour appliquer le message par défaut.' });
+}
+
+async function saveWebhookTemplate(event) {
+  event.preventDefault();
+  const button = $('#template-submit');
+  const errorBox = $('#template-error');
+  if (errorBox) {
+    errorBox.textContent = '';
+    errorBox.classList.remove('is-visible');
+  }
+  setFormLoading(button, true, 'Enregistrement…');
+  try {
+    const data = await api('/api/admin/webhook-template', {
+      method: 'PUT',
+      body: serializeTemplateForm(),
+    });
+    if (state.admin) state.admin.webhookTemplate = data.template;
+    toast({ type: 'success', title: 'Message des webhooks enregistré', message: 'Les prochaines alertes utiliseront ce modèle.' });
+  } catch (error) {
+    if (errorBox) {
+      errorBox.textContent = error.message;
+      errorBox.classList.add('is-visible');
+    }
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Enregistrement impossible', message: error.message });
+    }
+  } finally {
+    setFormLoading(button, false);
   }
 }
 

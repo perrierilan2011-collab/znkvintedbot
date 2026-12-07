@@ -1,10 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { FEATURES } from './features.js';
+import { DEFAULT_WEBHOOK_TEMPLATE } from './webhook-template.js';
 import { filtersFromDb } from './lib/filters.js';
 
 let database;
 let databasePath;
+let revision = 0;
+const SNAPSHOT_TABLES = [
+  'users',
+  'monitors',
+  'monitor_links',
+  'items',
+  'deliveries',
+  'activity',
+  'feature_flags',
+  'settings',
+];
 
 export function initDatabase(dataDir) {
   fs.mkdirSync(dataDir, { recursive: true });
@@ -16,8 +29,23 @@ export function initDatabase(dataDir) {
     PRAGMA busy_timeout = 5000;
     PRAGMA synchronous = NORMAL;
 
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL,
+      global_name TEXT,
+      discriminator TEXT,
+      avatar TEXT,
+      is_admin INTEGER NOT NULL DEFAULT 0,
+      is_vip INTEGER NOT NULL DEFAULT 0,
+      vip_since TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      last_login_at TEXT
+    );
+
     CREATE TABLE IF NOT EXISTS monitors (
       id TEXT PRIMARY KEY,
+      owner_id TEXT,
       name TEXT NOT NULL,
       url TEXT NOT NULL,
       normalized_url TEXT NOT NULL UNIQUE,
@@ -40,6 +68,29 @@ export function initDatabase(dataDir) {
       consecutive_failures INTEGER NOT NULL DEFAULT 0,
       next_check_at TEXT NOT NULL,
       last_item_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS monitor_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      monitor_id TEXT NOT NULL REFERENCES monitors(id) ON DELETE CASCADE,
+      url TEXT NOT NULL,
+      normalized_url TEXT NOT NULL,
+      domain TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_monitor_links_normalized ON monitor_links(normalized_url);
+    CREATE INDEX IF NOT EXISTS idx_monitor_links_monitor ON monitor_links(monitor_id, id);
+
+    CREATE TABLE IF NOT EXISTS feature_flags (
+      key TEXT PRIMARY KEY,
+      vip_only INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS items (
@@ -88,17 +139,46 @@ export function initDatabase(dataDir) {
       message TEXT NOT NULL,
       monitor_id TEXT,
       monitor_name TEXT,
+      owner_id TEXT,
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at DESC);
   `);
 
   ensureColumn(database, 'monitors', 'max_age_hours', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(database, 'monitors', 'owner_id', 'TEXT');
   ensureColumn(database, 'items', 'posted_age_minutes', 'INTEGER');
   ensureColumn(database, 'items', 'posted_at', 'TEXT');
+  ensureColumn(database, 'activity', 'owner_id', 'TEXT');
 
+  database
+    .prepare(
+      `INSERT OR IGNORE INTO monitor_links (monitor_id, url, normalized_url, domain, created_at)
+       SELECT id, url, normalized_url, domain, created_at FROM monitors`,
+    )
+    .run();
+  seedDefaults(database);
   database.prepare("UPDATE deliveries SET status = 'queued' WHERE status = 'sending'").run();
+  revision = 0;
   return database;
+}
+
+function seedDefaults(conn = database) {
+  if (!conn) return;
+  const now = nowIso();
+  const insertFeature = conn.prepare(
+    'INSERT OR IGNORE INTO feature_flags (key, vip_only, updated_at) VALUES (?, ?, ?)',
+  );
+  for (const feature of FEATURES) {
+    insertFeature.run(feature.key, feature.defaultVipOnly ? 1 : 0, now);
+  }
+  conn
+    .prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
+    .run('webhook_template', JSON.stringify(DEFAULT_WEBHOOK_TEMPLATE), now);
+}
+
+function touch() {
+  revision += 1;
 }
 
 function ensureColumn(conn, table, column, definition) {
@@ -111,6 +191,66 @@ function ensureColumn(conn, table, column, definition) {
 function getDb() {
   if (!database) throw new Error('La base de données n’est pas initialisée.');
   return database;
+}
+
+function attachLinks(monitor) {
+  if (!monitor) return null;
+  const links = getDb()
+    .prepare('SELECT url, normalized_url, domain, created_at FROM monitor_links WHERE monitor_id = ? ORDER BY id ASC')
+    .all(monitor.id)
+    .map((link) => ({
+      url: link.url,
+      normalizedUrl: link.normalized_url,
+      domain: link.domain,
+      createdAt: link.created_at,
+    }));
+  monitor.links = links.length
+    ? links
+    : [
+        {
+          url: monitor.url,
+          normalizedUrl: monitor.normalized_url,
+          domain: monitor.domain,
+          createdAt: monitor.created_at,
+        },
+      ];
+  return monitor;
+}
+
+function attachLinksToRows(rows) {
+  if (!rows.length) return rows;
+  const ids = rows.map((row) => row.id);
+  const placeholders = ids.map(() => '?').join(', ');
+  const links = getDb()
+    .prepare(
+      `SELECT monitor_id, url, normalized_url, domain, created_at
+       FROM monitor_links WHERE monitor_id IN (${placeholders}) ORDER BY id ASC`,
+    )
+    .all(...ids);
+  const byMonitor = new Map();
+  for (const link of links) {
+    if (!byMonitor.has(link.monitor_id)) byMonitor.set(link.monitor_id, []);
+    byMonitor.get(link.monitor_id).push({
+      url: link.url,
+      normalizedUrl: link.normalized_url,
+      domain: link.domain,
+      createdAt: link.created_at,
+    });
+  }
+  for (const row of rows) {
+    const monitorLinks = byMonitor.get(row.id);
+    row.links = monitorLinks?.length
+      ? monitorLinks
+      : [
+          {
+            url: row.url,
+            normalizedUrl: row.normalized_url,
+            domain: row.domain,
+            createdAt: row.created_at,
+          },
+        ];
+  }
+  return rows;
 }
 
 export function closeDatabase() {
@@ -129,12 +269,177 @@ export const db = {
     return databasePath;
   },
 
+  get revision() {
+    return revision;
+  },
+
+  hasLocalState() {
+    const conn = getDb();
+    const monitors = conn.prepare('SELECT COUNT(*) AS count FROM monitors').get().count;
+    const users = conn.prepare('SELECT COUNT(*) AS count FROM users').get().count;
+    const items = conn.prepare('SELECT COUNT(*) AS count FROM items').get().count;
+    const deliveries = conn.prepare('SELECT COUNT(*) AS count FROM deliveries').get().count;
+    const activity = conn.prepare('SELECT COUNT(*) AS count FROM activity').get().count;
+    const customSettings = conn
+      .prepare("SELECT COUNT(*) AS count FROM settings WHERE key <> 'webhook_template' OR value <> ?")
+      .get(JSON.stringify(DEFAULT_WEBHOOK_TEMPLATE)).count;
+    const features = conn.prepare('SELECT key, vip_only FROM feature_flags').all();
+    const customFeatures = features.some((row) => {
+      const meta = FEATURES.find((feature) => feature.key === row.key);
+      return meta && Boolean(row.vip_only) !== Boolean(meta.defaultVipOnly);
+    });
+    return (
+      monitors > 0 ||
+      users > 0 ||
+      items > 0 ||
+      deliveries > 0 ||
+      activity > 0 ||
+      customSettings > 0 ||
+      customFeatures
+    );
+  },
+
+  upsertUser({ id, username, globalName = null, discriminator = null, avatar = null, isAdmin = false }) {
+    const now = nowIso();
+    getDb()
+      .prepare(
+        `INSERT INTO users (
+          id, username, global_name, discriminator, avatar, is_admin, is_vip,
+          vip_since, created_at, updated_at, last_login_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          username = excluded.username,
+          global_name = excluded.global_name,
+          discriminator = excluded.discriminator,
+          avatar = excluded.avatar,
+          is_admin = excluded.is_admin,
+          updated_at = excluded.updated_at,
+          last_login_at = excluded.last_login_at`,
+      )
+      .run(
+        id,
+        String(username || id).slice(0, 80),
+        globalName ? String(globalName).slice(0, 80) : null,
+        discriminator ? String(discriminator).slice(0, 8) : null,
+        avatar ? String(avatar).slice(0, 120) : null,
+        isAdmin ? 1 : 0,
+        now,
+        now,
+        now,
+      );
+    touch();
+    return this.getUser(id);
+  },
+
+  getUser(id) {
+    return getDb().prepare('SELECT * FROM users WHERE id = ?').get(id) || null;
+  },
+
+  listUsers({ search = '', limit = 100 } = {}) {
+    const safeLimit = Math.min(500, Math.max(1, Number(limit) || 100));
+    const term = String(search || '').trim();
+    const pattern = `%${term.toLowerCase()}%`;
+    const rows = term
+      ? getDb()
+          .prepare(
+            `SELECT u.*,
+              (SELECT COUNT(*) FROM monitors m WHERE m.owner_id = u.id) AS monitor_count
+             FROM users u
+             WHERE lower(u.username) LIKE ? OR lower(coalesce(u.global_name, '')) LIKE ? OR u.id LIKE ?
+             ORDER BY u.is_vip DESC, u.created_at ASC LIMIT ?`,
+          )
+          .all(pattern, pattern, pattern, safeLimit)
+      : getDb()
+          .prepare(
+            `SELECT u.*,
+              (SELECT COUNT(*) FROM monitors m WHERE m.owner_id = u.id) AS monitor_count
+             FROM users u ORDER BY u.is_vip DESC, u.created_at ASC LIMIT ?`,
+          )
+          .all(safeLimit);
+    return rows;
+  },
+
+  countUsers() {
+    return getDb().prepare('SELECT COUNT(*) AS count FROM users').get().count;
+  },
+
+  countVipUsers() {
+    return getDb().prepare('SELECT COUNT(*) AS count FROM users WHERE is_vip = 1').get().count;
+  },
+
+  setUserVip(id, vip) {
+    const now = nowIso();
+    const result = getDb()
+      .prepare('UPDATE users SET is_vip = ?, vip_since = ?, updated_at = ? WHERE id = ?')
+      .run(vip ? 1 : 0, vip ? now : null, now, id);
+    if (result.changes) touch();
+    return result.changes > 0 ? this.getUser(id) : null;
+  },
+
+  claimUnownedMonitors(userId) {
+    const result = getDb()
+      .prepare('UPDATE monitors SET owner_id = ?, updated_at = ? WHERE owner_id IS NULL')
+      .run(userId, nowIso());
+    if (result.changes) touch();
+    return result.changes;
+  },
+
+  getFeatureFlags() {
+    const rows = getDb().prepare('SELECT key, vip_only FROM feature_flags').all();
+    const flags = {};
+    for (const feature of FEATURES) flags[feature.key] = false;
+    for (const row of rows) flags[row.key] = Boolean(row.vip_only);
+    return flags;
+  },
+
+  setFeatureVipOnly(key, vipOnly) {
+    const result = getDb()
+      .prepare('UPDATE feature_flags SET vip_only = ?, updated_at = ? WHERE key = ?')
+      .run(vipOnly ? 1 : 0, nowIso(), key);
+    if (result.changes) touch();
+    return result.changes > 0;
+  },
+
+  getSetting(key, fallback = null) {
+    const row = getDb().prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    if (!row) return fallback;
+    try {
+      return JSON.parse(row.value);
+    } catch {
+      return fallback;
+    }
+  },
+
+  setSetting(key, value) {
+    getDb()
+      .prepare(
+        `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      )
+      .run(key, JSON.stringify(value), nowIso());
+    touch();
+    return value;
+  },
+
+  getWebhookTemplate() {
+    return {
+      ...DEFAULT_WEBHOOK_TEMPLATE,
+      ...(this.getSetting('webhook_template', {}) || {}),
+    };
+  },
+
+  setWebhookTemplate(template) {
+    return this.setSetting('webhook_template', template);
+  },
+
   createMonitor({
     id,
+    ownerId = null,
     name,
     url,
     normalizedUrl,
     domain,
+    links = [],
     intervalSeconds,
     webhookUrl = null,
     discordChannelId = null,
@@ -144,56 +449,95 @@ export const db = {
     source = 'dashboard',
   }) {
     const now = nowIso();
-    getDb()
-      .prepare(
-        `INSERT INTO monitors (
-          id, name, url, normalized_url, domain, enabled, interval_seconds, webhook_url,
-          discord_channel_id, notify, max_age_hours, filters_json, source, initial_sync_done, created_at,
-          updated_at, next_check_at
-        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-      )
-      .run(
-        id,
-        name,
-        url,
-        normalizedUrl,
-        domain,
-        intervalSeconds,
-        webhookUrl,
-        discordChannelId,
-        notify ? 1 : 0,
-        maxAgeHours,
-        JSON.stringify(filters),
-        source,
-        now,
-        now,
-        now,
+    const conn = getDb();
+    const primary = links[0] || { url, normalizedUrl, domain };
+    conn.exec('BEGIN IMMEDIATE');
+    try {
+      conn
+        .prepare(
+          `INSERT INTO monitors (
+            id, owner_id, name, url, normalized_url, domain, enabled, interval_seconds, webhook_url,
+            discord_channel_id, notify, max_age_hours, filters_json, source, initial_sync_done, created_at,
+            updated_at, next_check_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+        )
+        .run(
+          id,
+          ownerId,
+          name,
+          primary.url,
+          primary.normalizedUrl,
+          primary.domain,
+          intervalSeconds,
+          webhookUrl,
+          discordChannelId,
+          notify ? 1 : 0,
+          maxAgeHours,
+          JSON.stringify(filters),
+          source,
+          now,
+          now,
+          now,
+        );
+      const insertLink = conn.prepare(
+        'INSERT INTO monitor_links (monitor_id, url, normalized_url, domain, created_at) VALUES (?, ?, ?, ?, ?)',
       );
+      for (const link of links.length ? links : [primary]) {
+        insertLink.run(id, link.url, link.normalizedUrl, link.domain, now);
+      }
+      conn.exec('COMMIT');
+    } catch (error) {
+      conn.exec('ROLLBACK');
+      throw error;
+    }
+    touch();
     return this.getMonitor(id);
   },
 
   getMonitor(id) {
-    return getDb().prepare('SELECT * FROM monitors WHERE id = ?').get(id) || null;
+    const monitor = getDb().prepare('SELECT * FROM monitors WHERE id = ?').get(id) || null;
+    return attachLinks(monitor);
   },
 
   findMonitorByUrl(normalizedUrl) {
-    return getDb().prepare('SELECT * FROM monitors WHERE normalized_url = ?').get(normalizedUrl) || null;
+    const monitor =
+      getDb()
+        .prepare(
+          `SELECT DISTINCT m.* FROM monitors m
+           LEFT JOIN monitor_links l ON l.monitor_id = m.id
+           WHERE m.normalized_url = ? OR l.normalized_url = ?
+           LIMIT 1`,
+        )
+        .get(normalizedUrl, normalizedUrl) || null;
+    return attachLinks(monitor);
   },
 
   listMonitors() {
-    return getDb().prepare('SELECT * FROM monitors ORDER BY created_at ASC').all();
+    return attachLinksToRows(getDb().prepare('SELECT * FROM monitors ORDER BY created_at ASC').all());
   },
 
-  listMonitorsWithCounts(startOfTodayIso) {
-    return getDb()
-      .prepare(
-        `SELECT m.*,
-          (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id) AS item_count,
-          (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id AND i.discovered_at >= ? AND i.is_baseline = 0) AS today_count
-        FROM monitors m
-        ORDER BY m.created_at ASC`,
-      )
-      .all(startOfTodayIso);
+  listMonitorsWithCounts(startOfTodayIso, ownerId = null) {
+    const rows = ownerId
+      ? getDb()
+          .prepare(
+            `SELECT m.*,
+              (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id) AS item_count,
+              (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id AND i.discovered_at >= ? AND i.is_baseline = 0) AS today_count
+            FROM monitors m
+            WHERE m.owner_id = ?
+            ORDER BY m.created_at ASC`,
+          )
+          .all(startOfTodayIso, ownerId)
+      : getDb()
+          .prepare(
+            `SELECT m.*,
+              (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id) AS item_count,
+              (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id AND i.discovered_at >= ? AND i.is_baseline = 0) AS today_count
+            FROM monitors m
+            ORDER BY m.created_at ASC`,
+          )
+          .all(startOfTodayIso);
+    return attachLinksToRows(rows);
   },
 
   getDueMonitors(now = nowIso(), limit = 5) {
@@ -240,11 +584,42 @@ export const db = {
     sets.push('updated_at = ?');
     values.push(nowIso(), id);
     getDb().prepare(`UPDATE monitors SET ${sets.join(', ')} WHERE id = ?`).run(...values);
+    touch();
     return this.getMonitor(id);
   },
 
+  replaceMonitorLinks(monitorId, links) {
+    if (!Array.isArray(links) || !links.length) return this.getMonitor(monitorId);
+    const conn = getDb();
+    const primary = links[0];
+    const now = nowIso();
+    conn.exec('BEGIN IMMEDIATE');
+    try {
+      conn.prepare('DELETE FROM monitor_links WHERE monitor_id = ?').run(monitorId);
+      const insertLink = conn.prepare(
+        'INSERT INTO monitor_links (monitor_id, url, normalized_url, domain, created_at) VALUES (?, ?, ?, ?, ?)',
+      );
+      for (const link of links) {
+        insertLink.run(monitorId, link.url, link.normalizedUrl, link.domain, now);
+      }
+      conn
+        .prepare(
+          'UPDATE monitors SET url = ?, normalized_url = ?, domain = ?, updated_at = ? WHERE id = ?',
+        )
+        .run(primary.url, primary.normalizedUrl, primary.domain, now, monitorId);
+      conn.exec('COMMIT');
+    } catch (error) {
+      conn.exec('ROLLBACK');
+      throw error;
+    }
+    touch();
+    return this.getMonitor(monitorId);
+  },
+
   deleteMonitor(id) {
-    return getDb().prepare('DELETE FROM monitors WHERE id = ?').run(id).changes > 0;
+    const changed = getDb().prepare('DELETE FROM monitors WHERE id = ?').run(id).changes > 0;
+    if (changed) touch();
+    return changed;
   },
 
   getKnownItemIds(monitorId) {
@@ -329,13 +704,17 @@ export const db = {
       conn
         .prepare('UPDATE monitors SET last_item_at = ?, updated_at = ? WHERE id = ?')
         .run(now, now, monitor.id);
+      touch();
     }
 
     return inserted;
   },
 
   setItemNotificationStatus(itemId, status) {
-    getDb().prepare('UPDATE items SET notification_status = ? WHERE id = ?').run(status, itemId);
+    const changed = getDb()
+      .prepare('UPDATE items SET notification_status = ? WHERE id = ?')
+      .run(status, itemId).changes;
+    if (changed) touch();
   },
 
   getDeliveryJobs(limit = 5) {
@@ -344,7 +723,7 @@ export const db = {
         `SELECT
           d.id AS delivery_id, d.destination_type, d.destination, d.attempts AS delivery_attempts,
           i.id AS item_id, i.vinted_id, i.title, i.brand, i.size, i.condition,
-          i.price_cents, i.total_price_cents, i.currency, i.image_url, i.url,
+          i.price_cents, i.total_price_cents, i.currency, i.image_url, i.url, i.domain,
           m.id AS monitor_id, m.name AS monitor_name
         FROM deliveries d
         JOIN items i ON i.id = d.item_id
@@ -357,7 +736,11 @@ export const db = {
   },
 
   markDeliverySending(deliveryId) {
-    getDb().prepare("UPDATE deliveries SET status = 'sending' WHERE id = ? AND status = 'queued'").run(deliveryId);
+    const changed = getDb()
+      .prepare("UPDATE deliveries SET status = 'sending' WHERE id = ? AND status = 'queued'")
+      .run(deliveryId).changes;
+    if (changed) touch();
+    return changed > 0;
   },
 
   markDeliverySent(deliveryId, itemId) {
@@ -370,6 +753,7 @@ export const db = {
         .run(now, deliveryId);
       conn.prepare("UPDATE items SET notification_status = 'sent' WHERE id = ?").run(itemId);
       conn.exec('COMMIT');
+      touch();
     } catch (error) {
       conn.exec('ROLLBACK');
       throw error;
@@ -400,12 +784,15 @@ export const db = {
         throw error;
       }
     }
+    touch();
   },
 
   retryDelivery(deliveryId) {
-    return getDb()
+    const changed = getDb()
       .prepare("UPDATE deliveries SET status = 'queued', attempts = 0, next_attempt_at = ?, last_error = NULL WHERE id = ? AND status = 'failed'")
       .run(nowIso(), deliveryId).changes > 0;
+    if (changed) touch();
+    return changed;
   },
 
   markMonitorSuccess(id, { durationMs, nextCheckAt }) {
@@ -431,9 +818,13 @@ export const db = {
     });
   },
 
-  getItems({ monitorId = null, search = '', page = 1, limit = 24, sort = 'recent' } = {}) {
+  getItems({ monitorId = null, search = '', page = 1, limit = 24, sort = 'recent', ownerId = null } = {}) {
     const conditions = [];
     const params = [];
+    if (ownerId) {
+      conditions.push('m.owner_id = ?');
+      params.push(ownerId);
+    }
     if (monitorId) {
       conditions.push('i.monitor_id = ?');
       params.push(monitorId);
@@ -463,26 +854,35 @@ export const db = {
       )
       .all(...params, limit, offset);
     const total = getDb()
-      .prepare(`SELECT COUNT(*) AS count FROM items i ${where}`)
+      .prepare(`SELECT COUNT(*) AS count FROM items i JOIN monitors m ON m.id = i.monitor_id ${where}`)
       .get(...params).count;
     return { rows, total };
   },
 
-  getLatestItems(limit = 8) {
-    return getDb()
-      .prepare(
-        `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain
-         FROM items i JOIN monitors m ON m.id = i.monitor_id
-         ORDER BY i.discovered_at DESC, i.id DESC LIMIT ?`,
-      )
-      .all(limit);
+  getLatestItems(limit = 8, ownerId = null) {
+    return ownerId
+      ? getDb()
+          .prepare(
+            `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain
+             FROM items i JOIN monitors m ON m.id = i.monitor_id
+             WHERE m.owner_id = ?
+             ORDER BY i.discovered_at DESC, i.id DESC LIMIT ?`,
+          )
+          .all(ownerId, limit)
+      : getDb()
+          .prepare(
+            `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain
+             FROM items i JOIN monitors m ON m.id = i.monitor_id
+             ORDER BY i.discovered_at DESC, i.id DESC LIMIT ?`,
+          )
+          .all(limit);
   },
 
   getItem(id) {
     return (
       getDb()
         .prepare(
-          `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain
+          `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain, m.owner_id AS monitor_owner_id
            FROM items i JOIN monitors m ON m.id = i.monitor_id WHERE i.id = ?`,
         )
         .get(id) || null
@@ -495,52 +895,94 @@ export const db = {
       .all(monitorId, limit);
   },
 
-  addActivity(type, message, monitor = null) {
+  addActivity(type, message, monitor = null, ownerId = null) {
     const result = getDb()
-      .prepare('INSERT INTO activity (type, message, monitor_id, monitor_name, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(type, message, monitor?.id || null, monitor?.name || null, nowIso());
+      .prepare(
+        'INSERT INTO activity (type, message, monitor_id, monitor_name, owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(type, message, monitor?.id || null, monitor?.name || null, monitor?.owner_id || ownerId || null, nowIso());
     getDb().prepare('DELETE FROM activity WHERE id NOT IN (SELECT id FROM activity ORDER BY id DESC LIMIT 300)').run();
+    touch();
     return Number(result.lastInsertRowid);
   },
 
-  getActivity(limit = 12) {
-    return getDb().prepare('SELECT * FROM activity ORDER BY id DESC LIMIT ?').all(limit);
+  getActivity(limit = 12, ownerId = null) {
+    return ownerId
+      ? getDb().prepare('SELECT * FROM activity WHERE owner_id = ? ORDER BY id DESC LIMIT ?').all(ownerId, limit)
+      : getDb().prepare('SELECT * FROM activity ORDER BY id DESC LIMIT ?').all(limit);
   },
 
-  getDeliveries(limit = 60) {
-    return getDb()
-      .prepare(
-        `SELECT d.*, i.title AS item_title, i.image_url AS item_image, i.price_cents,
-          i.currency, m.name AS monitor_name
-         FROM deliveries d
-         LEFT JOIN items i ON i.id = d.item_id
-         LEFT JOIN monitors m ON m.id = d.monitor_id
-         ORDER BY d.id DESC LIMIT ?`,
-      )
-      .all(limit);
+  getDeliveries(limit = 60, ownerId = null) {
+    return ownerId
+      ? getDb()
+          .prepare(
+            `SELECT d.*, i.title AS item_title, i.image_url AS item_image, i.price_cents,
+              i.currency, m.name AS monitor_name
+             FROM deliveries d
+             LEFT JOIN items i ON i.id = d.item_id
+             LEFT JOIN monitors m ON m.id = d.monitor_id
+             WHERE m.owner_id = ?
+             ORDER BY d.id DESC LIMIT ?`,
+          )
+          .all(ownerId, limit)
+      : getDb()
+          .prepare(
+            `SELECT d.*, i.title AS item_title, i.image_url AS item_image, i.price_cents,
+              i.currency, m.name AS monitor_name
+             FROM deliveries d
+             LEFT JOIN items i ON i.id = d.item_id
+             LEFT JOIN monitors m ON m.id = d.monitor_id
+             ORDER BY d.id DESC LIMIT ?`,
+          )
+          .all(limit);
   },
 
-  getStats(startOfTodayIso) {
+  getStats(startOfTodayIso, ownerId = null) {
     const conn = getDb();
-    const totalItems = conn.prepare('SELECT COUNT(*) AS count FROM items').get().count;
+    const itemJoin = ownerId ? 'JOIN monitors m ON m.id = i.monitor_id' : '';
+    const itemWhere = ownerId ? 'WHERE m.owner_id = ?' : '';
+    const deliveryJoin = ownerId ? 'JOIN monitors m ON m.id = d.monitor_id' : '';
+    const deliveryWhere = ownerId ? 'WHERE m.owner_id = ?' : '';
+    const monitorWhere = ownerId ? 'WHERE owner_id = ?' : '';
+    const totalItems = conn
+      .prepare(`SELECT COUNT(*) AS count FROM items i ${itemJoin} ${itemWhere}`)
+      .get(...(ownerId ? [ownerId] : [])).count;
     const todayItems = conn
-      .prepare('SELECT COUNT(*) AS count FROM items WHERE discovered_at >= ? AND is_baseline = 0')
-      .get(startOfTodayIso).count;
+      .prepare(
+        `SELECT COUNT(*) AS count FROM items i ${itemJoin} ${ownerId ? `${itemWhere} AND` : 'WHERE'} i.discovered_at >= ? AND i.is_baseline = 0`,
+      )
+      .get(...(ownerId ? [ownerId, startOfTodayIso] : [startOfTodayIso])).count;
     const sentToday = conn
-      .prepare("SELECT COUNT(*) AS count FROM deliveries WHERE status = 'sent' AND sent_at >= ?")
-      .get(startOfTodayIso).count;
-    const sentTotal = conn.prepare("SELECT COUNT(*) AS count FROM deliveries WHERE status = 'sent'").get().count;
+      .prepare(
+        `SELECT COUNT(*) AS count FROM deliveries d ${deliveryJoin} ${ownerId ? `${deliveryWhere} AND` : 'WHERE'} d.status = 'sent' AND d.sent_at >= ?`,
+      )
+      .get(...(ownerId ? [ownerId, startOfTodayIso] : [startOfTodayIso])).count;
+    const sentTotal = conn
+      .prepare(
+        `SELECT COUNT(*) AS count FROM deliveries d ${deliveryJoin} ${ownerId ? `${deliveryWhere} AND` : 'WHERE'} d.status = 'sent'`,
+      )
+      .get(...(ownerId ? [ownerId] : [])).count;
     const pendingDeliveries = conn
-      .prepare("SELECT COUNT(*) AS count FROM deliveries WHERE status IN ('queued', 'sending')")
-      .get().count;
+      .prepare(
+        `SELECT COUNT(*) AS count FROM deliveries d ${deliveryJoin} ${ownerId ? `${deliveryWhere} AND` : 'WHERE'} d.status IN ('queued', 'sending')`,
+      )
+      .get(...(ownerId ? [ownerId] : [])).count;
     const failedDeliveries = conn
-      .prepare("SELECT COUNT(*) AS count FROM deliveries WHERE status = 'failed'")
-      .get().count;
-    const activeMonitors = conn.prepare('SELECT COUNT(*) AS count FROM monitors WHERE enabled = 1').get().count;
-    const totalMonitors = conn.prepare('SELECT COUNT(*) AS count FROM monitors').get().count;
+      .prepare(
+        `SELECT COUNT(*) AS count FROM deliveries d ${deliveryJoin} ${ownerId ? `${deliveryWhere} AND` : 'WHERE'} d.status = 'failed'`,
+      )
+      .get(...(ownerId ? [ownerId] : [])).count;
+    const activeMonitors = conn
+      .prepare(
+        `SELECT COUNT(*) AS count FROM monitors ${ownerId ? `${monitorWhere} AND` : 'WHERE'} enabled = 1`,
+      )
+      .get(...(ownerId ? [ownerId] : [])).count;
+    const totalMonitors = conn
+      .prepare(`SELECT COUNT(*) AS count FROM monitors ${monitorWhere}`)
+      .get(...(ownerId ? [ownerId] : [])).count;
     const lastSuccess = conn
-      .prepare('SELECT MAX(last_success_at) AS value FROM monitors')
-      .get().value;
+      .prepare(`SELECT MAX(last_success_at) AS value FROM monitors ${monitorWhere}`)
+      .get(...(ownerId ? [ownerId] : [])).value;
     return {
       totalItems,
       todayItems,
@@ -554,7 +996,28 @@ export const db = {
     };
   },
 
-  getItemsByDay(days = 7) {
+  getAdminStats(startOfTodayIso) {
+    const conn = getDb();
+    return {
+      ...this.getStats(startOfTodayIso),
+      users: this.countUsers(),
+      vipUsers: this.countVipUsers(),
+      admins: conn.prepare('SELECT COUNT(*) AS count FROM users WHERE is_admin = 1').get().count,
+      errorMonitors: conn
+        .prepare("SELECT COUNT(*) AS count FROM monitors WHERE last_error IS NOT NULL AND last_error <> ''")
+        .get().count,
+      links: conn.prepare('SELECT COUNT(*) AS count FROM monitor_links').get().count,
+      databaseBytes: (() => {
+        try {
+          return fs.statSync(databasePath).size;
+        } catch {
+          return 0;
+        }
+      })(),
+    };
+  },
+
+  getItemsByDay(days = 7, ownerId = null) {
     const conn = getDb();
     const formatter = new Intl.DateTimeFormat('fr-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
     const result = [];
@@ -564,9 +1027,16 @@ export const db = {
       start.setDate(start.getDate() - offset);
       const end = new Date(start);
       end.setDate(end.getDate() + 1);
-      const count = conn
-        .prepare('SELECT COUNT(*) AS count FROM items WHERE discovered_at >= ? AND discovered_at < ?')
-        .get(start.toISOString(), end.toISOString()).count;
+      const count = ownerId
+        ? conn
+            .prepare(
+              `SELECT COUNT(*) AS count FROM items i JOIN monitors m ON m.id = i.monitor_id
+               WHERE m.owner_id = ? AND i.discovered_at >= ? AND i.discovered_at < ?`,
+            )
+            .get(ownerId, start.toISOString(), end.toISOString()).count
+        : conn
+            .prepare('SELECT COUNT(*) AS count FROM items WHERE discovered_at >= ? AND discovered_at < ?')
+            .get(start.toISOString(), end.toISOString()).count;
       result.push({ date: formatter.format(start), count });
     }
     return result;
@@ -587,9 +1057,63 @@ export const db = {
       conn.prepare('DELETE FROM deliveries WHERE created_at < ?').run(cutoff);
       conn.prepare('DELETE FROM activity WHERE created_at < ?').run(cutoff);
       conn.exec('COMMIT');
+      touch();
     } catch (error) {
       conn.exec('ROLLBACK');
       throw error;
     }
+  },
+
+  exportState() {
+    const conn = getDb();
+    const tables = {};
+    for (const table of SNAPSHOT_TABLES) {
+      tables[table] = conn.prepare(`SELECT * FROM ${table}`).all();
+    }
+    return {
+      format: 'znk-cop-state',
+      version: 1,
+      exportedAt: nowIso(),
+      tables,
+    };
+  },
+
+  importState(state) {
+    if (!state || state.format !== 'znk-cop-state' || !state.tables) {
+      throw new Error('Sauvegarde Supabase invalide.');
+    }
+    const conn = getDb();
+    conn.exec('PRAGMA foreign_keys = OFF');
+    try {
+      conn.exec('BEGIN IMMEDIATE');
+      for (const table of [...SNAPSHOT_TABLES].reverse()) {
+        conn.prepare(`DELETE FROM ${table}`).run();
+      }
+      for (const table of SNAPSHOT_TABLES) {
+        const rows = Array.isArray(state.tables[table]) ? state.tables[table] : [];
+        if (!rows.length) continue;
+        const validColumns = new Set(conn.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name));
+        for (const row of rows) {
+          const columns = Object.keys(row).filter((column) => validColumns.has(column));
+          if (!columns.length) continue;
+          const statement = conn.prepare(
+            `INSERT OR REPLACE INTO ${table} (${columns.map((column) => `"${column}"`).join(', ')})
+             VALUES (${columns.map(() => '?').join(', ')})`,
+          );
+          statement.run(...columns.map((column) => row[column]));
+        }
+      }
+      conn.exec('COMMIT');
+    } catch (error) {
+      try {
+        conn.exec('ROLLBACK');
+      } catch {}
+      throw error;
+    } finally {
+      conn.exec('PRAGMA foreign_keys = ON');
+    }
+    seedDefaults(conn);
+    revision = 0;
+    return true;
   },
 };

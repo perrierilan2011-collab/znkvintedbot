@@ -1,0 +1,279 @@
+import crypto from 'node:crypto';
+import { config } from './config.js';
+import { db } from './db.js';
+
+export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const DISCORD_API = 'https://discord.com/api';
+
+const sessionSecret =
+  config.sessionSecret ||
+  crypto
+    .createHash('sha256')
+    .update(
+      `znk-cop::${config.discordClientSecret || config.dashboardPassword || crypto.randomBytes(32).toString('hex')}::${config.publicUrl}`,
+    )
+    .digest('hex');
+
+function sign(value) {
+  return crypto.createHmac('sha256', sessionSecret).update(value).digest('base64url');
+}
+
+function safeEqual(left, right) {
+  try {
+    const a = Buffer.from(String(left));
+    const b = Buffer.from(String(right));
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+function createToken(prefix, payload) {
+  const body = `${prefix}.${payload}`;
+  return `${body}.${sign(body)}`;
+}
+
+function readToken(prefix, token) {
+  if (!token || typeof token !== 'string') return null;
+  const lastDot = token.lastIndexOf('.');
+  if (lastDot < 0) return null;
+  const body = token.slice(0, lastDot);
+  const signature = token.slice(lastDot + 1);
+  const marker = `${prefix}.`;
+  if (!body.startsWith(marker)) return null;
+  if (!safeEqual(signature, sign(body))) return null;
+  return body.slice(marker.length);
+}
+
+export function oauthConfigured() {
+  return Boolean(config.discordClientId && config.discordClientSecret);
+}
+
+export function authRequired() {
+  return Boolean(config.dashboardPassword || oauthConfigured());
+}
+
+export function adminIdentities() {
+  const raw = String(config.adminDiscord || '')
+    .split(',')
+    .map((entry) => entry.trim().replace(/^@/, '').toLowerCase())
+    .filter(Boolean);
+  return {
+    raw,
+    ids: new Set(raw.filter((entry) => /^\d{15,24}$/.test(entry))),
+    handles: new Set(raw.filter((entry) => !/^\d{15,24}$/.test(entry))),
+  };
+}
+
+export function isAdminIdentity(profile) {
+  const identities = adminIdentities();
+  if (!identities.raw.length) return false;
+  if (profile?.id && identities.ids.has(String(profile.id))) return true;
+  const candidates = [
+    profile?.username,
+    profile?.global_name,
+    profile?.globalName,
+    profile?.discriminator ? `${profile?.username}#${profile.discriminator}` : '',
+  ]
+    .filter(Boolean)
+    .map((value) => String(value).trim().replace(/^@/, '').toLowerCase());
+  return candidates.some((value) => identities.handles.has(value));
+}
+
+export function avatarUrl(user) {
+  if (!user?.id) return null;
+  if (user.avatar) {
+    return `https://cdn.discordapp.com/avatars/${encodeURIComponent(user.id)}/${encodeURIComponent(user.avatar)}.png?size=128`;
+  }
+  try {
+    const index = user.discriminator && user.discriminator !== '0'
+      ? Number(user.discriminator) % 5
+      : Number((BigInt(user.id) >> 22n) % 6n);
+    return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
+  } catch {
+    return null;
+  }
+}
+
+export function publicUser(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    globalName: user.global_name || null,
+    discriminator: user.discriminator || null,
+    avatarUrl: avatarUrl(user),
+    isAdmin: Boolean(user.is_admin),
+    isVip: Boolean(user.is_vip),
+    vipSince: user.vip_since || null,
+    monitorCount: Number(user.monitor_count ?? 0),
+    createdAt: user.created_at,
+    lastLoginAt: user.last_login_at,
+  };
+}
+
+export function actorFromUser(user, mode = 'discord') {
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    globalName: user.global_name || null,
+    avatarUrl: avatarUrl(user),
+    isAdmin: Boolean(user.is_admin),
+    isVip: Boolean(user.is_vip),
+    mode,
+  };
+}
+
+export function openActor() {
+  return {
+    id: null,
+    username: 'Administrateur',
+    globalName: null,
+    avatarUrl: null,
+    isAdmin: true,
+    isVip: true,
+    mode: 'open',
+  };
+}
+
+export function passwordActor() {
+  return {
+    id: null,
+    username: 'Administrateur',
+    globalName: null,
+    avatarUrl: null,
+    isAdmin: true,
+    isVip: true,
+    mode: 'password',
+  };
+}
+
+export function ensureDiscordUser(profile) {
+  const id = String(profile?.id || '');
+  if (!/^\d{15,24}$/.test(id)) throw new Error('Profil Discord invalide.');
+  const user = db.upsertUser({
+    id,
+    username: profile.username || profile.global_name || profile.globalName || id,
+    globalName: profile.global_name || profile.globalName || null,
+    discriminator: profile.discriminator || null,
+    avatar: profile.avatar || null,
+    isAdmin: isAdminIdentity(profile),
+  });
+  if (user.is_admin) db.claimUnownedMonitors(user.id);
+  return user;
+}
+
+export function createSessionToken({ userId = null, mode = 'discord' } = {}) {
+  const exp = Date.now() + SESSION_TTL_MS;
+  const payload = `${exp}.${mode}.${userId ? encodeURIComponent(userId) : '-'}.${crypto.randomBytes(12).toString('base64url')}`;
+  return createToken('v2', payload);
+}
+
+export function readSessionToken(token) {
+  const payload = readToken('v2', token);
+  if (!payload) return null;
+  const parts = payload.split('.');
+  if (parts.length !== 4) return null;
+  const exp = Number(parts[0]);
+  if (!Number.isFinite(exp) || exp <= Date.now()) return null;
+  return {
+    mode: parts[1],
+    userId: parts[2] === '-' ? null : decodeURIComponent(parts[2]),
+    expiresAt: exp,
+  };
+}
+
+function adminFlagForUser(user) {
+  return isAdminIdentity({
+    id: user.id,
+    username: user.username,
+    global_name: user.global_name,
+    discriminator: user.discriminator,
+  });
+}
+
+export function actorFromSessionToken(token) {
+  const session = readSessionToken(token);
+  if (!session) return null;
+  if (session.mode === 'admin') return passwordActor();
+  if (session.mode === 'discord') {
+    const user = db.getUser(session.userId);
+    if (!user) return null;
+    return actorFromUser({ ...user, is_admin: adminFlagForUser(user) ? 1 : 0 }, 'discord');
+  }
+  return null;
+}
+
+export function createOAuthState() {
+  const payload = `${Date.now() + OAUTH_STATE_TTL_MS}.${crypto.randomBytes(16).toString('base64url')}`;
+  return createToken('v1', payload);
+}
+
+export function verifyOAuthState(token) {
+  const payload = readToken('v1', token);
+  if (!payload) return false;
+  const parts = payload.split('.');
+  if (parts.length !== 2) return false;
+  const exp = Number(parts[0]);
+  return Number.isFinite(exp) && exp > Date.now();
+}
+
+export function buildAuthorizeUrl(state) {
+  const url = new URL('https://discord.com/oauth2/authorize');
+  url.searchParams.set('client_id', config.discordClientId);
+  url.searchParams.set('redirect_uri', config.discordRedirectUri);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', 'identify');
+  url.searchParams.set('state', state);
+  url.searchParams.set('prompt', 'consent');
+  return url.toString();
+}
+
+async function discordFetch(url, options) {
+  const response = await fetch(url, {
+    ...options,
+    signal: AbortSignal.timeout(15000),
+  });
+  const text = await response.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!response.ok) {
+    const error = new Error(
+      data?.error_description || data?.message || `Discord a refusé la connexion (${response.status}).`,
+    );
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export async function exchangeDiscordCode(code) {
+  if (!oauthConfigured()) throw new Error('La connexion Discord n’est pas configurée.');
+  const body = new URLSearchParams({
+    client_id: config.discordClientId,
+    client_secret: config.discordClientSecret,
+    grant_type: 'authorization_code',
+    code: String(code || ''),
+    redirect_uri: config.discordRedirectUri,
+  });
+  const token = await discordFetch(`${DISCORD_API}/oauth2/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+  if (!token?.access_token) throw new Error('Discord n’a pas renvoyé de jeton d’accès.');
+  return token;
+}
+
+export async function fetchDiscordProfile(accessToken) {
+  return discordFetch(`${DISCORD_API}/users/@me`, {
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+}

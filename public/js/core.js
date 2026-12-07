@@ -16,6 +16,7 @@ export const ROUTES = {
   '/annonces': { key: 'listings', label: 'Annonces', title: 'Annonces captées' },
   '/surveillances': { key: 'monitors', label: 'Surveillances', title: 'Surveillances' },
   '/alertes': { key: 'alertes', label: 'Alertes', title: 'Alertes Discord' },
+  '/admin': { key: 'admin', label: 'Panel admin', title: 'Panel administrateur' },
 };
 
 export const STATUS = {
@@ -30,13 +31,14 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: false, authenticated: true, version: '1.0.0' },
+  auth: { required: false, authenticated: true, oauth: false, password: false, user: null, version: '1.1.0' },
+  access: null,
   overview: null,
   monitors: [],
   deliveries: [],
   deliveriesLoading: false,
   route: '/',
-  selectedInterval: 120,
+  selectedInterval: 5,
   editingMonitor: null,
   clearWebhook: false,
   webhookWasConfigured: false,
@@ -64,6 +66,15 @@ export const state = {
   relativeTimer: null,
   pollTimer: null,
   lastOverviewFetch: 0,
+  admin: null,
+  adminUsers: [],
+  adminUsersTotal: 0,
+  adminLoading: false,
+  adminUsersLoading: false,
+  adminSearch: '',
+  adminSearchTimer: null,
+  templateFocus: 'description',
+  accountDialog: document.querySelector('#account-dialog'),
 };
 
 const numberFormat = new Intl.NumberFormat('fr-FR');
@@ -152,11 +163,34 @@ export function relativeTime(iso) {
   return formatDateTime(iso);
 }
 
+export const INTERVAL_FEATURE = {
+  5: 'interval_5',
+  60: 'interval_60',
+  120: 'interval_120',
+  300: 'interval_300',
+  900: 'interval_900',
+  1800: 'interval_1800',
+};
+
+export const AGE_FEATURE = {
+  '-1': 'age_only_new',
+  1: 'age_1h',
+  6: 'age_6h',
+  24: 'age_24h',
+  72: 'age_72h',
+  168: 'age_168h',
+  720: 'age_720h',
+};
+
 export function formatInterval(seconds) {
   const value = Number(seconds) || 0;
   if (value <= 5) return 'Instantané';
   if (value < 60) return `${value} s`;
   return `${Math.round(value / 60)} min`;
+}
+
+export function featureAllowed(key) {
+  return state.access?.features?.[key]?.allowed !== false;
 }
 
 export function nextScanLabel(iso, status) {
@@ -335,7 +369,28 @@ export function toast({ title, message = '', type = 'info', duration = 4200 } = 
   while (toastStack.children.length > 4) toastStack.firstElementChild.remove();
 }
 
-export function showLogin() {
+export function applyAuthMode(auth = state.auth) {
+  state.auth = { ...state.auth, ...auth };
+  const oauth = Boolean(state.auth.oauth);
+  const password = Boolean(state.auth.password);
+  const discordButton = $('#discord-login');
+  const passwordForm = $('#login-form');
+  const divider = $('#auth-divider');
+  const lede = $('#auth-lede');
+  if (discordButton) discordButton.hidden = !oauth;
+  if (passwordForm) passwordForm.hidden = !password;
+  if (divider) divider.hidden = !(oauth && password);
+  if (lede) {
+    lede.textContent = oauth
+      ? 'Connectez votre compte Discord pour retrouver votre radar Vinted, vos alertes et votre statut VIP.'
+      : password
+        ? 'Entrez votre mot de passe pour retrouver votre radar Vinted et vos alertes Discord.'
+        : 'Le radar est accessible librement. Configurez Discord OAuth pour activer les comptes.';
+  }
+}
+
+export function showLogin(auth = null) {
+  if (auth) applyAuthMode(auth);
   if (state.eventSource) {
     state.eventSource.close();
     state.eventSource = null;
@@ -344,7 +399,10 @@ export function showLogin() {
   if (authScreen) authScreen.hidden = false;
   hideBoot();
   document.body.classList.add('is-login');
-  setTimeout(() => $('#login-password')?.focus(), 80);
+  setTimeout(() => {
+    if (!$('#login-form')?.hidden) $('#login-password')?.focus();
+    else $('#discord-login')?.focus();
+  }, 80);
 }
 
 export function hideBoot() {

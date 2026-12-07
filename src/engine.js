@@ -1,6 +1,12 @@
 import { EventEmitter } from 'node:events';
 import { config, ALLOWED_INTERVALS } from './config.js';
 import { db, nowIso } from './db.js';
+import {
+  featureAllowed,
+  featureForAge,
+  featureForInterval,
+  featureLockMessage,
+} from './features.js';
 import { filtersFromDb, filtersToPublic, itemMatchesFilters, normalizeFilters } from './lib/filters.js';
 import { isDiscordChannelId, isDiscordWebhook, redactWebhook, uid } from './lib/util.js';
 import { normalizeVintedUrl, scrapeVintedItemAge, scrapeVintedPage } from './lib/vinted.js';
@@ -16,6 +22,63 @@ export class ValidationError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+function ensureFeature(actor, key, flags) {
+  if (!key) return;
+  if (featureAllowed(actor, key, flags)) return;
+  throw new ValidationError(featureLockMessage(key), 403);
+}
+
+function canManageMonitor(actor, monitor) {
+  if (!actor || !actor.id || actor.isAdmin) return true;
+  return monitor?.owner_id === actor.id;
+}
+
+function assertCanManage(actor, monitor) {
+  if (!monitor) throw new ValidationError('Surveillance introuvable.', 404);
+  if (!canManageMonitor(actor, monitor)) {
+    throw new ValidationError('Cette surveillance appartient à un autre compte.', 403);
+  }
+}
+
+function hasFilters(filters) {
+  return Boolean(
+    filters?.include?.length ||
+      filters?.exclude?.length ||
+      filters?.minPrice !== null ||
+      filters?.maxPrice !== null,
+  );
+}
+
+function normalizeLinks(input) {
+  const raw = Array.isArray(input.links)
+    ? input.links
+    : Array.isArray(input.urls)
+      ? input.urls
+      : input.url
+        ? [input.url]
+        : [];
+  const normalized = [];
+  const seen = new Set();
+  for (const entry of raw) {
+    const value = typeof entry === 'string' ? entry : entry?.url;
+    if (!String(value || '').trim()) continue;
+    let link;
+    try {
+      link = normalizeVintedUrl(value);
+    } catch (error) {
+      throw new ValidationError(error.message);
+    }
+    if (seen.has(link.url)) continue;
+    seen.add(link.url);
+    normalized.push({ url: link.url, normalizedUrl: link.url, domain: link.domain, kind: link.kind, suggestedName: link.suggestedName });
+  }
+  if (!normalized.length) throw new ValidationError('Ajoutez au moins un lien Vinted.');
+  if (normalized.length > config.maxMonitorLinks) {
+    throw new ValidationError(`Une surveillance ne peut pas dépasser ${config.maxMonitorLinks} liens.`);
+  }
+  return normalized;
 }
 
 function normalizeName(value, fallback) {
@@ -70,9 +133,10 @@ async function mapLimit(items, limit, worker) {
   let index = 0;
   const workers = Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {
     while (index < items.length) {
-      const item = items[index];
+      const current = index;
+      const item = items[current];
       index += 1;
-      await worker(item);
+      await worker(item, current);
     }
   });
   await Promise.all(workers);
@@ -94,11 +158,19 @@ export function toPublicMonitor(monitor, engine = null) {
   else if (monitor.last_error) status = 'error';
   else if (!monitor.initial_sync_done) status = 'setup';
 
+  const links = (monitor.links?.length ? monitor.links : [{ url: monitor.url, domain: monitor.domain }]).map(
+    (link) => ({
+      url: link.url,
+      domain: link.domain,
+    }),
+  );
   return {
     id: monitor.id,
     name: monitor.name,
     url: monitor.url,
     domain: monitor.domain,
+    links,
+    linkCount: links.length,
     enabled: Boolean(monitor.enabled),
     intervalSeconds: monitor.interval_seconds,
     notify: Boolean(monitor.notify),
@@ -244,20 +316,40 @@ export class MonitorEngine {
     }
   }
 
-  createMonitor(input = {}, { source = 'dashboard' } = {}) {
-    let normalized;
-    try {
-      normalized = normalizeVintedUrl(input.url);
-    } catch (error) {
-      throw new ValidationError(error.message);
+  createMonitor(input = {}, { source = 'dashboard', actor = null } = {}) {
+    const flags = db.getFeatureFlags();
+    const links = normalizeLinks(input);
+    const primary = links[0];
+
+    for (const link of links) {
+      if (db.findMonitorByUrl(link.normalizedUrl)) {
+        throw new ValidationError('Cette URL est déjà surveillée.', 409);
+      }
+    }
+    if (links.length > 1) ensureFeature(actor, 'multiple_links', flags);
+
+    const preferredInterval = input.intervalSeconds ?? config.defaultIntervalSeconds;
+    const intervalSeconds = normalizeInterval(preferredInterval, config.defaultIntervalSeconds);
+    if (input.intervalSeconds !== undefined) {
+      ensureFeature(actor, featureForInterval(intervalSeconds), flags);
+    } else if (!featureAllowed(actor, featureForInterval(intervalSeconds), flags)) {
+      const fallback = ALLOWED_INTERVALS.find((seconds) =>
+        featureAllowed(actor, featureForInterval(seconds), flags),
+      );
+      if (!fallback) throw new ValidationError('Aucune fréquence de scan n’est disponible pour ce compte.', 403);
+      return this.createMonitor({ ...input, intervalSeconds: fallback }, { source, actor });
     }
 
-    if (db.findMonitorByUrl(normalized.url)) {
-      throw new ValidationError('Cette URL est déjà surveillée.', 409);
+    let maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, -1);
+    if (input.maxAgeHours !== undefined) {
+      ensureFeature(actor, featureForAge(maxAgeHours), flags);
+    } else if (!featureAllowed(actor, featureForAge(maxAgeHours), flags)) {
+      maxAgeHours = 0;
     }
 
-    const intervalSeconds = normalizeInterval(input.intervalSeconds, config.defaultIntervalSeconds);
-    const maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, -1);
+    const notify = input.notify !== false;
+    if (notify) ensureFeature(actor, 'discord_alerts', flags);
+
     const webhookUrl = input.webhookUrl ? String(input.webhookUrl).trim() : null;
     if (webhookUrl && !isDiscordWebhook(webhookUrl)) {
       throw new ValidationError('Le webhook doit être une URL de webhook Discord valide.');
@@ -271,18 +363,22 @@ export class MonitorEngine {
       discordChannelId = input.channelId || null;
     }
 
-    const name = normalizeName(input.name, normalized.suggestedName);
+    const name = normalizeName(input.name, primary.suggestedName);
     const filters = normalizeFilters(input.filters || {});
+    if (hasFilters(filters)) ensureFeature(actor, 'filters', flags);
+
     const monitor = db.createMonitor({
       id: uid(),
+      ownerId: actor?.id || null,
       name,
-      url: normalized.url,
-      normalizedUrl: normalized.url,
-      domain: normalized.domain,
+      url: primary.url,
+      normalizedUrl: primary.normalizedUrl,
+      domain: primary.domain,
+      links,
       intervalSeconds,
       webhookUrl,
       discordChannelId,
-      notify: input.notify !== false,
+      notify,
       maxAgeHours,
       filters,
       source,
@@ -290,26 +386,42 @@ export class MonitorEngine {
 
     db.addActivity('monitor_created', `Surveillance « ${monitor.name} » créée`, monitor);
     this.emit('monitor:created', toPublicMonitor(monitor, this));
-    this.trigger(monitor.id);
+    this.trigger(monitor.id, { actor });
     return monitor;
   }
 
-  updateMonitor(id, input = {}) {
+  updateMonitor(id, input = {}, { actor = null } = {}) {
     const monitor = db.getMonitor(id);
-    if (!monitor) throw new ValidationError('Surveillance introuvable.', 404);
+    assertCanManage(actor, monitor);
+    const flags = db.getFeatureFlags();
 
     const patch = {};
     if (input.name !== undefined) patch.name = normalizeName(input.name, monitor.name);
     if (input.intervalSeconds !== undefined) {
-      patch.intervalSeconds = normalizeInterval(input.intervalSeconds, monitor.interval_seconds);
+      const intervalSeconds = normalizeInterval(input.intervalSeconds, monitor.interval_seconds);
+      if (intervalSeconds !== monitor.interval_seconds) {
+        ensureFeature(actor, featureForInterval(intervalSeconds), flags);
+      }
+      patch.intervalSeconds = intervalSeconds;
     }
-    if (input.notify !== undefined) patch.notify = Boolean(input.notify);
+    if (input.notify !== undefined) {
+      if (Boolean(input.notify) && !monitor.notify) ensureFeature(actor, 'discord_alerts', flags);
+      patch.notify = Boolean(input.notify);
+    }
     if (input.enabled !== undefined) patch.enabled = Boolean(input.enabled);
     if (input.maxAgeHours !== undefined) {
-      patch.maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, Number(monitor.max_age_hours) || 0);
+      const maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, Number(monitor.max_age_hours) || 0);
+      if (maxAgeHours !== monitor.max_age_hours) {
+        ensureFeature(actor, featureForAge(maxAgeHours), flags);
+      }
+      patch.maxAgeHours = maxAgeHours;
     }
     if (input.filters !== undefined) {
-      patch.filtersJson = JSON.stringify(normalizeFilters(input.filters));
+      const filters = normalizeFilters(input.filters);
+      if (hasFilters(filters) && JSON.stringify(filters) !== monitor.filters_json) {
+        ensureFeature(actor, 'filters', flags);
+      }
+      patch.filtersJson = JSON.stringify(filters);
     }
 
     if (input.webhookUrl !== undefined) {
@@ -328,19 +440,25 @@ export class MonitorEngine {
       patch.discordChannelId = channelId || null;
     }
 
-    let urlChanged = false;
-    if (input.url !== undefined) {
-      const normalized = normalizeVintedUrl(input.url);
-      const duplicate = db.findMonitorByUrl(normalized.url);
-      if (duplicate && duplicate.id !== id) throw new ValidationError('Cette URL est déjà surveillée.', 409);
-      if (normalized.url !== monitor.normalized_url) {
-        urlChanged = true;
-        patch.url = normalized.url;
-        patch.normalizedUrl = normalized.url;
-        patch.domain = normalized.domain;
+    let linksChanged = false;
+    let nextLinks = null;
+    if (input.links !== undefined || input.urls !== undefined || input.url !== undefined) {
+      nextLinks = normalizeLinks(input);
+      const currentUrls = (monitor.links || []).map((link) => link.normalizedUrl || link.url).join('|');
+      const nextUrls = nextLinks.map((link) => link.normalizedUrl).join('|');
+      linksChanged = currentUrls !== nextUrls;
+      if (linksChanged) {
+        if (nextLinks.length > monitor.links.length) {
+          ensureFeature(actor, 'multiple_links', flags);
+        }
+        for (const link of nextLinks) {
+          const duplicate = db.findMonitorByUrl(link.normalizedUrl);
+          if (duplicate && duplicate.id !== id) throw new ValidationError('Cette URL est déjà surveillée.', 409);
+        }
         patch.initialSyncDone = false;
         patch.lastError = null;
         patch.consecutiveFailures = 0;
+        patch.nextCheckAt = nowIso();
       }
     }
 
@@ -353,26 +471,30 @@ export class MonitorEngine {
       patch.consecutiveFailures = 0;
     }
 
-    const updated = db.updateMonitor(id, patch);
+    let updated = db.updateMonitor(id, patch);
+    if (linksChanged && nextLinks) {
+      updated = db.replaceMonitorLinks(id, nextLinks);
+    }
     db.addActivity('monitor_updated', `Surveillance « ${updated.name} » mise à jour`, updated);
     this.emit('monitor:updated', toPublicMonitor(updated, this));
-    if (patch.enabled === true && !monitor.enabled) this.trigger(id);
-    if (urlChanged) this.trigger(id);
+    if (patch.enabled === true && !monitor.enabled) this.trigger(id, { actor });
+    if (linksChanged) this.trigger(id, { actor });
     return updated;
   }
 
-  deleteMonitor(id) {
+  deleteMonitor(id, { actor = null } = {}) {
     const monitor = db.getMonitor(id);
-    if (!monitor) throw new ValidationError('Surveillance introuvable.', 404);
+    assertCanManage(actor, monitor);
     db.deleteMonitor(id);
     db.addActivity('monitor_deleted', `Surveillance « ${monitor.name} » supprimée`, monitor);
     this.emit('monitor:deleted', { id });
     return monitor;
   }
 
-  trigger(id) {
+  trigger(id, { actor = null } = {}) {
     const monitor = db.getMonitor(id);
     if (!monitor) return;
+    if (actor && !canManageMonitor(actor, monitor)) return;
     if (this.running.has(id)) return;
     this.scan(id, { source: 'manual' }).catch((error) => {
       console.error(`[monitor:${id}]`, error);
@@ -408,11 +530,30 @@ export class MonitorEngine {
       const startedAt = Date.now();
       const checkedAt = nowIso();
       this.emit('monitor:scan-start', { id });
-      let scrape;
-      try {
-        scrape = await scrapeVintedPage(monitor.url, { useCache: source === 'manual' });
-      } catch (error) {
-        this.recordScanFailure(id, error, checkedAt);
+      const links = monitor.links?.length
+        ? monitor.links
+        : [{ url: monitor.url, normalizedUrl: monitor.normalized_url, domain: monitor.domain }];
+      const scrapes = [];
+      const scrapeErrors = [];
+      await mapLimit(links, 2, async (link, index) => {
+        try {
+          const scrape = await scrapeVintedPage(link.url, { useCache: source === 'manual' });
+          scrapes.push({ link, scrape, index });
+        } catch (error) {
+          scrapeErrors.push({ link, error, index });
+        }
+      });
+      scrapes.sort((left, right) => left.index - right.index);
+
+      if (!scrapes.length) {
+        const details = scrapeErrors
+          .map(({ link, error }) => `${link.domain || link.url} : ${error.message}`)
+          .join(' · ');
+        this.recordScanFailure(
+          id,
+          new Error(details || 'Aucun lien Vinted n’a pu être analysé.'),
+          checkedAt,
+        );
         return null;
       }
 
@@ -421,10 +562,23 @@ export class MonitorEngine {
 
       try {
         const filters = filtersFromDb(monitor.filters_json);
-        let matchingItems = scrape.items
-          .filter((item) => !item.promoted)
-          .filter((item) => itemMatchesFilters(item, filters))
-          .map((item) => ({ ...item, domain: monitor.domain }));
+        const itemLists = [];
+        const matchingItems = [];
+        const seen = new Set();
+        let totalVisible = 0;
+        for (const { link, scrape } of scrapes) {
+          totalVisible += scrape.items.length;
+          const filtered = scrape.items
+            .filter((item) => !item.promoted)
+            .filter((item) => itemMatchesFilters(item, filters))
+            .map((item) => ({ ...item, domain: link.domain || monitor.domain, linkUrl: link.url }));
+          itemLists.push(filtered);
+          for (const item of filtered) {
+            if (seen.has(item.vintedId)) continue;
+            seen.add(item.vintedId);
+            matchingItems.push(item);
+          }
+        }
 
         const baseline = !monitor.initial_sync_done;
         const wasEnabled = Boolean(monitor.enabled);
@@ -436,14 +590,22 @@ export class MonitorEngine {
         let candidates = matchingItems;
         if (!baseline) {
           const known = db.getKnownItemIds(id);
-          const watermarkIndex = matchingItems.findIndex((item) => known.has(item.vintedId));
-          if (watermarkIndex >= 0) {
-            candidates = matchingItems.slice(0, watermarkIndex);
-          } else {
-            const maxCandidates = onlyNew ? ONLY_NEW_MAX_CANDIDATES : matchingItems.length;
-            candidates = matchingItems
-              .filter((item) => !known.has(item.vintedId))
-              .slice(0, maxCandidates);
+          const candidateSeen = new Set();
+          candidates = [];
+          for (const list of itemLists) {
+            let linkCandidates;
+            const watermarkIndex = list.findIndex((item) => known.has(item.vintedId));
+            if (watermarkIndex >= 0) {
+              linkCandidates = list.slice(0, watermarkIndex);
+            } else {
+              const maxCandidates = onlyNew ? ONLY_NEW_MAX_CANDIDATES : list.length;
+              linkCandidates = list.filter((item) => !known.has(item.vintedId)).slice(0, maxCandidates);
+            }
+            for (const item of linkCandidates) {
+              if (candidateSeen.has(item.vintedId)) continue;
+              candidateSeen.add(item.vintedId);
+              candidates.push(item);
+            }
           }
         }
 
@@ -482,6 +644,16 @@ export class MonitorEngine {
         const fresh = db.getMonitor(id);
         if (!fresh) return null;
 
+        if (scrapeErrors.length) {
+          db.addActivity(
+            'scan_warning',
+            `${scrapeErrors.length} lien${scrapeErrors.length > 1 ? 's' : ''} en erreur sur « ${fresh.name} » : ${scrapeErrors
+              .map(({ link, error }) => `${link.domain || link.url} (${error.message})`)
+              .join(' · ')}`,
+            fresh,
+          );
+        }
+
         if (baseline) {
           db.addActivity(
             'baseline',
@@ -512,10 +684,18 @@ export class MonitorEngine {
           monitorId: id,
           found: inserted.length,
           ignoredByAge: ageSkipped,
-          totalVisible: scrape.items.length,
+          totalVisible,
+          links: links.length,
+          failedLinks: scrapeErrors.length,
           baseline,
         });
-        return { inserted: inserted.length, items: matchingItems.length, baseline, ignoredByAge: ageSkipped };
+        return {
+          inserted: inserted.length,
+          items: matchingItems.length,
+          baseline,
+          ignoredByAge: ageSkipped,
+          failedLinks: scrapeErrors.length,
+        };
       } catch (error) {
         if (!db.getMonitor(id)) return null;
         this.recordScanFailure(id, error, checkedAt);
@@ -533,9 +713,12 @@ export class MonitorEngine {
     }
   }
 
-  async testNotification(id) {
+  async testNotification(id, { actor = null } = {}) {
     const monitor = db.getMonitor(id);
-    if (!monitor) throw new ValidationError('Surveillance introuvable.', 404);
+    assertCanManage(actor, monitor);
+    if (!featureAllowed(actor, 'webhook_test', db.getFeatureFlags())) {
+      throw new ValidationError(featureLockMessage('webhook_test'), 403);
+    }
     if (monitor.webhook_url) {
       await notifications.testWebhook(monitor.webhook_url, monitor.name);
       return { type: 'webhook' };
