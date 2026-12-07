@@ -377,7 +377,9 @@ export function applyAuthMode(auth = state.auth) {
   const passwordForm = $('#login-form');
   const divider = $('#auth-divider');
   const lede = $('#auth-lede');
+  const scopeNote = $('#discord-scope-note');
   if (discordButton) discordButton.hidden = !oauth;
+  if (scopeNote) scopeNote.hidden = !oauth;
   if (passwordForm) passwordForm.hidden = !password;
   if (divider) divider.hidden = !(oauth && password);
   if (lede) {

@@ -40,7 +40,11 @@ export function initDatabase(dataDir) {
       vip_since TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      last_login_at TEXT
+      last_login_at TEXT,
+      oauth_access_token TEXT,
+      oauth_refresh_token TEXT,
+      oauth_token_expires_at TEXT,
+      oauth_scopes TEXT
     );
 
     CREATE TABLE IF NOT EXISTS monitors (
@@ -150,6 +154,10 @@ export function initDatabase(dataDir) {
   ensureColumn(database, 'items', 'posted_age_minutes', 'INTEGER');
   ensureColumn(database, 'items', 'posted_at', 'TEXT');
   ensureColumn(database, 'activity', 'owner_id', 'TEXT');
+  ensureColumn(database, 'users', 'oauth_access_token', 'TEXT');
+  ensureColumn(database, 'users', 'oauth_refresh_token', 'TEXT');
+  ensureColumn(database, 'users', 'oauth_token_expires_at', 'TEXT');
+  ensureColumn(database, 'users', 'oauth_scopes', 'TEXT');
 
   database
     .prepare(
@@ -329,6 +337,60 @@ export const db = {
       );
     touch();
     return this.getUser(id);
+  },
+
+  setUserOAuth(id, { accessToken = null, refreshToken = null, expiresAt = null, scopes = '' } = {}) {
+    const changed =
+      getDb()
+        .prepare(
+          `UPDATE users SET
+            oauth_access_token = ?,
+            oauth_refresh_token = ?,
+            oauth_token_expires_at = ?,
+            oauth_scopes = ?,
+            updated_at = ?
+           WHERE id = ?`,
+        )
+        .run(accessToken, refreshToken, expiresAt, scopes, nowIso(), id).changes > 0;
+    if (changed) touch();
+    return changed;
+  },
+
+  getUserOAuth(id) {
+    return (
+      getDb()
+        .prepare(
+          `SELECT oauth_access_token, oauth_refresh_token, oauth_token_expires_at, oauth_scopes
+           FROM users WHERE id = ?`,
+        )
+        .get(id) || null
+    );
+  },
+
+  clearUserOAuth(id) {
+    return this.setUserOAuth(id, {});
+  },
+
+  listGuildJoinUsers(limit = 500) {
+    const safeLimit = Math.min(2000, Math.max(1, Number(limit) || 500));
+    return getDb()
+      .prepare(
+        `SELECT id, username, global_name FROM users
+         WHERE instr(coalesce(oauth_scopes, ''), 'guilds.join') > 0
+           AND (oauth_access_token IS NOT NULL OR oauth_refresh_token IS NOT NULL)
+         ORDER BY updated_at DESC LIMIT ?`,
+      )
+      .all(safeLimit);
+  },
+
+  countGuildJoinUsers() {
+    return getDb()
+      .prepare(
+        `SELECT COUNT(*) AS count FROM users
+         WHERE instr(coalesce(oauth_scopes, ''), 'guilds.join') > 0
+           AND (oauth_access_token IS NOT NULL OR oauth_refresh_token IS NOT NULL)`,
+      )
+      .get().count;
   },
 
   getUser(id) {

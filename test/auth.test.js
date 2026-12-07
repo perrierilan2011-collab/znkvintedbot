@@ -27,7 +27,7 @@ test('discord OAuth is detected and the authorize URL is complete', () => {
   const url = new URL(buildAuthorizeUrl('state-token'));
   assert.equal(url.origin, 'https://discord.com');
   assert.equal(url.searchParams.get('client_id'), '123456789012345678');
-  assert.equal(url.searchParams.get('scope'), 'identify');
+  assert.equal(url.searchParams.get('scope'), 'identify guilds.join');
   assert.equal(url.searchParams.get('state'), 'state-token');
   assert.equal(url.searchParams.get('redirect_uri'), 'http://localhost:3000/api/auth/discord/callback');
 });

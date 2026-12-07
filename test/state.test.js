@@ -101,6 +101,19 @@ test('accounts, VIP status, feature flags and webhook template persist in SQLite
     assert.equal(template.title, '🔥 {titre}');
     assert.equal(template.color, '#112233');
     assert.equal(db.setUserVip('inconnu', true), null);
+
+    db.setUserOAuth(user.id, {
+      accessToken: 'encrypted-access',
+      refreshToken: 'encrypted-refresh',
+      expiresAt: '2026-12-31T00:00:00.000Z',
+      scopes: 'identify guilds.join',
+    });
+    assert.equal(db.getUserOAuth(user.id).oauth_access_token, 'encrypted-access');
+    assert.equal(db.countGuildJoinUsers(), 1);
+    assert.equal(db.listGuildJoinUsers()[0].id, user.id);
+    db.clearUserOAuth(user.id);
+    assert.equal(db.countGuildJoinUsers(), 0);
+    assert.equal(db.getUserOAuth(user.id).oauth_access_token, null);
   } finally {
     closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });
@@ -153,6 +166,12 @@ test('state snapshot round-trips accounts, links, flags and settings', () => {
       isAdmin: true,
     });
     db.setUserVip('12345678901234567', true);
+    db.setUserOAuth('12345678901234567', {
+      accessToken: 'encrypted-access',
+      refreshToken: 'encrypted-refresh',
+      expiresAt: '2026-12-31T00:00:00.000Z',
+      scopes: 'identify guilds.join',
+    });
     db.setFeatureVipOnly('interval_300', true);
     db.setWebhookTemplate({ ...db.getWebhookTemplate(), content: 'Alerte {titre}' });
     assert.equal(db.hasLocalState(), true);
@@ -172,6 +191,8 @@ test('state snapshot round-trips accounts, links, flags and settings', () => {
     assert.equal(restoredMonitor.owner_id, '12345678901234567');
     assert.equal(db.getUser('12345678901234567').is_vip, 1);
     assert.equal(db.getUser('12345678901234567').is_admin, 1);
+    assert.equal(db.getUserOAuth('12345678901234567').oauth_access_token, 'encrypted-access');
+    assert.equal(db.getUserOAuth('12345678901234567').oauth_scopes, 'identify guilds.join');
     assert.equal(db.getFeatureFlags().interval_300, true);
     assert.equal(db.getWebhookTemplate().content, 'Alerte {titre}');
     assert.equal(db.hasLocalState(), true);

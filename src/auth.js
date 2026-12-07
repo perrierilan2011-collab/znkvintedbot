@@ -1,10 +1,14 @@
 import crypto from 'node:crypto';
 import { config } from './config.js';
 import { db } from './db.js';
+import { decryptToken, encryptToken } from './token-crypto.js';
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const OAUTH_SCOPES = ['identify', 'guilds.join'];
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const DISCORD_API = 'https://discord.com/api';
+const TOKEN_REFRESH_MARGIN_MS = 60 * 1000;
+const refreshingTokens = new Map();
 
 const sessionSecret =
   config.sessionSecret ||
@@ -226,7 +230,7 @@ export function buildAuthorizeUrl(state) {
   url.searchParams.set('client_id', config.discordClientId);
   url.searchParams.set('redirect_uri', config.discordRedirectUri);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', 'identify');
+  url.searchParams.set('scope', OAUTH_SCOPES.join(' '));
   url.searchParams.set('state', state);
   url.searchParams.set('prompt', 'consent');
   return url.toString();
@@ -276,4 +280,85 @@ export async function fetchDiscordProfile(accessToken) {
   return discordFetch(`${DISCORD_API}/users/@me`, {
     headers: { authorization: `Bearer ${accessToken}` },
   });
+}
+
+function normalizedScopes(value) {
+  return [...new Set(String(value || '').split(/\s+/).filter(Boolean))];
+}
+
+export function storeDiscordOAuth(userId, token) {
+  if (!userId || !token?.access_token) return false;
+  const current = db.getUserOAuth(userId);
+  const scopes =
+    token.scope === undefined || token.scope === null
+      ? current?.oauth_scopes || ''
+      : normalizedScopes(token.scope).join(' ');
+  const expiresIn = Number(token.expires_in);
+  const expiresAt =
+    Number.isFinite(expiresIn) && expiresIn > 0
+      ? new Date(Date.now() + expiresIn * 1000).toISOString()
+      : current?.oauth_token_expires_at || null;
+  return db.setUserOAuth(userId, {
+    accessToken: encryptToken(token.access_token),
+    refreshToken: token.refresh_token
+      ? encryptToken(token.refresh_token)
+      : current?.oauth_refresh_token || null,
+    expiresAt,
+    scopes,
+  });
+}
+
+async function refreshDiscordOAuth(refreshToken) {
+  const body = new URLSearchParams({
+    client_id: config.discordClientId,
+    client_secret: config.discordClientSecret,
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+  });
+  return discordFetch(`${DISCORD_API}/oauth2/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+}
+
+export async function getDiscordAccessToken(userId) {
+  const oauth = db.getUserOAuth(userId);
+  if (!oauth) return null;
+  if (!normalizedScopes(oauth.oauth_scopes).includes('guilds.join')) return null;
+
+  const expiresAt = oauth.oauth_token_expires_at
+    ? Date.parse(oauth.oauth_token_expires_at)
+    : 0;
+  if (
+    oauth.oauth_access_token &&
+    (!Number.isFinite(expiresAt) || expiresAt === 0 || expiresAt > Date.now() + TOKEN_REFRESH_MARGIN_MS)
+  ) {
+    const accessToken = decryptToken(oauth.oauth_access_token);
+    if (accessToken) return accessToken;
+  }
+
+  const refreshToken = decryptToken(oauth.oauth_refresh_token);
+  if (!refreshToken) {
+    if (oauth.oauth_access_token || oauth.oauth_refresh_token) db.clearUserOAuth(userId);
+    return null;
+  }
+
+  if (refreshingTokens.has(userId)) return refreshingTokens.get(userId);
+  const pending = (async () => {
+    try {
+      const token = await refreshDiscordOAuth(refreshToken);
+      if (!token?.access_token) throw new Error('Discord n’a pas renvoyé de jeton.');
+      storeDiscordOAuth(userId, token);
+      return token.access_token;
+    } catch (error) {
+      console.warn(`[oauth] Rafraîchissement impossible pour ${userId} : ${error.message}`);
+      if ([400, 401].includes(Number(error.status))) db.clearUserOAuth(userId);
+      return null;
+    } finally {
+      refreshingTokens.delete(userId);
+    }
+  })();
+  refreshingTokens.set(userId, pending);
+  return pending;
 }

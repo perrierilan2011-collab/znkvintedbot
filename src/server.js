@@ -31,6 +31,7 @@ import {
   passwordActor,
   publicUser,
   SESSION_TTL_MS,
+  storeDiscordOAuth,
   verifyOAuthState,
 } from './auth.js';
 import { buildAccess, FEATURES, featureMeta } from './features.js';
@@ -273,6 +274,11 @@ app.get('/api/auth/discord/callback', authRateLimit, async (req, res) => {
     const token = await exchangeDiscordCode(req.query.code);
     const profile = await fetchDiscordProfile(token.access_token);
     const user = ensureDiscordUser(profile);
+    try {
+      storeDiscordOAuth(user.id, token);
+    } catch (error) {
+      console.error('[oauth] jetons non enregistrés :', error.message);
+    }
     setSessionCookie(res, createSessionToken({ mode: 'discord', userId: user.id }));
     loginAttempts.delete(req.ip || 'unknown');
     return res.redirect('/');

@@ -13,7 +13,7 @@ import {
 } from 'discord.js';
 import { config } from './config.js';
 import { db } from './db.js';
-import { actorFromUser, ensureDiscordUser } from './auth.js';
+import { actorFromUser, ensureDiscordUser, getDiscordAccessToken } from './auth.js';
 import { engine, toPublicMonitor, ValidationError } from './engine.js';
 import { buildAccess } from './features.js';
 import { filtersToPublic } from './lib/filters.js';
@@ -44,7 +44,7 @@ function dashboardRow(label = 'Ouvrir ZNK COP') {
   );
 }
 
-function commandDefinitions() {
+export function commandDefinitions() {
   return [
     new SlashCommandBuilder()
       .setName('znk')
@@ -133,6 +133,24 @@ function commandDefinitions() {
           ),
       )
       .addSubcommand((sub) => sub.setName('status').setDescription('État du radar et statistiques')),
+    new SlashCommandBuilder()
+      .setName('add')
+      .setDescription('Ajouter les comptes ZNK COP autorisés à ce serveur')
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+      .addBooleanOption((option) =>
+        option
+          .setName('confirmer')
+          .setDescription('Confirmer l’ajout de tous les comptes autorisés')
+          .setRequired(false),
+      )
+      .addIntegerOption((option) =>
+        option
+          .setName('limite')
+          .setDescription('Nombre maximum de comptes traités (500 par défaut)')
+          .setRequired(false)
+          .setMinValue(1)
+          .setMaxValue(500),
+      ),
   ].map((command) => command.toJSON());
 }
 
@@ -194,6 +212,196 @@ function serverErrorEmbed(message) {
     .setTitle('Action impossible')
     .setDescription(truncate(message, 1900))
     .setFooter({ text: 'ZNK COP · Radar Vinted' });
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function addGuildMember(guildId, userId, accessToken) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    let response;
+    try {
+      response = await fetch(`https://discord.com/api/v10/guilds/${guildId}/members/${userId}`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bot ${config.discordToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ access_token: accessToken }),
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch {
+      return 'error';
+    }
+    if (response.status === 201) return 'added';
+    if (response.status === 204) return 'already';
+    if (response.status === 429) {
+      const payload = await response.json().catch(() => null);
+      const retryAfter =
+        Number(payload?.retry_after) || Number(response.headers.get('retry-after')) || 1;
+      await delay(Math.min(15000, Math.ceil(retryAfter * 1000) + 250));
+      continue;
+    }
+    if (response.status === 400 || response.status === 401) return 'invalid';
+    if (response.status === 403) return 'forbidden';
+    if (response.status === 404) return 'missing';
+    return 'error';
+  }
+  return 'rate_limited';
+}
+
+function massAddCounts(counts) {
+  return [
+    { name: 'Ajoutés', value: String(counts.added), inline: true },
+    { name: 'Déjà membres', value: String(counts.already), inline: true },
+    { name: 'Autorisation expirée', value: String(counts.invalid), inline: true },
+    { name: 'Refusés', value: String(counts.forbidden), inline: true },
+    { name: 'Erreurs', value: String(counts.error), inline: true },
+  ];
+}
+
+async function handleMassAdd(interaction, actor) {
+  if (!actor?.isAdmin) {
+    return safeReply(interaction, {
+      content: 'Cette commande est réservée à l’administrateur ZNK COP.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+  const guild = interaction.guild;
+  if (!guild) {
+    return safeReply(interaction, {
+      content: 'Cette commande doit être utilisée dans un serveur Discord.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  const total = db.countGuildJoinUsers();
+  const limit = Math.min(500, interaction.options.getInteger('limite') || 500);
+  const candidates = db.listGuildJoinUsers(limit);
+  const confirmed = interaction.options.getBoolean('confirmer') === true;
+
+  if (!total) {
+    return safeReply(interaction, {
+      embeds: [
+        new EmbedBuilder()
+          .setColor(COLOR)
+          .setTitle('Aucun compte autorisé')
+          .setDescription(
+            'Aucun compte n’a encore accordé la portée `guilds.join`. Les membres doivent se reconnecter à ZNK COP avec Discord pour autoriser l’ajout au serveur.',
+          )
+          .setFooter({ text: 'ZNK COP · Ajout de membres' }),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  if (!confirmed) {
+    return safeReply(interaction, {
+      embeds: [
+        new EmbedBuilder()
+          .setColor(COLOR)
+          .setTitle('Ajouter les comptes à ce serveur')
+          .setDescription(
+            `**${total}** compte${total > 1 ? 's' : ''} ont autorisé ZNK COP avec la portée \`guilds.join\`.\nLa commande va les ajouter à **${truncate(guild.name, 100)}**. Discord ignorera ceux qui sont déjà membres.`,
+          )
+          .addFields(
+            { name: 'Traitement prévu', value: `${Math.min(limit, total)} compte${Math.min(limit, total) > 1 ? 's' : ''}`, inline: true },
+            { name: 'Limite', value: String(limit), inline: true },
+          )
+          .addFields({
+            name: 'Important',
+            value:
+              'Relance la commande avec `confirmer:true` pour lancer l’ajout. Les comptes connectés avant l’activation de `guilds.join` doivent se reconnecter.',
+          })
+          .setFooter({ text: 'ZNK COP · Ajout de membres' }),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  if (!candidates.length) {
+    return safeReply(interaction, {
+      embeds: [
+        new EmbedBuilder()
+          .setColor(COLOR)
+          .setTitle('Aucun compte à traiter')
+          .setDescription('Les comptes autorisés ont peut-être révoqué leur accès. Demande-leur de se reconnecter à ZNK COP.')
+          .setFooter({ text: 'ZNK COP · Ajout de membres' }),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const counts = { added: 0, already: 0, invalid: 0, forbidden: 0, error: 0 };
+  let processed = 0;
+  let lastUpdate = Date.now();
+
+  for (const candidate of candidates) {
+    const accessToken = await getDiscordAccessToken(candidate.id);
+    const outcome = accessToken
+      ? await addGuildMember(guild.id, candidate.id, accessToken)
+      : 'invalid';
+    if (outcome === 'added') counts.added += 1;
+    else if (outcome === 'already') counts.already += 1;
+    else if (outcome === 'invalid') counts.invalid += 1;
+    else if (outcome === 'forbidden') counts.forbidden += 1;
+    else counts.error += 1;
+    processed += 1;
+
+    if (Date.now() - lastUpdate > 4000) {
+      await interaction
+        .editReply({
+          embeds: [
+            new EmbedBuilder()
+              .setColor(COLOR)
+              .setTitle('Ajout des comptes…')
+              .setDescription(`**${processed} / ${candidates.length}** comptes traités.`)
+              .addFields(massAddCounts(counts))
+              .setFooter({ text: 'ZNK COP · Ajout de membres' }),
+          ],
+        })
+        .catch(() => {});
+      lastUpdate = Date.now();
+    }
+    await delay(250);
+  }
+
+  const remaining = Math.max(0, total - processed);
+  const notes = [];
+  if (counts.invalid) {
+    notes.push(
+      `${counts.invalid} compte${counts.invalid > 1 ? 's' : ''} doivent se reconnecter à ZNK COP pour renouveler leur autorisation.`,
+    );
+  }
+  if (counts.forbidden) {
+    notes.push(
+      'Vérifie que le bot possède la permission « Créer une invitation » dans ce serveur.',
+    );
+  }
+  if (remaining) {
+    notes.push(
+      `${remaining} compte${remaining > 1 ? 's' : ''} supplémentaire${remaining > 1 ? 's' : ''} non traité${remaining > 1 ? 's' : ''} : relance la commande pour continuer.`,
+    );
+  }
+
+  await interaction
+    .editReply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(COLOR)
+          .setTitle('Ajout terminé')
+          .setDescription(
+            `**${processed}** compte${processed > 1 ? 's' : ''} traité${processed > 1 ? 's' : ''} sur **${total}** autorisé${total > 1 ? 's' : ''}.${
+              notes.length ? `\n\n${notes.join('\n')}` : ''
+            }`,
+          )
+          .addFields(massAddCounts(counts))
+          .setFooter({ text: 'ZNK COP · Ajout de membres' }),
+      ],
+    })
+    .catch(() => {});
 }
 
 async function handleAdd(interaction, actor) {
@@ -511,7 +719,7 @@ class DiscordService {
           await handleAutocomplete(interaction, actor);
           return;
         }
-        if (interaction.commandName !== 'znk') return;
+        if (interaction.commandName !== 'znk' && interaction.commandName !== 'add') return;
 
         if (!interaction.guildId) {
           await safeReply(interaction, {
@@ -527,6 +735,8 @@ class DiscordService {
           });
           return;
         }
+
+        if (interaction.commandName === 'add') return await handleMassAdd(interaction, actor);
 
         const subcommand = interaction.options.getSubcommand();
         if (subcommand === 'add') return await handleAdd(interaction, actor);
