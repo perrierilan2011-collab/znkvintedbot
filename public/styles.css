@@ -3611,6 +3611,16 @@ summary:focus-visible {
   height: 7px;
 }
 
+.preview-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.preview-button-site {
+  background: var(--accent);
+}
+
 .filters-details {
   border-top: 1px solid var(--border);
   padding-top: 13px;

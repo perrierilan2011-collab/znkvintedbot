@@ -551,6 +551,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       webhookTemplate: db.getWebhookTemplate(),
       variables: WEBHOOK_VARIABLES,
       defaultWebhookTemplate: DEFAULT_WEBHOOK_TEMPLATE,
+      siteUrl: config.publicUrl,
       days: db.getItemsByDay(7),
       serverTime: new Date().toISOString(),
     });

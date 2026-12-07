@@ -11,8 +11,8 @@ ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted
 - **Détection sans doublons** : chaque annonce est mémorisée par son identifiant Vinted, y compris lorsqu'elle apparaît sur plusieurs liens d'une même surveillance.
 - **Scan initial silencieux** : les annonces déjà en ligne servent de référence et ne déclenchent aucune alerte.
 - **Seulement les nouvelles** : chaque annonce détectée après le scan initial est envoyée immédiatement. Un âge maximum (1 h, 6 h, 24 h, 3 j, 7 j ou 30 j) peut aussi être imposé ; les annonces trop anciennes restent visibles dans le dashboard mais ne sont pas envoyées sur Discord.
-- **Alertes Discord** : webhook par surveillance, avec aperçu photo, marque, taille, état, prix et bouton « Voir l'annonce ».
-- **Message personnalisable** : l'administrateur modifie le contenu, l'auteur, le titre, la description, le pied de page, le bouton, la couleur et la photo depuis `/admin`, avec des variables entre accolades.
+- **Alertes Discord** : webhook par surveillance, avec aperçu photo, marque, taille, état, prix et boutons « Voir l'annonce » et « Ouvrir ZNK COP ».
+- **Message personnalisable** : l'administrateur modifie le contenu, l'auteur, le titre, la description, le pied de page, les deux boutons, la couleur et la photo depuis `/admin`, avec des variables entre accolades.
 - **Comptes Discord** : connexion OAuth2 (`identify` + `guilds.join`). Chaque compte ne voit et ne gère que ses propres surveillances ; l'administrateur voit tout.
 - **Ajout au serveur** : la commande `/add` permet à l'administrateur d'ajouter les comptes qui ont autorisé `guilds.join` au serveur où elle est lancée.
 - **VIP et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, activation du VIP par fonctionnalité, état Discord et Supabase.
@@ -147,9 +147,11 @@ Discord ignore les membres déjà présents. Les comptes qui ont révoqué l'app
 
 Le message envoyé sur Discord est construit à partir du modèle global défini dans `/admin`. Variables disponibles entre accolades :
 
-`{titre}`, `{marque}`, `{taille}`, `{etat}`, `{prix}`, `{prix_total}`, `{devise}`, `{lien}`, `{lien_cliquable}`, `{image}`, `{surveillance}`, `{domaine}`, `{id}`, `{date}`.
+`{titre}`, `{marque}`, `{taille}`, `{etat}`, `{prix}`, `{prix_total}`, `{devise}`, `{lien}`, `{lien_cliquable}`, `{site}`, `{site_cliquable}`, `{image}`, `{surveillance}`, `{domaine}`, `{id}`, `{date}`.
 
-`{lien_cliquable}` devient un lien Discord cliquable « Voir l’annonce » dans le texte ou la description. Le bouton et le titre de l’embed ouvrent également l’annonce Vinted.
+`{lien_cliquable}` devient un lien Discord cliquable « Voir l’annonce » dans le texte ou la description. `{site_cliquable}` devient « Ouvrir ZNK COP » et pointe vers `PUBLIC_URL`, tout comme le second bouton de l’alerte. `{site}` affiche l’URL brute du site. Le bouton principal et le titre de l’embed ouvrent l’annonce Vinted.
+
+Le bouton « Ouvrir ZNK COP » est activé par défaut. Laissez son libellé vide dans `/admin` pour le masquer et ne garder que le bouton Vinted.
 
 Le champ « texte au-dessus de l'embed » est facultatif. Les lignes de détail dont la variable est vide (par exemple « Protection comprise · ») sont retirées automatiquement. Le modèle est validé côté serveur : une variable inconnue est refusée avec un message explicite.
 

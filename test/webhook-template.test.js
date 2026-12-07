@@ -7,6 +7,7 @@ import {
   templateValuesForJob,
   validateWebhookTemplate,
 } from '../src/webhook-template.js';
+import { buildItemMessage } from '../src/notification.js';
 
 const job = {
   title: 'Nike Air Max',
@@ -53,6 +54,28 @@ test('clickable link variable opens the Vinted listing', () => {
   );
   assert.equal(rendered.content, '➡️ [Voir l’annonce](https://www.vinted.fr/items/123-nike-air-max)');
   assert.match(rendered.values.lien_cliquable, /^\[Voir l’annonce\]\(https:\/\/www\.vinted\.fr\/items\/123/);
+});
+
+test('webhook exposes the ZNK COP site link and a second button', () => {
+  const template = validateWebhookTemplate({
+    ...DEFAULT_WEBHOOK_TEMPLATE,
+    content: '➡️ {site_cliquable}',
+  });
+  const rendered = renderWebhookTemplate(template, job);
+  assert.match(rendered.values.site, /^https?:\/\//);
+  assert.equal(rendered.values.site_cliquable, `[Ouvrir ZNK COP](${rendered.values.site})`);
+  assert.match(rendered.content, /\[Ouvrir ZNK COP\]\(https?:\/\//);
+  assert.equal(rendered.siteButton, 'Ouvrir ZNK COP');
+
+  const message = buildItemMessage(job, template);
+  const buttons = message.components[0].components;
+  assert.equal(buttons.length, 2);
+  assert.equal(buttons[0].url, job.url);
+  assert.equal(buttons[1].url, rendered.values.site);
+  assert.equal(buttons[1].label, 'Ouvrir ZNK COP');
+
+  const withoutSite = buildItemMessage(job, validateWebhookTemplate({ ...DEFAULT_WEBHOOK_TEMPLATE, siteButton: '' }));
+  assert.equal(withoutSite.components[0].components.length, 1);
 });
 
 test('webhook rendering removes empty priced details instead of blank labels', () => {

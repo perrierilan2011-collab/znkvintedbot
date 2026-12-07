@@ -1,4 +1,5 @@
 import { cleanSingleLine, formatMoney, truncate } from './lib/util.js';
+import { config } from './config.js';
 
 export const DEFAULT_WEBHOOK_TEMPLATE = Object.freeze({
   content: '',
@@ -8,6 +9,7 @@ export const DEFAULT_WEBHOOK_TEMPLATE = Object.freeze({
     'Marque · {marque}\nTaille · {taille}\nÉtat · {etat}\nPrix · {prix}\nProtection comprise · {prix_total}',
   footer: 'ZNK COP · Radar Vinted',
   button: "Voir l'annonce",
+  siteButton: 'Ouvrir ZNK COP',
   color: '#8b5cf6',
   showImage: true,
 });
@@ -22,6 +24,8 @@ export const WEBHOOK_VARIABLES = Object.freeze([
   { key: 'devise', label: 'Devise' },
   { key: 'lien', label: 'URL Vinted brute' },
   { key: 'lien_cliquable', label: 'Lien cliquable « Voir l’annonce » (texte)' },
+  { key: 'site', label: 'URL du site ZNK COP' },
+  { key: 'site_cliquable', label: 'Lien cliquable « Ouvrir ZNK COP » (texte)' },
   { key: 'image', label: 'URL de l’image' },
   { key: 'surveillance', label: 'Nom de la surveillance' },
   { key: 'domaine', label: 'Domaine Vinted' },
@@ -30,7 +34,7 @@ export const WEBHOOK_VARIABLES = Object.freeze([
 ]);
 
 const VARIABLE_KEYS = new Set(WEBHOOK_VARIABLES.map((variable) => variable.key));
-const TEMPLATE_FIELDS = ['content', 'author', 'title', 'description', 'footer', 'button'];
+const TEMPLATE_FIELDS = ['content', 'author', 'title', 'description', 'footer', 'button', 'siteButton'];
 const FIELD_LIMITS = {
   content: 500,
   author: 256,
@@ -38,6 +42,7 @@ const FIELD_LIMITS = {
   description: 3900,
   footer: 2048,
   button: 80,
+  siteButton: 80,
 };
 const VARIABLE_PATTERN = /\{([a-z_]+)\}/g;
 
@@ -92,6 +97,8 @@ export function sampleTemplateValues() {
     devise: 'EUR',
     lien: 'https://www.vinted.fr/items/123456-nike-air-max-95',
     lien_cliquable: '[Voir l’annonce](https://www.vinted.fr/items/123456-nike-air-max-95)',
+    site: config.publicUrl,
+    site_cliquable: `[Ouvrir ZNK COP](${config.publicUrl})`,
     image: 'https://images1.vinted.net/sample.webp',
     surveillance: 'Nike — taille M',
     domaine: 'www.vinted.fr',
@@ -124,6 +131,8 @@ export function templateValuesForJob(job, now = new Date()) {
     devise: currency,
     lien: link,
     lien_cliquable: link ? `[Voir l’annonce](${link})` : '',
+    site: config.publicUrl,
+    site_cliquable: `[Ouvrir ZNK COP](${config.publicUrl})`,
     image: job.image_url || '',
     surveillance: job.monitor_name || '',
     domaine: domain,
@@ -158,6 +167,8 @@ export function renderWebhookTemplate(template, job, now = new Date()) {
     description: truncate(dropEmptyDetailLines(replaceVariables(safeTemplate.description, values)), 3900),
     footer: cleanSingleLine(replaceVariables(safeTemplate.footer, values), 2000),
     button: cleanSingleLine(replaceVariables(safeTemplate.button, values), 75),
+    siteButton: cleanSingleLine(replaceVariables(safeTemplate.siteButton, values), 75),
+    siteUrl: config.publicUrl,
     color: normalizeColor(safeTemplate.color),
     showImage: safeTemplate.showImage,
     values,

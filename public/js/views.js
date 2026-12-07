@@ -1029,6 +1029,10 @@ export function renderAdminPage() {
                 <input id="template-button" data-template-field="button" type="text" maxlength="80" value="${esc(template.button || '')}" />
               </div>
             </div>
+            <div class="form-field">
+              <label class="field-label" for="template-site-button">Bouton ZNK COP <span class="optional">(ouvre le site — laisser vide pour le masquer)</span></label>
+              <input id="template-site-button" data-template-field="siteButton" type="text" maxlength="80" value="${esc(template.siteButton ?? 'Ouvrir ZNK COP')}" />
+            </div>
             <div class="template-options">
               <label class="form-field template-color-field">
                 <span class="field-label">Couleur de l’embed</span>
@@ -1043,7 +1047,7 @@ export function renderAdminPage() {
             <div class="template-variables">
               <p class="field-label">Variables disponibles <span class="optional">— cliquez pour insérer</span></p>
               <div class="variable-chips">${variableChips(admin.variables || [])}</div>
-              <p class="field-hint">Astuce : <strong>{lien_cliquable}</strong> affiche un lien « Voir l’annonce » cliquable dans le texte. Le bouton et le titre de l’embed ouvrent déjà l’annonce.</p>
+              <p class="field-hint">Astuce : <strong>{lien_cliquable}</strong> ouvre l’annonce Vinted, <strong>{site_cliquable}</strong> ouvre ZNK COP. <strong>{site}</strong> affiche simplement l’URL du site.</p>
             </div>
             <p class="form-error form-error-block" id="template-error" role="alert"></p>
             <div class="template-actions">
@@ -1114,6 +1118,7 @@ export function renderAdminPage() {
 }
 
 export function renderTemplatePreview(template = {}) {
+  const siteUrl = state.admin?.siteUrl || 'https://znkvintedbot-production.up.railway.app';
   const sample = {
     titre: 'Nike Air Max 95 Essential',
     marque: 'Nike',
@@ -1124,6 +1129,8 @@ export function renderTemplatePreview(template = {}) {
     devise: 'EUR',
     lien: '#',
     lien_cliquable: '[Voir l’annonce](https://www.vinted.fr/items/123456)',
+    site: siteUrl,
+    site_cliquable: `[Ouvrir ZNK COP](${siteUrl})`,
     image: '',
     surveillance: 'Nike — taille M',
     domaine: 'www.vinted.fr',
@@ -1144,6 +1151,7 @@ export function renderTemplatePreview(template = {}) {
   const description = dropEmpty(replace(template.description || ''));
   const footer = replace(template.footer || 'ZNK COP · Radar Vinted');
   const button = replace(template.button || "Voir l'annonce");
+  const siteButton = replace(template.siteButton ?? 'Ouvrir ZNK COP');
   const linkify = (value) =>
     esc(value).replace(
       /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
@@ -1156,7 +1164,10 @@ export function renderTemplatePreview(template = {}) {
       <strong>${esc(title)}</strong>
       <p>${linkify(description).replace(/\n/g, '<br />')}</p>
       ${template.showImage !== false ? '<div class="preview-image-placeholder">Photo de l’annonce</div>' : ''}
-      <span class="preview-button">${esc(button)} ${ICON('arrow-up-right')}</span>
+      <div class="preview-buttons">
+        ${button ? `<span class="preview-button">${esc(button)} ${ICON('arrow-up-right')}</span>` : ''}
+        ${siteButton ? `<span class="preview-button preview-button-site">${esc(siteButton)} ${ICON('arrow-up-right')}</span>` : ''}
+      </div>
       ${footer ? `<span class="preview-footer">${esc(footer)}</span>` : ''}
     </div>
   `;
@@ -1177,6 +1188,7 @@ export function serializeTemplateForm() {
     description: get('description'),
     footer: get('footer'),
     button: get('button'),
+    siteButton: get('siteButton'),
     color: $('#template-color')?.value || '#8b5cf6',
     showImage: $('#template-show-image')?.checked !== false,
   };

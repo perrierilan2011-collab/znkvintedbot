@@ -7,20 +7,24 @@ const MAX_ATTEMPTS = 3;
 
 export function buildItemMessage(job, template = DEFAULT_WEBHOOK_TEMPLATE) {
   const { rendered, embed } = templateToEmbed(template, job);
-  const components = [];
+  const buttons = [];
   if (rendered.button) {
-    components.push({
-      type: 1,
-      components: [
-        {
-          type: 2,
-          style: 5,
-          label: rendered.button,
-          url: job.url,
-        },
-      ],
+    buttons.push({
+      type: 2,
+      style: 5,
+      label: rendered.button,
+      url: job.url,
     });
   }
+  if (rendered.siteButton) {
+    buttons.push({
+      type: 2,
+      style: 5,
+      label: rendered.siteButton,
+      url: rendered.siteUrl,
+    });
+  }
+  const components = buttons.length ? [{ type: 1, components: buttons }] : [];
 
   return {
     username: 'ZNK COP',
