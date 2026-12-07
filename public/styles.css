@@ -1571,7 +1571,7 @@ summary:focus-visible {
 .listing-media {
   position: relative;
   display: block;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 3 / 4;
   overflow: hidden;
   background:
     linear-gradient(135deg, #1a1621, #100e14);
@@ -1589,16 +1589,6 @@ summary:focus-visible {
 
 .listing-card:hover .listing-media img {
   transform: scale(1.035);
-}
-
-.listing-media::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset: auto 0 0;
-  height: 35%;
-  background: linear-gradient(transparent, rgba(5, 4, 7, 0.66));
-  pointer-events: none;
 }
 
 .listing-image-fallback {
@@ -1684,12 +1674,16 @@ summary:focus-visible {
   z-index: 2;
   max-width: calc(100% - 54px);
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.74);
-  font-size: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(8, 7, 10, 0.58);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 7px;
   font-weight: 550;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(5px);
 }
 
 .listing-body {
@@ -2167,7 +2161,7 @@ summary:focus-visible {
 }
 
 .listing-skeleton .skeleton-media {
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 3 / 4;
   border-radius: 0;
 }
 
@@ -4424,10 +4418,6 @@ summary:focus-visible {
   .overview-listings,
   .listing-grid {
     grid-template-columns: 1fr;
-  }
-
-  .listing-media {
-    aspect-ratio: 4 / 4.6;
   }
 }
 

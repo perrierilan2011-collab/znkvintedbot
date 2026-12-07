@@ -445,6 +445,21 @@ function navigate(path, { replace = false } = {}) {
 function bindStaticEvents() {
   document.addEventListener('click', handleDocumentClick);
 
+  document.addEventListener(
+    'error',
+    (event) => {
+      const image = event.target;
+      if (!(image instanceof HTMLImageElement) || image.dataset.failed === '1') return;
+      image.dataset.failed = '1';
+      if (image.closest('.listing-media')) {
+        image.remove();
+      } else {
+        image.style.visibility = 'hidden';
+      }
+    },
+    true,
+  );
+
   document.addEventListener('change', (event) => {
     if (event.target.id === 'listing-monitor-filter') {
       state.listingFilters.monitor = event.target.value;
