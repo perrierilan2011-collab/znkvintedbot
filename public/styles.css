@@ -2320,6 +2320,91 @@ summary:focus-visible {
   white-space: nowrap;
 }
 
+.filter-stack {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.filter-stack .filter-bar {
+  margin-bottom: 0;
+}
+
+.filter-bar-facets {
+  flex-wrap: wrap;
+}
+
+.filter-price {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.filter-price:focus-within {
+  border-color: var(--border-accent);
+  background: var(--surface);
+}
+
+.filter-price-label {
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.filter-price input {
+  width: 54px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 10px;
+  text-align: center;
+}
+
+.filter-price input::placeholder {
+  color: var(--muted-2);
+}
+
+.filter-price input:focus {
+  outline: none;
+}
+
+.filter-price-sep,
+.filter-price-currency {
+  color: var(--muted-2);
+  font-size: 9px;
+}
+
+.filter-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.filter-reset .icon {
+  width: 11px;
+  height: 11px;
+}
+
+.filter-reset:hover {
+  border-color: var(--border-accent);
+  color: var(--text-soft);
+}
+
 .listings-layout {
   position: relative;
 }
@@ -4180,6 +4265,20 @@ summary:focus-visible {
     width: 100%;
     max-width: none;
     border-color: var(--border);
+  }
+
+  .filter-price {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .filter-bar-facets .filter-select {
+    flex: 1 1 120px;
+  }
+
+  .filter-reset {
+    flex: 1 1 100%;
+    justify-content: center;
   }
 
   .filter-count {

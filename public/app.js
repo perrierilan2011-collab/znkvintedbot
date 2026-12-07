@@ -361,10 +361,16 @@ async function loadListings({ reset = false, page = null } = {}) {
   });
   if (state.listingFilters.monitor) params.set('monitor', state.listingFilters.monitor);
   if (state.listingFilters.search) params.set('search', state.listingFilters.search);
+  if (state.listingFilters.minPrice.trim()) params.set('minPrice', state.listingFilters.minPrice.trim());
+  if (state.listingFilters.maxPrice.trim()) params.set('maxPrice', state.listingFilters.maxPrice.trim());
+  if (state.listingFilters.condition) params.set('condition', state.listingFilters.condition);
+  if (state.listingFilters.brand) params.set('brand', state.listingFilters.brand);
+  if (state.listingFilters.size) params.set('size', state.listingFilters.size);
 
   try {
     const data = await api(`/api/items?${params.toString()}`);
     if (requestId !== state.listingRequest || state.route !== '/annonces') return;
+    if (data.facets) state.listingFacets = data.facets;
     if (targetPage === 1) {
       state.listingItems = data.items;
     } else {
@@ -448,6 +454,18 @@ function bindStaticEvents() {
       state.listingFilters.sort = event.target.value;
       void loadListings({ reset: true });
     }
+    if (event.target.id === 'listing-condition-filter') {
+      state.listingFilters.condition = event.target.value;
+      void loadListings({ reset: true });
+    }
+    if (event.target.id === 'listing-brand-filter') {
+      state.listingFilters.brand = event.target.value;
+      void loadListings({ reset: true });
+    }
+    if (event.target.id === 'listing-size-filter') {
+      state.listingFilters.size = event.target.value;
+      void loadListings({ reset: true });
+    }
     if (event.target.matches('[data-feature-key]')) {
       void toggleFeature(event.target);
     }
@@ -460,6 +478,14 @@ function bindStaticEvents() {
       state.searchTimer = setTimeout(() => {
         if (state.route === '/annonces') void loadListings({ reset: true });
       }, 360);
+    }
+    if (event.target.id === 'listing-price-min' || event.target.id === 'listing-price-max') {
+      const key = event.target.id === 'listing-price-min' ? 'minPrice' : 'maxPrice';
+      state.listingFilters[key] = event.target.value;
+      clearTimeout(state.priceTimer);
+      state.priceTimer = setTimeout(() => {
+        if (state.route === '/annonces') void loadListings({ reset: true });
+      }, 420);
     }
     if (event.target.id === 'monitor-name') {
       if (event.target.value !== state.autoName) state.autoName = '';
@@ -720,7 +746,16 @@ async function handleAction(action, element) {
       $('.filter-bar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       break;
     case 'clear-listing-filters':
-      state.listingFilters = { monitor: '', search: '', sort: 'recent' };
+      state.listingFilters = {
+        monitor: '',
+        search: '',
+        sort: 'recent',
+        minPrice: '',
+        maxPrice: '',
+        condition: '',
+        brand: '',
+        size: '',
+      };
       state.newListings = 0;
       renderRoute();
       await loadListings({ reset: true });

@@ -328,6 +328,44 @@ function listingSkeleton(count = 8) {
     .join('');
 }
 
+function hasListingFilters() {
+  const filters = state.listingFilters;
+  return Boolean(
+    filters.search ||
+      filters.monitor ||
+      filters.condition ||
+      filters.brand ||
+      filters.size ||
+      filters.minPrice ||
+      filters.maxPrice,
+  );
+}
+
+function facetOptions(items, selected, allLabel) {
+  const list = Array.isArray(items) ? items : [];
+  const normalized = list.map((entry) => entry.value.toLowerCase());
+  const extra = selected && !normalized.includes(selected.toLowerCase()) ? [{ value: selected, count: null }] : [];
+  return [
+    `<option value="">${allLabel}</option>`,
+    ...[...list, ...extra]
+      .map((entry) => {
+        const active = selected && entry.value.toLowerCase() === selected.toLowerCase();
+        const count = entry.count ? ` (${formatNumber(entry.count)})` : '';
+        return `<option value="${esc(entry.value)}" ${active ? 'selected' : ''}>${esc(entry.value)}${count}</option>`;
+      }),
+  ].join('');
+}
+
+function facetSelect(id, label, allLabel, items, selected) {
+  return `
+    <div class="filter-select">
+      <select id="${id}" aria-label="${label}">
+        ${facetOptions(items, selected, allLabel)}
+      </select>
+    </div>
+  `;
+}
+
 function listingsGrid() {
   if (state.listingLoading && !state.listingItems.length) return listingSkeleton(8);
   if (!state.listingItems.length) {
@@ -342,13 +380,12 @@ function listingsGrid() {
     return emptyState({
       icon: 'search',
       title: 'Aucune annonce ici.',
-      copy: state.listingFilters.search || state.listingFilters.monitor
-        ? 'Aucun résultat pour ces filtres. Essayez une autre recherche ou réinitialisez les filtres.'
+      copy: hasListingFilters()
+        ? 'Aucun résultat pour ces filtres. Essayez d’élargir le prix, la marque ou l’état, ou réinitialisez les filtres.'
         : "Les prochaines annonces captées par vos surveillances apparaîtront ici.",
-      action:
-        state.listingFilters.search || state.listingFilters.monitor
-          ? `<button class="btn btn-ghost" type="button" data-action="clear-listing-filters">${ICON('refresh')}<span>Réinitialiser</span></button>`
-          : `<button class="btn btn-quiet${state.access?.manualScan === false ? ' is-vip-locked' : ''}" type="button" data-action="scan-all" ${state.access?.manualScan === false ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner maintenant</span></button>`,
+      action: hasListingFilters()
+        ? `<button class="btn btn-ghost" type="button" data-action="clear-listing-filters">${ICON('refresh')}<span>Réinitialiser</span></button>`
+        : `<button class="btn btn-quiet${state.access?.manualScan === false ? ' is-vip-locked' : ''}" type="button" data-action="scan-all" ${state.access?.manualScan === false ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner maintenant</span></button>`,
     });
   }
   return state.listingItems
@@ -388,6 +425,27 @@ export function renderNewItemsBanner() {
   `;
 }
 
+let lastFacetSignature = '';
+
+export function updateListingFacetsUI() {
+  const facets = state.listingFacets || { brands: [], sizes: [], conditions: [] };
+  const signature = JSON.stringify([facets.brands, facets.sizes, facets.conditions]);
+  if (signature === lastFacetSignature) return;
+  lastFacetSignature = signature;
+  const filters = state.listingFilters;
+  const configs = [
+    ['listing-condition-filter', 'Filtrer par état', 'Tous les états', facets.conditions, filters.condition],
+    ['listing-brand-filter', 'Filtrer par marque', 'Toutes les marques', facets.brands, filters.brand],
+    ['listing-size-filter', 'Filtrer par taille', 'Toutes les tailles', facets.sizes, filters.size],
+  ];
+  for (const [id, label, allLabel, items, selected] of configs) {
+    const select = $(`#${id}`);
+    if (!select) continue;
+    select.setAttribute('aria-label', label);
+    select.innerHTML = facetOptions(items, selected, allLabel);
+  }
+}
+
 export function updateListingsUI() {
   if (state.route !== '/annonces') return;
   const grid = $('#listings-grid');
@@ -398,14 +456,17 @@ export function updateListingsUI() {
     count.textContent = `${formatNumber(state.listingTotal)} ${plural(state.listingTotal, 'annonce')}`;
   }
   if (footer) footer.outerHTML = listingsFooter();
+  updateListingFacetsUI();
   renderNewItemsBanner();
 }
 
 export function renderListingsPage() {
   const monitors = state.overview?.monitors || [];
-  const validMonitor = monitors.some((monitor) => monitor.id === state.listingFilters.monitor);
-  if (!validMonitor && state.listingFilters.monitor) {
-    state.listingFilters.monitor = '';
+  const facets = state.listingFacets || { brands: [], sizes: [], conditions: [] };
+  const filters = state.listingFilters;
+  const validMonitor = monitors.some((monitor) => monitor.id === filters.monitor);
+  if (!validMonitor && filters.monitor) {
+    filters.monitor = '';
     state.listingLoaded = false;
   }
   main.innerHTML = `
@@ -417,33 +478,49 @@ export function renderListingsPage() {
       </div>
       ${pageActions()}
     </div>
-    <div class="filter-bar">
-      <div class="filter-search">
-        <span class="input-icon">${ICON('search')}</span>
-        <input id="listing-search" type="search" autocomplete="off" placeholder="Rechercher un titre, une marque, une taille…" value="${esc(state.listingFilters.search)}" />
+    <div class="filter-stack">
+      <div class="filter-bar">
+        <div class="filter-search">
+          <span class="input-icon">${ICON('search')}</span>
+          <input id="listing-search" type="search" autocomplete="off" placeholder="Rechercher un titre, une marque, une taille…" value="${esc(filters.search)}" />
+        </div>
+        <div class="filter-divider"></div>
+        <div class="filter-select">
+          <select id="listing-monitor-filter" aria-label="Filtrer par surveillance">
+            <option value="">Toutes les sources</option>
+            ${monitors
+              .map(
+                (monitor) =>
+                  `<option value="${esc(monitor.id)}" ${filters.monitor === monitor.id ? 'selected' : ''}>${esc(monitor.name)}</option>`,
+              )
+              .join('')}
+          </select>
+        </div>
+        <div class="filter-select">
+          <select id="listing-sort" aria-label="Trier les annonces">
+            <option value="recent" ${filters.sort === 'recent' ? 'selected' : ''}>Plus récentes</option>
+            <option value="price_asc" ${filters.sort === 'price_asc' ? 'selected' : ''}>Prix croissant</option>
+            <option value="price_desc" ${filters.sort === 'price_desc' ? 'selected' : ''}>Prix décroissant</option>
+          </select>
+        </div>
+        <div class="filter-divider"></div>
+        <button class="icon-btn" type="button" data-action="reload-listings" aria-label="Actualiser les annonces" title="Actualiser">${ICON('refresh')}</button>
+        <span class="filter-count" id="listings-count">${formatNumber(state.listingTotal || 0)} ${plural(state.listingTotal || 0, 'annonce')}</span>
       </div>
-      <div class="filter-divider"></div>
-      <div class="filter-select">
-        <select id="listing-monitor-filter" aria-label="Filtrer par surveillance">
-          <option value="">Toutes les sources</option>
-          ${monitors
-            .map(
-              (monitor) =>
-                `<option value="${esc(monitor.id)}" ${state.listingFilters.monitor === monitor.id ? 'selected' : ''}>${esc(monitor.name)}</option>`,
-            )
-            .join('')}
-        </select>
+      <div class="filter-bar filter-bar-facets">
+        <div class="filter-price" role="group" aria-label="Filtrer par prix">
+          <span class="filter-price-label">Prix</span>
+          <input id="listing-price-min" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="Min" value="${esc(filters.minPrice)}" aria-label="Prix minimum en euros" />
+          <span class="filter-price-sep">—</span>
+          <input id="listing-price-max" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="Max" value="${esc(filters.maxPrice)}" aria-label="Prix maximum en euros" />
+          <span class="filter-price-currency">€</span>
+        </div>
+        <div class="filter-divider"></div>
+        ${facetSelect('listing-condition-filter', 'Filtrer par état', 'Tous les états', facets.conditions, filters.condition)}
+        ${facetSelect('listing-brand-filter', 'Filtrer par marque', 'Toutes les marques', facets.brands, filters.brand)}
+        ${facetSelect('listing-size-filter', 'Filtrer par taille', 'Toutes les tailles', facets.sizes, filters.size)}
+        <button class="filter-reset" type="button" data-action="clear-listing-filters">${ICON('refresh')}<span>Réinitialiser</span></button>
       </div>
-      <div class="filter-select">
-        <select id="listing-sort" aria-label="Trier les annonces">
-          <option value="recent" ${state.listingFilters.sort === 'recent' ? 'selected' : ''}>Plus récentes</option>
-          <option value="price_asc" ${state.listingFilters.sort === 'price_asc' ? 'selected' : ''}>Prix croissant</option>
-          <option value="price_desc" ${state.listingFilters.sort === 'price_desc' ? 'selected' : ''}>Prix décroissant</option>
-        </select>
-      </div>
-      <div class="filter-divider"></div>
-      <button class="icon-btn" type="button" data-action="reload-listings" aria-label="Actualiser les annonces" title="Actualiser">${ICON('refresh')}</button>
-      <span class="filter-count" id="listings-count">${formatNumber(state.listingTotal || 0)} ${plural(state.listingTotal || 0, 'annonce')}</span>
     </div>
     <div id="new-items-banner-root"></div>
     <div class="listings-layout">

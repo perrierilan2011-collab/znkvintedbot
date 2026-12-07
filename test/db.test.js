@@ -51,6 +51,87 @@ test('database stats keep baseline items out of new captures', () => {
   }
 });
 
+test('listing filters and facets follow Vinted criteria', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-filters-test-'));
+  try {
+    initDatabase(directory);
+    const monitor = db.createMonitor({
+      id: 'monitor-filters-test',
+      name: 'Recherche filtres',
+      url: 'https://www.vinted.fr/catalog?search_text=sneakers&order=newest',
+      normalizedUrl: 'https://www.vinted.fr/catalog?search_text=sneakers&order=newest',
+      domain: 'www.vinted.fr',
+      intervalSeconds: 60,
+      filters: {},
+    });
+
+    const item = (vintedId, { brand, size, condition, priceCents }) => ({
+      vintedId,
+      title: `Annonce ${vintedId}`,
+      brand,
+      size,
+      condition,
+      priceCents,
+      totalPriceCents: priceCents,
+      currency: 'EUR',
+      imageUrl: 'https://images1.vinted.net/test.webp',
+      url: `https://www.vinted.fr/items/${vintedId}-test`,
+      favouriteCount: 0,
+    });
+
+    db.insertItems(
+      monitor,
+      [
+        item('1', { brand: 'Nike', size: 'M', condition: 'Très bon état', priceCents: 3000 }),
+        item('2', { brand: 'Adidas', size: 'L', condition: 'Bon état', priceCents: 1500 }),
+        item('3', { brand: 'Nike', size: 'L', condition: 'Neuf avec étiquette', priceCents: 5500 }),
+      ],
+      { baseline: true },
+    );
+
+    assert.equal(db.getItems({ minPriceCents: 2000, maxPriceCents: 5000 }).total, 1);
+    assert.equal(db.getItems({ condition: 'bon état' }).total, 1);
+    assert.equal(db.getItems({ brand: 'nike' }).total, 2);
+    assert.equal(db.getItems({ size: 'L' }).total, 2);
+    assert.equal(db.getItems({ brand: 'Nike', size: 'L', condition: 'Neuf avec étiquette' }).total, 1);
+
+    const facets = db.getItemFacets();
+    assert.deepEqual(
+      facets.brands.map((entry) => entry.value).sort(),
+      ['Adidas', 'Nike'],
+    );
+    assert.equal(facets.brands.find((entry) => entry.value === 'Nike').count, 2);
+    assert.deepEqual(
+      facets.sizes.map((entry) => entry.value).sort(),
+      ['L', 'M'],
+    );
+    assert.ok(facets.conditions.some((entry) => entry.value === 'Bon état'));
+
+    const other = db.createMonitor({
+      id: 'monitor-other-owner',
+      name: 'Autre utilisateur',
+      url: 'https://www.vinted.fr/catalog?search_text=test&order=newest',
+      normalizedUrl: 'https://www.vinted.fr/catalog?search_text=test&order=newest',
+      domain: 'www.vinted.fr',
+      intervalSeconds: 60,
+      ownerId: 'owner-other',
+      filters: {},
+    });
+    db.insertItems(other, [item('4', { brand: 'Puma', size: 'S', condition: 'Bon état', priceCents: 900 })], {
+      baseline: true,
+    });
+    const scoped = db.getItemFacets('owner-other');
+    assert.deepEqual(
+      scoped.brands.map((entry) => entry.value),
+      ['Puma'],
+    );
+    assert.equal(db.getItems({ ownerId: 'owner-other', brand: 'Nike' }).total, 0);
+  } finally {
+    closeDatabase();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('database age limit only queues recent listings', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-age-test-'));
   try {

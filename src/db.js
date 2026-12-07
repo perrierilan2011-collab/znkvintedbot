@@ -880,7 +880,19 @@ export const db = {
     });
   },
 
-  getItems({ monitorId = null, search = '', page = 1, limit = 24, sort = 'recent', ownerId = null } = {}) {
+  getItems({
+    monitorId = null,
+    search = '',
+    page = 1,
+    limit = 24,
+    sort = 'recent',
+    ownerId = null,
+    minPriceCents = null,
+    maxPriceCents = null,
+    condition = '',
+    brand = '',
+    size = '',
+  } = {}) {
     const conditions = [];
     const params = [];
     if (ownerId) {
@@ -895,6 +907,24 @@ export const db = {
       conditions.push('(i.title LIKE ? OR i.brand LIKE ? OR i.size LIKE ?)');
       const term = `%${search.trim()}%`;
       params.push(term, term, term);
+    }
+    if (Number.isInteger(minPriceCents) && minPriceCents >= 0) {
+      conditions.push('i.price_cents >= ?');
+      params.push(minPriceCents);
+    }
+    if (Number.isInteger(maxPriceCents) && maxPriceCents >= 0) {
+      conditions.push('i.price_cents <= ?');
+      params.push(maxPriceCents);
+    }
+    for (const [column, value] of [
+      ['i.condition', condition],
+      ['i.brand', brand],
+      ['i.size', size],
+    ]) {
+      const clean = String(value || '').trim().toLowerCase();
+      if (!clean) continue;
+      conditions.push(`LOWER(TRIM(${column})) = ?`);
+      params.push(clean);
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const order =
@@ -919,6 +949,29 @@ export const db = {
       .prepare(`SELECT COUNT(*) AS count FROM items i JOIN monitors m ON m.id = i.monitor_id ${where}`)
       .get(...params).count;
     return { rows, total };
+  },
+
+  getItemFacets(ownerId = null) {
+    const scope = ownerId ? 'm.owner_id = ? AND ' : '';
+    const params = ownerId ? [ownerId] : [];
+    const query = (column) =>
+      getDb()
+        .prepare(
+          `SELECT MIN(TRIM(${column})) AS value, COUNT(*) AS count
+           FROM items i
+           JOIN monitors m ON m.id = i.monitor_id
+           WHERE ${scope}${column} IS NOT NULL AND TRIM(${column}) <> ''
+           GROUP BY LOWER(TRIM(${column}))
+           ORDER BY count DESC, value COLLATE NOCASE ASC
+           LIMIT 80`,
+        )
+        .all(...params)
+        .map((row) => ({ value: row.value, count: Number(row.count) || 0 }));
+    return {
+      brands: query('i.brand'),
+      sizes: query('i.size'),
+      conditions: query('i.condition'),
+    };
   },
 
   getLatestItems(limit = 8, ownerId = null) {

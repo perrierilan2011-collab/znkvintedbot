@@ -31,7 +31,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: false, authenticated: true, oauth: false, password: false, user: null, version: '1.1.0' },
+  auth: { required: false, authenticated: true, oauth: false, password: false, user: null, version: '1.4.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -46,7 +46,9 @@ export const state = {
   autoName: '',
   listingRequest: 0,
   listingLoaded: false,
-  listingFilters: { monitor: '', search: '', sort: 'recent' },
+  listingFilters: { monitor: '', search: '', sort: 'recent', minPrice: '', maxPrice: '', condition: '', brand: '', size: '' },
+  listingFacets: { brands: [], sizes: [], conditions: [] },
+  priceTimer: null,
   listingItems: [],
   listingPage: 1,
   listingHasMore: false,

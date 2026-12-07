@@ -28,6 +28,12 @@ function uniqueTerms(terms) {
   return result;
 }
 
+export function parsePriceToCents(value) {
+  if (typeof value !== 'string') return null;
+  const cents = normalizeMoney(value);
+  return cents !== null && cents <= 1_000_000_000 ? cents : null;
+}
+
 export function normalizeFilters(input = {}) {
   const source = input && typeof input === 'object' ? input : {};
   const rawInclude = Array.isArray(source.include) ? source.include : [];

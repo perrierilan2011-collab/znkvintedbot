@@ -19,6 +19,7 @@ ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted
 - **Persistance Supabase** : les comptes, surveillances, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et alertes dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des sources, journal des envois, statistiques 7 jours, activité en temps réel (SSE).
+- **Filtres du radar façon Vinted** : prix minimum/maximum, état, marque et taille, avec des listes alimentées par les annonces réellement captées. La recherche libre, le filtre par source et le tri restent disponibles.
 - **Filtres par source** : mots-clés inclus/exclus et fourchette de prix.
 - **Sécurité** : sessions signées, OAuth Discord, en-tête anti-CSRF, limitation de débit, webhooks masqués dans l'API, CSP stricte, clé Supabase exclusivement côté serveur.
 
@@ -170,7 +171,7 @@ Toutes les routes `/api/*` sont protégées par Discord OAuth ou `DASHBOARD_PASS
 | `DELETE` | `/api/monitors/:id` | Supprimer une surveillance et ses annonces. |
 | `POST` | `/api/monitors/:id/scan` | Lancer un scan immédiat. |
 | `POST` | `/api/monitors/:id/test` | Envoyer un message de test au webhook/salon. |
-| `GET` | `/api/items` | Pagination, recherche, tri, filtre par source. |
+| `GET` | `/api/items` | Pagination, recherche, tri, filtres par source, prix, état, marque et taille. |
 | `GET` | `/api/deliveries` | Journal des alertes. |
 | `POST` | `/api/deliveries/:id/retry` | Réessayer un envoi échoué. |
 | `GET` | `/api/admin/overview` | Statistiques serveur, fonctionnalités, modèle, persistance (admin). |

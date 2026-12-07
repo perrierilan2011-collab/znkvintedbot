@@ -35,7 +35,7 @@ import {
   verifyOAuthState,
 } from './auth.js';
 import { buildAccess, FEATURES, featureMeta } from './features.js';
-import { filtersToPublic } from './lib/filters.js';
+import { filtersToPublic, parsePriceToCents } from './lib/filters.js';
 import { startOfToday } from './lib/util.js';
 import { notifications } from './notification.js';
 import { clearScrapeCache } from './lib/vinted.js';
@@ -462,16 +462,32 @@ app.get('/api/items', (req, res) => {
   const sort = ['recent', 'price_asc', 'price_desc'].includes(req.query.sort) ? req.query.sort : 'recent';
   const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 80) : '';
   const monitorId = typeof req.query.monitor === 'string' ? req.query.monitor : null;
+  const textParam = (value, max = 80) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  const condition = textParam(req.query.condition);
+  const brand = textParam(req.query.brand);
+  const size = textParam(req.query.size);
+  let minPriceCents = parsePriceToCents(req.query.minPrice);
+  let maxPriceCents = parsePriceToCents(req.query.maxPrice);
+  if (minPriceCents !== null && maxPriceCents !== null && minPriceCents > maxPriceCents) {
+    [minPriceCents, maxPriceCents] = [maxPriceCents, minPriceCents];
+  }
+  const ownerId = scopeOwnerId(req.actor);
   const { rows, total } = db.getItems({
     monitorId,
     search,
     page,
     limit,
     sort,
-    ownerId: scopeOwnerId(req.actor),
+    ownerId,
+    minPriceCents,
+    maxPriceCents,
+    condition,
+    brand,
+    size,
   });
   res.json({
     items: rows.map(toPublicItem),
+    facets: db.getItemFacets(ownerId),
     page,
     limit,
     total,
