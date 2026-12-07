@@ -46,6 +46,15 @@ test('webhook rendering replaces braces and drops empty detail lines', () => {
   assert.doesNotMatch(rendered.description, /\{[a-z_]+\}/);
 });
 
+test('clickable link variable opens the Vinted listing', () => {
+  const rendered = renderWebhookTemplate(
+    { ...DEFAULT_WEBHOOK_TEMPLATE, content: '➡️ {lien_cliquable}' },
+    job,
+  );
+  assert.equal(rendered.content, '➡️ [Voir l’annonce](https://www.vinted.fr/items/123-nike-air-max)');
+  assert.match(rendered.values.lien_cliquable, /^\[Voir l’annonce\]\(https:\/\/www\.vinted\.fr\/items\/123/);
+});
+
 test('webhook rendering removes empty priced details instead of blank labels', () => {
   const rendered = renderWebhookTemplate(DEFAULT_WEBHOOK_TEMPLATE, {
     ...job,

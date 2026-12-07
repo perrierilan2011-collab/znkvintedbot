@@ -20,7 +20,8 @@ export const WEBHOOK_VARIABLES = Object.freeze([
   { key: 'prix', label: 'Prix formaté' },
   { key: 'prix_total', label: 'Prix avec protection (vide si identique)' },
   { key: 'devise', label: 'Devise' },
-  { key: 'lien', label: 'Lien Vinted' },
+  { key: 'lien', label: 'URL Vinted brute' },
+  { key: 'lien_cliquable', label: 'Lien cliquable « Voir l’annonce » (texte)' },
   { key: 'image', label: 'URL de l’image' },
   { key: 'surveillance', label: 'Nom de la surveillance' },
   { key: 'domaine', label: 'Domaine Vinted' },
@@ -90,6 +91,7 @@ export function sampleTemplateValues() {
     prix_total: formatMoney(4989, 'EUR'),
     devise: 'EUR',
     lien: 'https://www.vinted.fr/items/123456-nike-air-max-95',
+    lien_cliquable: '[Voir l’annonce](https://www.vinted.fr/items/123456-nike-air-max-95)',
     image: 'https://images1.vinted.net/sample.webp',
     surveillance: 'Nike — taille M',
     domaine: 'www.vinted.fr',
@@ -111,6 +113,7 @@ export function templateValuesForJob(job, now = new Date()) {
   } catch {
     domain = '';
   }
+  const link = job.url || '';
   return {
     titre: job.title || '',
     marque: job.brand || '',
@@ -119,7 +122,8 @@ export function templateValuesForJob(job, now = new Date()) {
     prix: job.price_cents === null || job.price_cents === undefined ? '' : price,
     prix_total: total,
     devise: currency,
-    lien: job.url || '',
+    lien: link,
+    lien_cliquable: link ? `[Voir l’annonce](${link})` : '',
     image: job.image_url || '',
     surveillance: job.monitor_name || '',
     domaine: domain,

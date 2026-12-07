@@ -146,7 +146,9 @@ Discord ignore les membres déjà présents. Les comptes qui ont révoqué l'app
 
 Le message envoyé sur Discord est construit à partir du modèle global défini dans `/admin`. Variables disponibles entre accolades :
 
-`{titre}`, `{marque}`, `{taille}`, `{etat}`, `{prix}`, `{prix_total}`, `{devise}`, `{lien}`, `{image}`, `{surveillance}`, `{domaine}`, `{id}`, `{date}`.
+`{titre}`, `{marque}`, `{taille}`, `{etat}`, `{prix}`, `{prix_total}`, `{devise}`, `{lien}`, `{lien_cliquable}`, `{image}`, `{surveillance}`, `{domaine}`, `{id}`, `{date}`.
+
+`{lien_cliquable}` devient un lien Discord cliquable « Voir l’annonce » dans le texte ou la description. Le bouton et le titre de l’embed ouvrent également l’annonce Vinted.
 
 Le champ « texte au-dessus de l'embed » est facultatif. Les lignes de détail dont la variable est vide (par exemple « Protection comprise · ») sont retirées automatiquement. Le modèle est validé côté serveur : une variable inconnue est refusée avec un message explicite.
 

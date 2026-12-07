@@ -5576,6 +5576,13 @@ body {
   line-height: 1.55;
 }
 
+.preview-content a,
+.discord-preview-embed a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .preview-image-placeholder {
   display: grid;
   place-items: center;

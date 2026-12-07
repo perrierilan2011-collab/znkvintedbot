@@ -948,7 +948,7 @@ export function renderAdminPage() {
                 <input id="template-footer" data-template-field="footer" type="text" maxlength="2048" value="${esc(template.footer || '')}" />
               </div>
               <div class="form-field">
-                <label class="field-label" for="template-button">Bouton</label>
+                <label class="field-label" for="template-button">Bouton (ouvre l’annonce)</label>
                 <input id="template-button" data-template-field="button" type="text" maxlength="80" value="${esc(template.button || '')}" />
               </div>
             </div>
@@ -966,6 +966,7 @@ export function renderAdminPage() {
             <div class="template-variables">
               <p class="field-label">Variables disponibles <span class="optional">— cliquez pour insérer</span></p>
               <div class="variable-chips">${variableChips(admin.variables || [])}</div>
+              <p class="field-hint">Astuce : <strong>{lien_cliquable}</strong> affiche un lien « Voir l’annonce » cliquable dans le texte. Le bouton et le titre de l’embed ouvrent déjà l’annonce.</p>
             </div>
             <p class="form-error form-error-block" id="template-error" role="alert"></p>
             <div class="template-actions">
@@ -1045,6 +1046,7 @@ export function renderTemplatePreview(template = {}) {
     prix_total: '49,89 €',
     devise: 'EUR',
     lien: '#',
+    lien_cliquable: '[Voir l’annonce](https://www.vinted.fr/items/123456)',
     image: '',
     surveillance: 'Nike — taille M',
     domaine: 'www.vinted.fr',
@@ -1065,12 +1067,17 @@ export function renderTemplatePreview(template = {}) {
   const description = dropEmpty(replace(template.description || ''));
   const footer = replace(template.footer || 'ZNK COP · Radar Vinted');
   const button = replace(template.button || "Voir l'annonce");
+  const linkify = (value) =>
+    esc(value).replace(
+      /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
+    );
   return `
-    ${content ? `<p class="preview-content">${esc(content)}</p>` : ''}
+    ${content ? `<p class="preview-content">${linkify(content)}</p>` : ''}
     <div class="discord-preview-embed">
       <span class="preview-author">${esc(author)}</span>
       <strong>${esc(title)}</strong>
-      <p>${esc(description).replace(/\n/g, '<br />')}</p>
+      <p>${linkify(description).replace(/\n/g, '<br />')}</p>
       ${template.showImage !== false ? '<div class="preview-image-placeholder">Photo de l’annonce</div>' : ''}
       <span class="preview-button">${esc(button)} ${ICON('arrow-up-right')}</span>
       ${footer ? `<span class="preview-footer">${esc(footer)}</span>` : ''}
