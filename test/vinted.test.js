@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeVintedUrl,
   parsePrice,
+  parseVintedApiItems,
   parseVintedPage,
   parseVintedUploadAge,
 } from '../src/lib/vinted.js';
@@ -166,4 +167,74 @@ test('parseVintedPage rejects pages that are not Vinted search results', () => {
     () => parseVintedPage('<html><body><h1>Something else</h1></body></html>'),
     /n'a pas pu être analysée/i,
   );
+});
+
+test('parseVintedApiItems reads the catalogue response and photo timestamp', () => {
+  const uploadedAt = 1796627474;
+  const now = uploadedAt * 1000 + 5 * 60_000;
+  const payload = {
+    items: [
+      {
+        id: 11120594813,
+        title: 'Nike Air schoenen',
+        item_box: {
+          first_line: 'Nike',
+          second_line: '44 · Neuf sans étiquette',
+          accessibility_label: 'Nike Air schoenen, marque: Nike, état: Neuf sans étiquette, taille: 44',
+        },
+        price: { amount: '20.00', currency_code: 'EUR' },
+        total_item_price: { amount: '21.70', currency_code: 'EUR' },
+        photo: {
+          full_size_url: 'https://images1.vinted.net/t/01_02670/58604c87.webp?s=abc',
+          high_resolution: { timestamp: uploadedAt },
+        },
+        url: '/items/11120594813-nike-air-schoenen',
+        favourite_count: 3,
+        promoted: false,
+      },
+    ],
+  };
+
+  const result = parseVintedApiItems(payload, 'https://www.vinted.fr/catalog?search_text=nike', { now });
+
+  assert.equal(result.items.length, 1);
+  assert.deepEqual(result.items[0], {
+    vintedId: '11120594813',
+    title: 'Nike Air schoenen',
+    brand: 'Nike',
+    size: '44',
+    condition: 'Neuf sans étiquette',
+    priceCents: 2000,
+    totalPriceCents: 2170,
+    currency: 'EUR',
+    imageUrl: 'https://images1.vinted.net/t/01_02670/58604c87.webp?s=abc',
+    url: 'https://www.vinted.fr/items/11120594813-nike-air-schoenen',
+    favouriteCount: 3,
+    promoted: false,
+    postedAt: new Date(uploadedAt * 1000).toISOString(),
+    postedAgeMinutes: 5,
+    ageMaxMinutes: 5,
+  });
+});
+
+test('parseVintedApiItems leaves the age empty when the API has no timestamp', () => {
+  const payload = {
+    items: [
+      {
+        id: 42,
+        title: 'Veste',
+        price: { amount: '10.00', currency_code: 'EUR' },
+        photo: { full_size_url: 'https://images1.vinted.net/t/01_1/photo.webp' },
+        url: '/items/42-veste',
+      },
+    ],
+  };
+
+  const result = parseVintedApiItems(payload, 'https://www.vinted.fr/catalog?search_text=veste');
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].postedAt, null);
+  assert.equal(result.items[0].postedAgeMinutes, null);
+  assert.equal(result.items[0].brand, null);
+  assert.equal(result.items[0].size, null);
+  assert.equal(result.items[0].condition, null);
 });

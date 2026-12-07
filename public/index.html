@@ -296,9 +296,9 @@
               <div class="form-field">
                 <label class="field-label">Fréquence de scan</label>
                 <div class="segmented" id="interval-segmented" role="radiogroup" aria-label="Fréquence de scan">
-                  <button type="button" data-interval="5" role="radio" aria-checked="false" title="Vérification toutes les 5 secondes">Instantané</button>
+                  <button type="button" data-interval="5" role="radio" aria-checked="true" title="Vérification toutes les 5 secondes">Instantané</button>
                   <button type="button" data-interval="60" role="radio" aria-checked="false">1 min</button>
-                  <button type="button" data-interval="120" role="radio" aria-checked="true">2 min</button>
+                  <button type="button" data-interval="120" role="radio" aria-checked="false">2 min</button>
                   <button type="button" data-interval="300" role="radio" aria-checked="false">5 min</button>
                   <button type="button" data-interval="900" role="radio" aria-checked="false">15 min</button>
                   <button type="button" data-interval="1800" role="radio" aria-checked="false">30 min</button>
@@ -311,6 +311,7 @@
               <label class="field-label" for="monitor-max-age">Âge maximum de l'annonce</label>
               <div class="select-field">
                 <select id="monitor-max-age" name="maxAgeHours">
+                  <option value="-1">Seulement les nouvelles</option>
                   <option value="0">Toutes les annonces</option>
                   <option value="1">1 heure maximum</option>
                   <option value="6">6 heures maximum</option>
@@ -321,7 +322,7 @@
                 </select>
               </div>
               <p class="field-hint">
-                Les annonces plus anciennes restent visibles dans le dashboard, mais ne sont pas envoyées sur Discord.
+                « Seulement les nouvelles » envoie chaque annonce dès sa détection. Les autres filtres limitent l'âge maximum ; les annonces trop anciennes restent visibles dans le dashboard.
               </p>
             </div>
 

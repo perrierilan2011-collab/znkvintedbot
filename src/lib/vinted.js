@@ -61,6 +61,7 @@ const TRACKING_PARAMS = [
 
 const cookieJar = new Map();
 const pageCache = new Map();
+const sessionBootstrappedAt = new Map();
 let lastGlobalRequestAt = 0;
 let hostChain = Promise.resolve();
 const lastHostRequestAt = new Map();
@@ -70,7 +71,14 @@ function sleep(ms) {
 }
 
 function baseHost(hostname) {
-  return hostname.replace(/^www\./i, '').toLowerCase();
+  let host = String(hostname || '').toLowerCase();
+  host = host.replace(/^www\./, '').replace(/^api\./, '').replace(/^www\./, '');
+  return host;
+}
+
+function apiHost(hostname) {
+  const host = baseHost(hostname);
+  return host === 'vinted.com' ? 'api.www.vinted.com' : `api.${host}`;
 }
 
 export function isVintedHost(hostname) {
@@ -314,6 +322,246 @@ async function fetchVintedPage(url, { timeoutMs = 30000 } = {}) {
     throw new Error('La page Vinted est trop volumineuse pour être analysée.');
   }
   return { text, response };
+}
+
+async function ensureVintedSession(hostname, { force = false } = {}) {
+  const host = baseHost(hostname);
+  const jar = cookieJar.get(host);
+  const bootedAt = sessionBootstrappedAt.get(host) || 0;
+  if (!force && jar?.get('access_token_web') && Date.now() - bootedAt < 30 * 60_000) return;
+
+  if (force && jar) {
+    jar.delete('access_token_web');
+    jar.delete('anon_id');
+    jar.delete('anonymous-iso-locale');
+  }
+
+  await fetchVintedPage(`https://www.${host}/`);
+  sessionBootstrappedAt.set(host, Date.now());
+  const refreshed = cookieJar.get(host);
+  if (!refreshed?.get('access_token_web')) {
+    throw new Error("Vinted n'a pas fourni de session. La surveillance réessaiera automatiquement.");
+  }
+}
+
+async function fetchVintedJson(url, { style = 'catalogue', retryAuth = true } = {}) {
+  const target = new URL(url);
+  const host = baseHost(target.hostname);
+  await ensureVintedSession(host);
+
+  const site = `https://www.${host}`;
+  const jar = cookieJar.get(host);
+  const locale = jar?.get('anonymous-iso-locale') || languageForHost(host).split(',')[0];
+  const anonId = jar?.get('anon_id');
+  const headers =
+    style === 'catalogue'
+      ? {
+          'user-agent': config.userAgent,
+          accept: 'application/json, text/plain, */*',
+          'accept-language': languageForHost(host),
+          origin: site,
+          referer: `${site}/`,
+          locale,
+          platform: 'web',
+          'x-next-app': 'marketplace-web',
+          ...(anonId ? { 'x-anon-id': anonId } : {}),
+          'sec-fetch-dest': 'empty',
+          'sec-fetch-mode': 'cors',
+          'sec-fetch-site': 'same-site',
+        }
+      : {
+          'user-agent': config.userAgent,
+          accept: 'application/json, text/plain, */*',
+          'accept-language': languageForHost(host),
+          'x-requested-with': 'XMLHttpRequest',
+          origin: site,
+          referer: `${site}/catalog`,
+          'sec-fetch-dest': 'empty',
+          'sec-fetch-mode': 'cors',
+          'sec-fetch-site': 'same-origin',
+        };
+
+  const cookies = cookieHeader(host);
+  if (cookies) headers.cookie = cookies;
+
+  await throttleHost(host);
+  const response = await fetch(target, {
+    headers,
+    redirect: 'follow',
+    signal: AbortSignal.timeout(30000),
+  });
+  parseSetCookies(response, host);
+
+  if ((response.status === 401 || response.status === 403) && retryAuth) {
+    await ensureVintedSession(host, { force: true });
+    return fetchVintedJson(url, { style, retryAuth: false });
+  }
+  if (response.status === 429) {
+    const retryAfter = Number(response.headers.get('retry-after')) || 60;
+    const error = new Error(`Vinted limite temporairement les scans (nouvel essai dans ${retryAfter} s).`);
+    error.code = 'RATE_LIMITED';
+    error.retryAfter = retryAfter;
+    throw error;
+  }
+  if (!response.ok) {
+    throw new Error(`Vinted est indisponible (erreur ${response.status}).`);
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error("Vinted n'a pas renvoyé de données JSON.");
+  }
+  return { json: await response.json(), response };
+}
+
+function buildCatalogueApiUrl(normalized) {
+  const source = new URL(normalized.url);
+  const host = baseHost(source.hostname);
+  const params = new URLSearchParams();
+  const both = source.pathname.match(/^\/catalog\/(\d+)[^/]*\/brand\/(\d+)/);
+  const brand = source.pathname.match(/^\/brands?\/(\d+)/);
+  const catalog = source.pathname.match(/^\/catalog\/(\d+)/);
+
+  if (both) {
+    params.set('attribute_ids[catalog]', both[1]);
+    params.set('attribute_ids[brand]', both[2]);
+  } else if (brand) {
+    params.set('attribute_ids[brand]', brand[1]);
+  } else if (catalog) {
+    params.set('attribute_ids[catalog]', catalog[1]);
+  }
+
+  for (const [key, value] of source.searchParams) {
+    if (!value) continue;
+    if (key === 'search_text' || key === 'order' || key === 'page' || key === 'per_page' || key === 'time') continue;
+    if (key === 'price_from' || key === 'price_to' || key === 'currency') {
+      params.set(key, value);
+      continue;
+    }
+    if (key.endsWith('_ids')) {
+      const name = key.slice(0, -4);
+      const apiKey = `attribute_ids[${name}]`;
+      const existing = params.get(apiKey);
+      params.set(apiKey, existing ? `${existing},${value}` : value);
+      continue;
+    }
+    if (key.startsWith('attribute_ids[')) params.set(key, value);
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const padding = ' '.repeat((now % 180) + 1);
+  const searchText = source.searchParams.get('search_text') || '';
+  params.set('search_text', `${searchText}${padding}`);
+  params.set('order', 'newest_first');
+  params.set('page', '1');
+  params.set('per_page', '96');
+  params.set('time', String(now - Math.floor(Math.random() * 180)));
+
+  return `https://${apiHost(host)}/svc-catalogue/items?${params.toString()}`;
+}
+
+function buildWardrobeApiUrl(normalized) {
+  const source = new URL(normalized.url);
+  const host = baseHost(source.hostname);
+  const memberId = source.pathname.match(/^\/member\/(\d+)/)?.[1];
+  if (!memberId) throw new Error("Ce dressing Vinted n'est pas valide.");
+  return `https://www.${host}/api/v2/wardrobe/${memberId}/items?page=1&per_page=96&order=newest_first`;
+}
+
+function apiText(value) {
+  if (typeof value === 'string') return clean(value);
+  if (value && typeof value === 'object' && typeof value.title === 'string') return clean(value.title);
+  return '';
+}
+
+function moneyCents(value) {
+  if (!value) return { cents: null, currency: null };
+  if (typeof value === 'object') {
+    const amount = Number(value.amount);
+    return {
+      cents: Number.isFinite(amount) ? Math.round(amount * 100) : null,
+      currency: typeof value.currency_code === 'string' ? value.currency_code : null,
+    };
+  }
+  const amount = Number(value);
+  return { cents: Number.isFinite(amount) ? Math.round(amount * 100) : null, currency: null };
+}
+
+export function parseVintedApiItems(payload, pageUrl = 'https://www.vinted.fr/catalog', { now = Date.now() } = {}) {
+  const base = new URL(pageUrl);
+  const site = base.origin;
+  const items = [];
+  const seen = new Set();
+  const rawItems = Array.isArray(payload?.items) ? payload.items : [];
+
+  for (const entry of rawItems) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rawId = entry.id ?? entry.item_id;
+    const vintedId = String(rawId ?? '');
+    if (!/^\d+$/.test(vintedId) || seen.has(vintedId)) continue;
+
+    const title = (apiText(entry.title) || 'Annonce Vinted').slice(0, 240);
+    const box = entry.item_box && typeof entry.item_box === 'object' ? entry.item_box : {};
+    const boxParts = apiText(box.second_line)
+      .split(/\s*[·•]\s*/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    let brand = apiText(entry.brand_title) || apiText(entry.brand?.title) || apiText(entry.brand);
+    if (!brand) {
+      const firstLine = apiText(box.first_line);
+      if (firstLine && firstLine !== title) brand = firstLine;
+    }
+    const size =
+      apiText(entry.size_title) ||
+      apiText(entry.size?.title) ||
+      apiText(entry.size) ||
+      (boxParts.length >= 2 ? boxParts[0] : '');
+    const condition =
+      apiText(entry.status) ||
+      apiText(entry.condition) ||
+      (boxParts.length ? boxParts[boxParts.length - 1] : '');
+
+    const price = moneyCents(entry.price);
+    const total = moneyCents(entry.total_item_price);
+    const photo =
+      (entry.photo && typeof entry.photo === 'object' ? entry.photo : null) ||
+      (Array.isArray(entry.photos) && entry.photos[0] && typeof entry.photos[0] === 'object' ? entry.photos[0] : {});
+
+    let itemUrl = entry.url || entry.path || `/items/${vintedId}`;
+    try {
+      const url = new URL(itemUrl, site);
+      if (!isVintedHost(url.hostname)) continue;
+      itemUrl = new URL(url.pathname, url.origin).toString();
+    } catch {
+      continue;
+    }
+
+    const timestamp = Number(photo?.high_resolution?.timestamp);
+    const postedAt = Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp * 1000).toISOString() : null;
+    const postedAgeMinutes = postedAt ? Math.max(0, (now - new Date(postedAt).getTime()) / 60_000) : null;
+    const favouriteCount = Number(entry.favourite_count);
+
+    items.push({
+      vintedId,
+      title,
+      brand: brand || null,
+      size: size || null,
+      condition: condition || null,
+      priceCents: price.cents,
+      totalPriceCents: total.cents ?? null,
+      currency: total.currency || price.currency || 'EUR',
+      imageUrl: normalizeImage(photo.full_size_url || photo.url, site),
+      url: itemUrl,
+      favouriteCount: Number.isFinite(favouriteCount) ? favouriteCount : null,
+      promoted: Boolean(entry.promoted),
+      postedAt,
+      postedAgeMinutes,
+      ageMaxMinutes: postedAgeMinutes,
+    });
+    seen.add(vintedId);
+  }
+
+  return { items, pageTitle: '', bytes: 0, api: true };
 }
 
 export function parsePrice(raw) {
@@ -877,14 +1125,48 @@ export async function scrapeVintedPage(rawUrl, { useCache = false } = {}) {
   }
 
   const startedAt = Date.now();
-  const { text } = await fetchVintedPage(normalized.url);
-  const parsed = parseVintedPage(text, normalized.url);
+  let parsed = null;
+  let via = 'html';
+
+  if (['search', 'brand', 'closet'].includes(normalized.kind)) {
+    try {
+      const apiUrl =
+        normalized.kind === 'closet' ? buildWardrobeApiUrl(normalized) : buildCatalogueApiUrl(normalized);
+      const { json } = await fetchVintedJson(apiUrl, {
+        style: normalized.kind === 'closet' ? 'api' : 'catalogue',
+      });
+      if (!Array.isArray(json?.items)) throw new Error('Réponse API sans liste d’annonces.');
+      parsed = parseVintedApiItems(json, normalized.url);
+      via = 'api';
+      if (!parsed.items.length) {
+        const total = Number(json?.pagination?.total_entries);
+        if (Number.isFinite(total) && total > 0) {
+          throw new Error('Réponse API incomplète.');
+        }
+      }
+    } catch (error) {
+      if (error.code === 'RATE_LIMITED') throw error;
+      console.warn(`[vinted:api] ${normalized.url} : ${error.message}`);
+      parsed = null;
+    }
+  }
+
+  if (!parsed) {
+    const fallbackUrl = new URL(normalized.url);
+    if (['search', 'brand', 'closet'].includes(normalized.kind)) {
+      fallbackUrl.searchParams.set('order', 'newest');
+    }
+    const { text } = await fetchVintedPage(fallbackUrl.toString());
+    parsed = parseVintedPage(text, fallbackUrl.toString());
+  }
+
   const result = {
     ...parsed,
     durationMs: Date.now() - startedAt,
     url: normalized.url,
     domain: normalized.domain,
     kind: normalized.kind,
+    via,
   };
 
   pageCache.set(cacheKey, { at: Date.now(), value: result });
@@ -899,12 +1181,14 @@ export function clearScrapeCache() {
   pageCache.clear();
   itemAgeCache.clear();
   cookieJar.clear();
+  sessionBootstrappedAt.clear();
 }
 
 export const vinted = {
   normalizeVintedUrl,
   normalizeItemUrl,
   parseVintedPage,
+  parseVintedApiItems,
   parseVintedUploadAge,
   parsePrice,
   scrapeVintedItemAge,

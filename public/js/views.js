@@ -455,6 +455,7 @@ export function renderListingsPage() {
 
 function ageLimitLabel(hours) {
   const value = Number(hours) || 0;
+  if (value === -1) return 'Nouvelles uniquement';
   if (!value) return '';
   if (value >= 24 && value % 24 === 0) {
     const days = value / 24;
@@ -503,7 +504,7 @@ function monitorCard(monitor) {
         <span class="monitor-info-item">${ICON('clock')} <span data-relative="${esc(monitor.lastSuccessAt)}">${esc(relativeTime(monitor.lastSuccessAt))}</span></span>
         ${
           ageLimit
-            ? `<span class="monitor-info-item is-on" title="Les annonces plus anciennes ne sont pas envoyées sur Discord">${ICON('clock')} Âge max ${esc(ageLimit)}</span>`
+            ? `<span class="monitor-info-item is-on" title="${ageLimit === 'Nouvelles uniquement' ? 'Seules les nouvelles annonces sont envoyées sur Discord' : 'Les annonces plus anciennes ne sont pas envoyées sur Discord'}">${ICON('clock')} ${ageLimit === 'Nouvelles uniquement' ? esc(ageLimit) : `Âge max ${esc(ageLimit)}`}</span>`
             : ''
         }
         ${filterText ? `<span class="monitor-info-item is-on" title="${esc(filterText)}">${ICON('sliders')} ${esc(filterText)}</span>` : ''}

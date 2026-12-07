@@ -892,14 +892,14 @@ function openMonitorDialog(monitor = null) {
     : 'https://discord.com/api/webhooks/...';
   $('#clear-webhook-btn').hidden = !monitor?.webhookConfigured;
   $('#discord-channel-banner').hidden = !monitor?.discordConfigured;
-  state.selectedInterval = monitor?.intervalSeconds || 120;
+  state.selectedInterval = monitor?.intervalSeconds || 5;
   $$('#interval-segmented button').forEach((button) => {
     button.setAttribute('aria-checked', String(Number(button.dataset.interval) === state.selectedInterval));
   });
   const maxAge = $('#monitor-max-age');
   if (maxAge) {
-    const value = String(monitor?.maxAgeHours || 0);
-    maxAge.value = [...maxAge.options].some((option) => option.value === value) ? value : '0';
+    const value = String(monitor?.maxAgeHours ?? -1);
+    maxAge.value = [...maxAge.options].some((option) => option.value === value) ? value : '-1';
   }
 
   const filters = monitor?.filters || {};

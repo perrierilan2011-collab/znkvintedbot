@@ -78,6 +78,7 @@ function commandDefinitions() {
               .setDescription('Âge maximum de l’annonce pour alerter')
               .setRequired(false)
               .addChoices(
+                { name: 'Seulement les nouvelles', value: -1 },
                 { name: 'Toutes les annonces', value: 0 },
                 { name: '1 heure maximum', value: 1 },
                 { name: '6 heures maximum', value: 6 },
@@ -149,9 +150,12 @@ function statusEmbed(monitor) {
     : monitor.discordConfigured
       ? 'Alerte dans le salon Discord'
       : 'Dashboard uniquement';
-  const age = monitor.maxAgeHours
-    ? ` · âge max ${monitor.maxAgeHours >= 24 && monitor.maxAgeHours % 24 === 0 ? `${monitor.maxAgeHours / 24} j` : `${monitor.maxAgeHours} h`}`
-    : '';
+  const age =
+    monitor.maxAgeHours === -1
+      ? ' · nouvelles uniquement'
+      : monitor.maxAgeHours
+        ? ` · âge max ${monitor.maxAgeHours >= 24 && monitor.maxAgeHours % 24 === 0 ? `${monitor.maxAgeHours / 24} j` : `${monitor.maxAgeHours} h`}`
+        : '';
   return {
     name: truncate(monitor.name, 256),
     value: truncate(
@@ -183,7 +187,7 @@ async function handleAdd(interaction) {
   const url = interaction.options.getString('url', true);
   const webhook = interaction.options.getString('webhook');
   const interval = interaction.options.getInteger('frequence') || config.defaultIntervalSeconds;
-  const maxAgeHours = interaction.options.getInteger('age') || 0;
+  const maxAgeHours = interaction.options.getInteger('age') ?? -1;
   const name = interaction.options.getString('nom');
   if (!interaction.guildId) {
     return safeReply(interaction, {
@@ -223,11 +227,14 @@ async function handleAdd(interaction) {
         },
         {
           name: 'Âge max',
-          value: monitor.max_age_hours
-            ? monitor.max_age_hours >= 24 && monitor.max_age_hours % 24 === 0
-              ? `${monitor.max_age_hours / 24} jour${monitor.max_age_hours / 24 > 1 ? 's' : ''}`
-              : `${monitor.max_age_hours} heure${monitor.max_age_hours > 1 ? 's' : ''}`
-            : 'Toutes les annonces',
+          value:
+            monitor.max_age_hours === -1
+              ? 'Seulement les nouvelles'
+              : monitor.max_age_hours
+                ? monitor.max_age_hours >= 24 && monitor.max_age_hours % 24 === 0
+                  ? `${monitor.max_age_hours / 24} jour${monitor.max_age_hours / 24 > 1 ? 's' : ''}`
+                  : `${monitor.max_age_hours} heure${monitor.max_age_hours > 1 ? 's' : ''}`
+                : 'Toutes les annonces',
           inline: true,
         },
         { name: 'Lien', value: truncate(monitor.url, 1024) },

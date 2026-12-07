@@ -8,6 +8,8 @@ import { notifications } from './notification.js';
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 const MAX_AGE_LIMIT_HOURS = 720;
+const ONLY_NEW_WINDOW_MINUTES = 20;
+const ONLY_NEW_MAX_CANDIDATES = 20;
 
 export class ValidationError extends Error {
   constructor(message, status = 400) {
@@ -42,6 +44,7 @@ function normalizeInterval(value, fallback) {
 function normalizeMaxAgeHours(value, fallback = 0) {
   if (value === undefined) return fallback;
   if (value === null || value === '') return 0;
+  if (value === -1 || value === '-1') return -1;
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed) || parsed < 0) {
     throw new ValidationError("L'âge maximum doit être un nombre d'heures positif.");
@@ -53,8 +56,9 @@ function normalizeMaxAgeHours(value, fallback = 0) {
 }
 
 function ageLimitLabel(hours) {
-  const value = Math.max(0, Number(hours) || 0);
-  if (!value) return 'toutes les annonces';
+  const value = Number(hours) || 0;
+  if (value === -1) return 'seulement les nouvelles';
+  if (value <= 0) return 'toutes les annonces';
   if (value % 24 === 0) {
     const days = value / 24;
     return days === 1 ? '24 h' : `${days} jours`;
@@ -253,7 +257,7 @@ export class MonitorEngine {
     }
 
     const intervalSeconds = normalizeInterval(input.intervalSeconds, config.defaultIntervalSeconds);
-    const maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, 0);
+    const maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, -1);
     const webhookUrl = input.webhookUrl ? String(input.webhookUrl).trim() : null;
     if (webhookUrl && !isDiscordWebhook(webhookUrl)) {
       throw new ValidationError('Le webhook doit être une URL de webhook Discord valide.');
@@ -417,20 +421,41 @@ export class MonitorEngine {
 
       try {
         const filters = filtersFromDb(monitor.filters_json);
-        const matchingItems = scrape.items
+        let matchingItems = scrape.items
+          .filter((item) => !item.promoted)
           .filter((item) => itemMatchesFilters(item, filters))
           .map((item) => ({ ...item, domain: monitor.domain }));
 
         const baseline = !monitor.initial_sync_done;
         const wasEnabled = Boolean(monitor.enabled);
         const maxAgeHours = Number(monitor.max_age_hours) || 0;
+        const onlyNew = maxAgeHours === -1;
         const canNotify =
           wasEnabled && Boolean(monitor.notify) && Boolean(monitor.webhook_url || monitor.discord_channel_id);
 
-        if (!baseline && maxAgeHours > 0 && canNotify) {
+        let candidates = matchingItems;
+        if (!baseline) {
           const known = db.getKnownItemIds(id);
-          const candidates = matchingItems.filter((item) => !known.has(item.vintedId));
-          await mapLimit(candidates, 3, async (item) => {
+          const watermarkIndex = matchingItems.findIndex((item) => known.has(item.vintedId));
+          if (watermarkIndex >= 0) {
+            candidates = matchingItems.slice(0, watermarkIndex);
+          } else {
+            const maxCandidates = onlyNew ? ONLY_NEW_MAX_CANDIDATES : matchingItems.length;
+            candidates = matchingItems
+              .filter((item) => !known.has(item.vintedId))
+              .slice(0, maxCandidates);
+          }
+        }
+
+        if (!baseline && onlyNew) {
+          candidates = candidates.filter(
+            (item) => !Number.isFinite(item.postedAgeMinutes) || item.postedAgeMinutes <= ONLY_NEW_WINDOW_MINUTES,
+          );
+        }
+
+        if (!baseline && maxAgeHours > 0 && canNotify) {
+          const ageCandidates = candidates.filter((item) => !Number.isFinite(item.ageMaxMinutes));
+          await mapLimit(ageCandidates, 3, async (item) => {
             try {
               const age = await scrapeVintedItemAge(item.url);
               if (!age) return;
@@ -443,7 +468,7 @@ export class MonitorEngine {
           });
         }
 
-        const inserted = db.insertItems(monitor, matchingItems, {
+        const inserted = db.insertItems(monitor, baseline ? matchingItems : candidates, {
           baseline,
           notify: wasEnabled,
         });

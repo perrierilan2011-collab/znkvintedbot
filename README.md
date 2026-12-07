@@ -7,10 +7,10 @@ ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted
 ## Fonctionnalités
 
 - **Surveillances illimitées** : URL de recherche, dressing (`/member/...`) ou marque (`/brand/...`).
-- **Scan continu** : mode instantané (5 secondes) ou fréquence de 1 à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
+- **Scan continu** : mode instantané (5 secondes) par défaut ou fréquence de 1 à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
 - **Détection sans doublons** : chaque annonce est mémorisée par son identifiant Vinted.
 - **Scan initial silencieux** : les annonces déjà en ligne servent de référence et ne déclenchent aucune alerte.
-- **Filtre d'âge par source** : choisissez l'âge maximum d'une annonce (1 h, 6 h, 24 h, 3 j, 7 j ou 30 j). Les annonces plus anciennes restent visibles dans le dashboard mais ne sont pas envoyées sur Discord.
+- **Seulement les nouvelles** : chaque annonce détectée après le scan initial est envoyée immédiatement. Un âge maximum (1 h, 6 h, 24 h, 3 j, 7 j ou 30 j) peut aussi être imposé ; les annonces trop anciennes restent visibles dans le dashboard mais ne sont pas envoyées sur Discord.
 - **Alertes Discord** : webhook par surveillance, avec aperçu photo, marque, taille, état, prix et bouton « Voir l'annonce ».
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et alertes dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des sources, journal des envois, statistiques 7 jours, activité en temps réel (SSE).
@@ -52,7 +52,7 @@ npm test      # tests du parseur, des filtres et des utilitaires
 | `SESSION_SECRET` | Recommandé | Secret de signature des sessions. |
 | `NODE_ENV` | Non | `production` en ligne. |
 | `SCAN_CONCURRENCY` | Non | Scans simultanés (1 à 5, défaut 2). |
-| `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (5 à 3600, défaut 120). |
+| `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (5 à 3600, défaut 5). |
 | `DISCORD_TOKEN` | Non | Active le bot Discord. |
 | `DISCORD_CLIENT_ID` | Non | Identifiant de l'application Discord. |
 | `DISCORD_GUILD_ID` | Non | Serveur cible pour enregistrer les commandes immédiatement. |
@@ -100,9 +100,9 @@ Toutes les routes `/api/*` sont protégées si `DASHBOARD_PASSWORD` est défini.
 
 ## Notes techniques
 
-- Le scraping s'appuie sur le HTML rendu par Vinted et non sur une API privée. Une vérification de sécurité ou une limitation de Vinted place la source en erreur et déclenche un réessai avec backoff.
-- Le mode instantané vérifie la source toutes les 5 secondes. Vinted limite le débit des requêtes : si le service ralentit ou bloque temporairement, le scan passe en erreur et réessaie avec un backoff. Sur une recherche très active, plusieurs alertes peuvent partir à chaque scan : c'est le comportement attendu pour ne rater aucune annonce.
-- Le filtre d'âge lit l'âge affiché par Vinted sur la page de l'annonce (« Ajouté il y a… »). Vinted ne fournit pas d'horodatage absolu fiable dans les résultats de recherche : l'âge est donc approximatif à l'unité affichée par Vinted. Quand ce filtre est actif, une requête supplémentaire est faite pour chaque nouvelle annonce ; si l'âge ne peut pas être lu, l'alerte est envoyée par prudence et l'incident apparaît dans les logs du serveur.
+- Le scan interroge le service de recherche public de Vinted (`svc-catalogue`) et le dressing (`/api/v2/wardrobe`), avec repli automatique sur le HTML si l'API refuse la requête. Les résultats de recherche Vinted sont mis en cache environ deux minutes ; le scan varie donc légèrement la requête à chaque passage pour contourner ce cache et voir les nouvelles annonces tout de suite. Une vérification de sécurité ou une limitation de Vinted place la source en erreur et déclenche un réessai avec backoff.
+- Vinted met lui-même 15 à 30 secondes à indexer une nouvelle annonce dans ses résultats. Aucun outil ne peut la voir avant. Le mode instantané vérifie toutes les 5 secondes et envoie l'alerte dès qu'elle apparaît : le délai réel est donc d'environ 20 à 35 secondes après la publication, principalement dû à Vinted.
+- « Seulement les nouvelles » compare chaque scan à l'annonce connue la plus récente : seules les annonces apparues au-dessus sont envoyées, ce qui évite de reprendre d'anciennes annonces qui entrent dans la première page. Les annonces sponsorisées sont ignorées et, pour les dressings, l'horodatage de la photo avec une fenêtre de fraîcheur de 20 minutes écarte les anciennes annonces. Les filtres d'âge numériques lisent l'âge affiché sur la page de l'annonce (« Ajouté il y a… ») ; pour les dressings, l'horodatage exact de l'API est utilisé. Quand un filtre d'âge est actif, une requête supplémentaire est faite pour chaque nouvelle annonce dont l'âge n'est pas déjà connu ; si l'âge ne peut pas être lu, l'alerte est envoyée par prudence et l'incident apparaît dans les logs du serveur.
 - Les images sont servies par le CDN Vinted (`vinted.net`), avec validation d'hôte ; les liens s'ouvrent sur Vinted dans un nouvel onglet.
 - Les données sont conservées 90 jours pour les annonces, livraisons et activités anciennes.
 

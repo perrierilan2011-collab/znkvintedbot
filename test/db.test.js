@@ -98,6 +98,14 @@ test('database age limit only queues recent listings', () => {
     const deliveries = db.getDeliveries(10);
     assert.equal(deliveries.length, 1);
     assert.equal(deliveries[0].item_title, 'Annonce 1');
+
+    assert.equal(db.updateMonitor(monitor.id, { maxAgeHours: -1 }).max_age_hours, -1);
+    const onlyNew = db.insertItems(db.getMonitor(monitor.id), [item('3', 48 * 60)], {
+      baseline: false,
+      notify: true,
+    });
+    assert.equal(onlyNew[0].notificationStatus, 'queued');
+    assert.equal(db.getDeliveries(10).length, 2);
   } finally {
     closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });
