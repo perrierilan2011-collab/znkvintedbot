@@ -64,6 +64,7 @@ function commandDefinitions() {
               .setDescription('Fréquence de vérification')
               .setRequired(false)
               .addChoices(
+                { name: 'Instantané (5 s)', value: 5 },
                 { name: '1 minute', value: 60 },
                 { name: '2 minutes', value: 120 },
                 { name: '5 minutes', value: 300 },
@@ -135,6 +136,13 @@ async function registerCommands(client) {
   }
 }
 
+function intervalLabel(seconds) {
+  const value = Number(seconds) || 0;
+  if (value <= 5) return 'Instantané';
+  if (value < 60) return `${value} s`;
+  return `${Math.round(value / 60)} min`;
+}
+
 function statusEmbed(monitor) {
   const destination = monitor.webhookConfigured
     ? `Webhook Discord ${monitor.webhookHint}`
@@ -147,7 +155,7 @@ function statusEmbed(monitor) {
   return {
     name: truncate(monitor.name, 256),
     value: truncate(
-      `**${STATUS_LABELS[monitor.status] || monitor.status}** · ${monitor.intervalSeconds / 60} min · ${monitor.itemCount} annonces${age}\n${destination}\n[Voir la recherche](${monitor.url})`,
+      `**${STATUS_LABELS[monitor.status] || monitor.status}** · ${intervalLabel(monitor.intervalSeconds)} · ${monitor.itemCount} annonces${age}\n${destination}\n[Voir la recherche](${monitor.url})`,
       1024,
     ),
     inline: false,
@@ -207,7 +215,7 @@ async function handleAdd(interaction) {
         'Le premier scan démarre maintenant. Les annonces déjà en ligne servent de référence : seules les prochaines déclencheront une alerte.',
       )
       .addFields(
-        { name: 'Fréquence', value: `Toutes les ${monitor.interval_seconds / 60} min`, inline: true },
+        { name: 'Fréquence', value: intervalLabel(monitor.interval_seconds), inline: true },
         {
           name: 'Alertes',
           value: webhook ? 'Webhook Discord' : 'Ce salon Discord',

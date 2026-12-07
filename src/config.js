@@ -39,7 +39,7 @@ export const config = {
   dashboardPassword: process.env.DASHBOARD_PASSWORD || '',
   sessionSecret: process.env.SESSION_SECRET || '',
   scanConcurrency: integer(process.env.SCAN_CONCURRENCY, 2, 1, 5),
-  defaultIntervalSeconds: integer(process.env.DEFAULT_INTERVAL_SECONDS, 120, 60, 3600),
+  defaultIntervalSeconds: integer(process.env.DEFAULT_INTERVAL_SECONDS, 120, 5, 3600),
   discordToken: process.env.DISCORD_TOKEN || '',
   discordClientId: process.env.DISCORD_CLIENT_ID || '',
   discordGuildId: process.env.DISCORD_GUILD_ID || '',
@@ -50,4 +50,4 @@ export const config = {
   version: '1.0.0',
 };
 
-export const ALLOWED_INTERVALS = [60, 120, 300, 900, 1800];
+export const ALLOWED_INTERVALS = [5, 60, 120, 300, 900, 1800];

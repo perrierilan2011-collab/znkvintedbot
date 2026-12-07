@@ -7,7 +7,7 @@ ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted
 ## Fonctionnalités
 
 - **Surveillances illimitées** : URL de recherche, dressing (`/member/...`) ou marque (`/brand/...`).
-- **Scan continu** : fréquence de 1 à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
+- **Scan continu** : mode instantané (5 secondes) ou fréquence de 1 à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
 - **Détection sans doublons** : chaque annonce est mémorisée par son identifiant Vinted.
 - **Scan initial silencieux** : les annonces déjà en ligne servent de référence et ne déclenchent aucune alerte.
 - **Filtre d'âge par source** : choisissez l'âge maximum d'une annonce (1 h, 6 h, 24 h, 3 j, 7 j ou 30 j). Les annonces plus anciennes restent visibles dans le dashboard mais ne sont pas envoyées sur Discord.
@@ -52,7 +52,7 @@ npm test      # tests du parseur, des filtres et des utilitaires
 | `SESSION_SECRET` | Recommandé | Secret de signature des sessions. |
 | `NODE_ENV` | Non | `production` en ligne. |
 | `SCAN_CONCURRENCY` | Non | Scans simultanés (1 à 5, défaut 2). |
-| `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (60 à 3600, défaut 120). |
+| `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (5 à 3600, défaut 120). |
 | `DISCORD_TOKEN` | Non | Active le bot Discord. |
 | `DISCORD_CLIENT_ID` | Non | Identifiant de l'application Discord. |
 | `DISCORD_GUILD_ID` | Non | Serveur cible pour enregistrer les commandes immédiatement. |
@@ -101,7 +101,7 @@ Toutes les routes `/api/*` sont protégées si `DASHBOARD_PASSWORD` est défini.
 ## Notes techniques
 
 - Le scraping s'appuie sur le HTML rendu par Vinted et non sur une API privée. Une vérification de sécurité ou une limitation de Vinted place la source en erreur et déclenche un réessai avec backoff.
-- L'intervalle minimum est fixé à 1 minute. Sur une recherche très active, plusieurs alertes peuvent partir à chaque scan : c'est le comportement attendu pour ne rater aucune annonce.
+- Le mode instantané vérifie la source toutes les 5 secondes. Vinted limite le débit des requêtes : si le service ralentit ou bloque temporairement, le scan passe en erreur et réessaie avec un backoff. Sur une recherche très active, plusieurs alertes peuvent partir à chaque scan : c'est le comportement attendu pour ne rater aucune annonce.
 - Le filtre d'âge lit l'âge affiché par Vinted sur la page de l'annonce (« Ajouté il y a… »). Vinted ne fournit pas d'horodatage absolu fiable dans les résultats de recherche : l'âge est donc approximatif à l'unité affichée par Vinted. Quand ce filtre est actif, une requête supplémentaire est faite pour chaque nouvelle annonce ; si l'âge ne peut pas être lu, l'alerte est envoyée par prudence et l'incident apparaît dans les logs du serveur.
 - Les images sont servies par le CDN Vinted (`vinted.net`), avec validation d'hôte ; les liens s'ouvrent sur Vinted dans un nouvel onglet.
 - Les données sont conservées 90 jours pour les annonces, livraisons et activités anciennes.

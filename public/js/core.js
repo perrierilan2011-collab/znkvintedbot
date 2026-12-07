@@ -152,6 +152,13 @@ export function relativeTime(iso) {
   return formatDateTime(iso);
 }
 
+export function formatInterval(seconds) {
+  const value = Number(seconds) || 0;
+  if (value <= 5) return 'Instantané';
+  if (value < 60) return `${value} s`;
+  return `${Math.round(value / 60)} min`;
+}
+
 export function nextScanLabel(iso, status) {
   if (!iso) return '—';
   if (status === 'paused') return 'En pause';

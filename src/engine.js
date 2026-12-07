@@ -25,7 +25,8 @@ function normalizeName(value, fallback) {
 }
 
 function nextScanTime(intervalSeconds, { jitter = true } = {}) {
-  const jitterMs = jitter ? Math.floor(Math.random() * 12_000) : 0;
+  const jitterWindow = Math.min(12_000, Math.max(0, intervalSeconds * 1000 * 0.2));
+  const jitterMs = jitter ? Math.floor(Math.random() * jitterWindow) : 0;
   return new Date(Date.now() + intervalSeconds * 1000 + jitterMs).toISOString();
 }
 
@@ -195,7 +196,7 @@ export class MonitorEngine {
     notifications.start();
     this.timer = setInterval(() => {
       this.tick().catch((error) => console.error('[monitor]', error));
-    }, 3000);
+    }, 1000);
     this.timer.unref?.();
     try {
       db.cleanup();

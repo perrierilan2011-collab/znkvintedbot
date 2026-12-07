@@ -5,6 +5,7 @@ import {
   ROUTES,
   formatCompact,
   formatDateEyebrow,
+  formatInterval,
   formatNumber,
   formatPrice,
   filtersSummary,
@@ -492,7 +493,7 @@ function monitorCard(monitor) {
       <div class="monitor-stats">
         <div class="monitor-stat"><span>Annonces</span><strong>${formatNumber(monitor.itemCount)}</strong></div>
         <div class="monitor-stat"><span>Aujourd'hui</span><strong>${formatNumber(monitor.todayCount)}</strong></div>
-        <div class="monitor-stat"><span>Fréquence</span><strong>${monitor.intervalSeconds / 60} min</strong></div>
+        <div class="monitor-stat"><span>Fréquence</span><strong>${esc(formatInterval(monitor.intervalSeconds))}</strong></div>
         <div class="monitor-stat"><span>Prochain scan</span><strong class="is-muted" data-countdown="${esc(monitor.nextCheckAt)}" data-status="${esc(monitor.status)}">${esc(nextScanLabel(monitor.nextCheckAt, monitor.status))}</strong></div>
       </div>
       <div class="monitor-info">

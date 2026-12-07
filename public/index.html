@@ -296,13 +296,14 @@
               <div class="form-field">
                 <label class="field-label">Fréquence de scan</label>
                 <div class="segmented" id="interval-segmented" role="radiogroup" aria-label="Fréquence de scan">
+                  <button type="button" data-interval="5" role="radio" aria-checked="false" title="Vérification toutes les 5 secondes">Instantané</button>
                   <button type="button" data-interval="60" role="radio" aria-checked="false">1 min</button>
                   <button type="button" data-interval="120" role="radio" aria-checked="true">2 min</button>
                   <button type="button" data-interval="300" role="radio" aria-checked="false">5 min</button>
                   <button type="button" data-interval="900" role="radio" aria-checked="false">15 min</button>
                   <button type="button" data-interval="1800" role="radio" aria-checked="false">30 min</button>
                 </div>
-                <p class="field-hint">Plus la fréquence est courte, plus vous réagissez vite.</p>
+                <p class="field-hint">Le mode instantané vérifie toutes les 5 secondes. Vinted peut limiter les requêtes.</p>
               </div>
             </div>
 
