@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_WEBHOOK_TEMPLATE,
   renderWebhookTemplate,
+  sanitizeWebhookTemplateLinks,
   templateToEmbed,
   templateValuesForJob,
   validateWebhookTemplate,
@@ -139,4 +140,12 @@ test('saved localhost links are rewritten to the public site URL', () => {
   assert.equal(rendered.content, `Site : ${config.publicUrl}/recherches`);
   assert.equal(rendered.footer, `${config.publicUrl}/notifications`);
   assert.doesNotMatch(rendered.content, /localhost|127\.0\.0\.1/);
+});
+
+test('the admin template payload exposes public links instead of localhost', () => {
+  const sanitized = sanitizeWebhookTemplateLinks({
+    ...DEFAULT_WEBHOOK_TEMPLATE,
+    content: 'http://localhost:3000/recherches',
+  });
+  assert.equal(sanitized.content, `${config.publicUrl}/recherches`);
 });

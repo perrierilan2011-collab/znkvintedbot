@@ -63,6 +63,15 @@ function replaceLocalSiteUrls(value) {
   });
 }
 
+export function sanitizeWebhookTemplateLinks(template) {
+  if (!template || typeof template !== 'object') return template;
+  const next = { ...template };
+  for (const field of TEMPLATE_FIELDS) {
+    if (typeof next[field] === 'string') next[field] = replaceLocalSiteUrls(next[field]);
+  }
+  return next;
+}
+
 function normalizeColor(value) {
   const clean = String(value || '').trim();
   if (/^#[0-9a-f]{6}$/i.test(clean)) return clean.toLowerCase();

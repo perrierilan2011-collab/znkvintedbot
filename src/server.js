@@ -42,6 +42,7 @@ import { persistence } from './persistence.js';
 import {
   DEFAULT_WEBHOOK_TEMPLATE,
   WEBHOOK_VARIABLES,
+  sanitizeWebhookTemplateLinks,
   validateWebhookTemplate,
 } from './webhook-template.js';
 
@@ -566,7 +567,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
         ...feature,
         vipOnly: Boolean(flags[feature.key]),
       })),
-      webhookTemplate: db.getWebhookTemplate(),
+      webhookTemplate: sanitizeWebhookTemplateLinks(db.getWebhookTemplate()),
       variables: WEBHOOK_VARIABLES,
       defaultWebhookTemplate: DEFAULT_WEBHOOK_TEMPLATE,
       siteUrl: config.publicUrl,
@@ -619,7 +620,7 @@ app.patch('/api/admin/features', requireAdmin, (req, res) => {
 
 app.get('/api/admin/webhook-template', requireAdmin, (req, res) => {
   res.json({
-    template: db.getWebhookTemplate(),
+    template: sanitizeWebhookTemplateLinks(db.getWebhookTemplate()),
     variables: WEBHOOK_VARIABLES,
     defaultTemplate: DEFAULT_WEBHOOK_TEMPLATE,
   });
@@ -627,7 +628,7 @@ app.get('/api/admin/webhook-template', requireAdmin, (req, res) => {
 
 app.put('/api/admin/webhook-template', requireAdmin, (req, res) => {
   try {
-    const template = validateWebhookTemplate(req.body || {});
+    const template = sanitizeWebhookTemplateLinks(validateWebhookTemplate(req.body || {}));
     db.setWebhookTemplate(template);
     res.json({ template });
   } catch (error) {
