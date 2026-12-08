@@ -1,5 +1,8 @@
 import { config } from './config.js';
 
+export const MAX_RANK_MONITORS = 10000;
+export const MAX_RANK_LINKS = 30;
+
 const FEATURE_DEFINITIONS = [
   {
     key: 'interval_5',
@@ -192,18 +195,38 @@ export function accessRank(actor) {
   return 'free';
 }
 
-export function accessLimits(actor) {
+function clampRankValue(value, fallback, max) {
+  const parsed = Number.parseInt(value ?? '', 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(1, parsed));
+}
+
+export function normalizeRankLimits(input = null) {
+  const source = input && typeof input === 'object' ? input : {};
+  const limits = {};
+  for (const rank of ['free', 'vip', 'admin']) {
+    const defaults = config.rankLimits[rank];
+    const entry = source[rank] && typeof source[rank] === 'object' ? source[rank] : {};
+    limits[rank] = {
+      monitors: clampRankValue(entry.monitors, defaults.monitors, MAX_RANK_MONITORS),
+      links: clampRankValue(entry.links, defaults.links, MAX_RANK_LINKS),
+    };
+  }
+  return limits;
+}
+
+export function accessLimits(actor, rankLimits = config.rankLimits) {
   const rank = accessRank(actor);
-  const limits = config.rankLimits[rank];
+  const limits = rankLimits?.[rank] || config.rankLimits[rank];
   return {
     rank,
-    maxMonitors: limits.monitors,
-    maxMonitorLinks: limits.links,
+    maxMonitors: Number(limits?.monitors) || config.rankLimits[rank].monitors,
+    maxMonitorLinks: Number(limits?.links) || config.rankLimits[rank].links,
   };
 }
 
-export function effectiveLinkLimit(actor, levelByKey = {}) {
-  const limits = accessLimits(actor);
+export function effectiveLinkLimit(actor, levelByKey = {}, rankLimits = config.rankLimits) {
+  const limits = accessLimits(actor, rankLimits);
   if (!featureAllowed(actor, 'multiple_links', levelByKey)) {
     return Math.min(1, limits.maxMonitorLinks);
   }
@@ -225,7 +248,7 @@ export function featureAccess(actor, key, levelByKey = {}) {
   };
 }
 
-export function buildAccess(actor, levelByKey = {}) {
+export function buildAccess(actor, levelByKey = {}, rankLimits = config.rankLimits) {
   const features = {};
   for (const feature of FEATURES) {
     features[feature.key] = featureAccess(actor, feature.key, levelByKey);
@@ -245,7 +268,7 @@ export function buildAccess(actor, levelByKey = {}) {
     features,
     intervals,
     ages,
-    limits: accessLimits(actor),
+    limits: accessLimits(actor, rankLimits),
     multipleLinks: featureAllowed(actor, 'multiple_links', levelByKey),
     filters: featureAllowed(actor, 'filters', levelByKey),
     discordAlerts: featureAllowed(actor, 'discord_alerts', levelByKey),

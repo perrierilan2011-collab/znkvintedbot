@@ -1358,6 +1358,46 @@ export function renderAdminPage() {
         </section>
       </aside>
 
+      <section class="panel admin-limits-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${ICON('sliders')}${t('Quotas par grade')}</h2>
+            <p class="panel-subtitle">${t('Nombre de recherches et d’URLs autorisées pour chaque niveau.')}</p>
+          </div>
+          <span class="pill pill-accent">${ICON('lock')} ACCÈS</span>
+        </div>
+        <form id="rank-limits-form" class="rank-limits-form" novalidate>
+          <div class="rank-limits-grid">
+            ${[
+              ['free', 'Libre'],
+              ['vip', 'VIP'],
+              ['admin', 'Admin'],
+            ]
+              .map(([rank, label]) => {
+                const limits = (admin.rankLimits || {})[rank] || {};
+                return `
+                  <div class="rank-limit-row">
+                    <span class="rank-limit-name">${esc(t(label))}</span>
+                    <label class="rank-limit-field">
+                      <span>${t('Recherches')}</span>
+                      <input type="number" min="1" max="${esc(String(admin.rankLimitsBounds?.maxMonitors || 10000))}" step="1" inputmode="numeric" data-rank="${rank}" data-field="monitors" value="${esc(String(limits.monitors ?? ''))}" />
+                    </label>
+                    <label class="rank-limit-field">
+                      <span>${t('URLs / recherche')}</span>
+                      <input type="number" min="1" max="${esc(String(admin.rankLimitsBounds?.maxLinks || 30))}" step="1" inputmode="numeric" data-rank="${rank}" data-field="links" value="${esc(String(limits.links ?? ''))}" />
+                    </label>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+          <div class="rank-limits-foot">
+            <p class="field-hint">${t('Le nombre d’URLs s’applique à chaque recherche.')}</p>
+            <button class="btn btn-primary" type="submit" id="rank-limits-save">${ICON('check')}<span>${t('Enregistrer les quotas')}</span></button>
+          </div>
+        </form>
+      </section>
+
       <section class="panel admin-template-panel">
         <div class="panel-head">
           <div>

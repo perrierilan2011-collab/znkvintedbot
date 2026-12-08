@@ -8,6 +8,7 @@ import {
   featureForAge,
   featureForInterval,
   featureLockMessage,
+  MAX_RANK_LINKS,
 } from './features.js';
 import { filtersFromDb, filtersToPublic, itemMatchesFilters, normalizeFilters } from './lib/filters.js';
 import { isDiscordChannelId, isDiscordWebhook, redactWebhook, uid } from './lib/util.js';
@@ -63,8 +64,8 @@ function importSignature(urls, filters) {
   return `${[...urls].sort().join('|')}::${JSON.stringify(filters || {})}`;
 }
 
-function linkLimitForActor(actor, flags) {
-  return actor?.id ? effectiveLinkLimit(actor, flags) : config.maxMonitorLinks;
+function linkLimitForActor(actor, flags, rankLimits = config.rankLimits) {
+  return actor?.id ? effectiveLinkLimit(actor, flags, rankLimits) : config.maxMonitorLinks;
 }
 
 function normalizeLinks(input) {
@@ -91,8 +92,8 @@ function normalizeLinks(input) {
     normalized.push({ url: link.url, normalizedUrl: link.url, domain: link.domain, kind: link.kind, suggestedName: link.suggestedName });
   }
   if (!normalized.length) throw new ValidationError('Ajoutez au moins un lien Vinted.');
-  if (normalized.length > config.maxMonitorLinks) {
-    throw new ValidationError(`Une recherche ne peut pas dépasser ${config.maxMonitorLinks} liens.`);
+  if (normalized.length > MAX_RANK_LINKS) {
+    throw new ValidationError(`Une recherche ne peut pas dépasser ${MAX_RANK_LINKS} liens.`);
   }
   return normalized;
 }
@@ -383,12 +384,13 @@ export class MonitorEngine {
     { source = 'dashboard', actor = null, copiedFromId = null, trigger = true } = {},
   ) {
     const flags = db.getFeatureFlags();
+    const rankLimits = db.getRankLimits();
     const links = normalizeLinks(input);
     const primary = links[0];
     const ownerId = actor?.id || null;
 
     if (actor?.id) {
-      const limits = accessLimits(actor);
+      const limits = accessLimits(actor, rankLimits);
       const used = db.countMonitorsForOwner(ownerId);
       if (used >= limits.maxMonitors) {
         throw new ValidationError(
@@ -396,7 +398,7 @@ export class MonitorEngine {
           403,
         );
       }
-      const maxLinks = effectiveLinkLimit(actor, flags);
+      const maxLinks = effectiveLinkLimit(actor, flags, rankLimits);
       if (links.length > maxLinks) {
         throw new ValidationError(
           `Votre niveau autorise ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche.`,
@@ -486,9 +488,10 @@ export class MonitorEngine {
     if (existing) return { monitor: existing, created: false };
 
     const flags = db.getFeatureFlags();
+    const rankLimits = db.getRankLimits();
     const sourceLinks = source.links?.length ? source.links : [{ url: source.url }];
     let urls = sourceLinks.map((link) => link.url);
-    const maxLinks = effectiveLinkLimit(actor, flags);
+    const maxLinks = effectiveLinkLimit(actor, flags, rankLimits);
     if (urls.length > maxLinks) {
       urls = urls.slice(0, maxLinks);
     }
@@ -527,9 +530,10 @@ export class MonitorEngine {
     assertCanManage(actor, source);
 
     const flags = db.getFeatureFlags();
+    const rankLimits = db.getRankLimits();
     const sourceLinks = source.links?.length ? source.links : [{ url: source.url }];
     let urls = sourceLinks.map((link) => link.url);
-    const maxLinks = effectiveLinkLimit(actor, flags);
+    const maxLinks = effectiveLinkLimit(actor, flags, rankLimits);
     if (urls.length > maxLinks) {
       urls = urls.slice(0, maxLinks);
     }
@@ -582,6 +586,7 @@ export class MonitorEngine {
 
     const entries = readImportSearches(payload);
     const flags = db.getFeatureFlags();
+    const rankLimits = db.getRankLimits();
     const imported = [];
     const skipped = [];
     const seen = new Set();
@@ -604,7 +609,7 @@ export class MonitorEngine {
         const rawUrls = Array.isArray(entry.urls) ? entry.urls : entry.url ? [entry.url] : [];
         const normalizedUrls = [];
         const localSeen = new Set();
-        for (const value of rawUrls.slice(0, config.maxMonitorLinks)) {
+        for (const value of rawUrls.slice(0, MAX_RANK_LINKS)) {
           if (typeof value !== 'string' || !value.trim()) continue;
           let normalized;
           try {
@@ -620,7 +625,7 @@ export class MonitorEngine {
           throw new ValidationError('Cette recherche ne contient aucun lien valide.');
         }
 
-        const allowedUrls = normalizedUrls.slice(0, effectiveLinkLimit(actor, flags));
+        const allowedUrls = normalizedUrls.slice(0, effectiveLinkLimit(actor, flags, rankLimits));
         let entryFilters = {};
         if (entry.filters && typeof entry.filters === 'object') {
           const filters = normalizeFilters(entry.filters);
@@ -731,7 +736,7 @@ export class MonitorEngine {
       linksChanged = currentUrls !== nextUrls;
       if (linksChanged) {
         if (nextLinks.length > monitor.links.length) {
-          const maxLinks = linkLimitForActor(actor, flags);
+          const maxLinks = linkLimitForActor(actor, flags, db.getRankLimits());
           if (nextLinks.length > maxLinks) {
             throw new ValidationError(
               `Votre niveau autorise ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche.`,

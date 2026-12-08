@@ -33,7 +33,14 @@ import {
   storeDiscordOAuth,
   verifyOAuthState,
 } from './auth.js';
-import { buildAccess, FEATURES, FEATURE_LEVELS, featureMeta } from './features.js';
+import {
+  buildAccess,
+  FEATURES,
+  FEATURE_LEVELS,
+  featureMeta,
+  MAX_RANK_LINKS,
+  MAX_RANK_MONITORS,
+} from './features.js';
 import { filtersToPublic, parsePriceToCents } from './lib/filters.js';
 import { startOfToday } from './lib/util.js';
 import { notifications } from './notification.js';
@@ -340,7 +347,7 @@ function canManageMonitor(actor, monitor) {
 }
 
 function accessPayload(actor) {
-  return buildAccess(actor, db.getFeatureFlags());
+  return buildAccess(actor, db.getFeatureFlags(), db.getRankLimits());
 }
 
 function publicMonitorResponse(monitor, actor = null) {
@@ -656,6 +663,8 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       },
       persistence: persistence.status(),
       features: FEATURES.map((feature) => featureWithLevel(feature, flags)),
+      rankLimits: db.getRankLimits(),
+      rankLimitsBounds: { maxMonitors: MAX_RANK_MONITORS, maxLinks: MAX_RANK_LINKS },
       webhookTemplate: sanitizeWebhookTemplateLinks(db.getWebhookTemplate()),
       variables: WEBHOOK_VARIABLES,
       defaultWebhookTemplate: DEFAULT_WEBHOOK_TEMPLATE,
@@ -707,6 +716,31 @@ app.patch('/api/admin/features', requireAdmin, (req, res) => {
   db.setFeatureLevel(key, level);
   const flags = db.getFeatureFlags();
   res.json({
+    features: FEATURES.map((feature) => featureWithLevel(feature, flags)),
+  });
+});
+
+app.patch('/api/admin/limits', requireAdmin, (req, res) => {
+  const input =
+    req.body?.limits && typeof req.body.limits === 'object' ? req.body.limits : req.body || {};
+  const limits = {};
+  for (const rank of ['free', 'vip', 'admin']) {
+    const entry = input[rank] && typeof input[rank] === 'object' ? input[rank] : {};
+    const monitors = Number(entry.monitors);
+    const links = Number(entry.links);
+    if (!Number.isInteger(monitors) || monitors < 1 || monitors > MAX_RANK_MONITORS) {
+      return res.status(400).json({ error: 'Le nombre de recherches autorisées est invalide.' });
+    }
+    if (!Number.isInteger(links) || links < 1 || links > MAX_RANK_LINKS) {
+      return res.status(400).json({ error: 'Le nombre d’URLs par recherche est invalide.' });
+    }
+    limits[rank] = { monitors, links };
+  }
+  const saved = db.setRankLimits(limits);
+  const flags = db.getFeatureFlags();
+  db.addActivity('admin_limits', 'Quotas par grade mis à jour', null, req.actor.id);
+  res.json({
+    rankLimits: saved,
     features: FEATURES.map((feature) => featureWithLevel(feature, flags)),
   });
 });

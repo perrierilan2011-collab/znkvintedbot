@@ -601,6 +601,7 @@ function bindStaticEvents() {
 
   document.addEventListener('submit', (event) => {
     if (event.target.id === 'webhook-template-form') saveWebhookTemplate(event);
+    if (event.target.id === 'rank-limits-form') saveRankLimits(event);
   });
 
   monitorForm?.addEventListener('submit', submitMonitor);
@@ -1786,6 +1787,54 @@ async function setFeatureLevel(button) {
     buttons.forEach((item) => {
       item.disabled = false;
     });
+  }
+}
+
+async function saveRankLimits(event) {
+  event.preventDefault();
+  const form = event.target;
+  const button = $('#rank-limits-save');
+  const limits = {};
+  const maxMonitors = Number(state.admin?.rankLimitsBounds?.maxMonitors) || 10000;
+  const maxLinks = Number(state.admin?.rankLimitsBounds?.maxLinks) || 30;
+  for (const rank of ['free', 'vip', 'admin']) {
+    const monitors = Number(form.querySelector(`[data-rank="${rank}"][data-field="monitors"]`)?.value);
+    const links = Number(form.querySelector(`[data-rank="${rank}"][data-field="links"]`)?.value);
+    if (
+      !Number.isInteger(monitors) ||
+      monitors < 1 ||
+      monitors > maxMonitors ||
+      !Number.isInteger(links) ||
+      links < 1 ||
+      links > maxLinks
+    ) {
+      toast({
+        type: 'error',
+        title: t('Quotas invalides'),
+        message: t('Chaque quota doit être un nombre entier positif dans les limites affichées.'),
+      });
+      return;
+    }
+    limits[rank] = { monitors, links };
+  }
+  setFormLoading(button, true, 'Enregistrement…');
+  try {
+    const data = await api('/api/admin/limits', { method: 'PATCH', body: { limits } });
+    state.admin.rankLimits = data.rankLimits;
+    if (data.features) state.admin.features = data.features;
+    await loadOverviewData();
+    renderRoute();
+    toast({
+      type: 'success',
+      title: t('Quotas enregistrés'),
+      message: t('Les nouveaux quotas sont appliqués immédiatement.'),
+    });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Quotas invalides'), message: error.message });
+    }
+  } finally {
+    setFormLoading(button, false);
   }
 }
 

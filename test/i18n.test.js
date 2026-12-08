@@ -28,6 +28,12 @@ test('the interface defaults to English', () => {
   assert.equal(t('Limite de liens atteinte'), 'Link limit reached');
   assert.equal(t('Limite de recherches atteinte'), 'Search limit reached');
   assert.equal(t('Votre niveau autorise {max} recherches.'), 'Your plan allows {max} searches.');
+  assert.equal(t('Envoyé sur ZNK COP'), 'Sent to ZNK COP');
+  assert.equal(t('Quotas par grade'), 'Plan quotas');
+  assert.equal(t('URLs / recherche'), 'URLs / search');
+  assert.equal(t('Enregistrer les quotas'), 'Save quotas');
+  assert.equal(t('Quotas enregistrés'), 'Quotas saved');
+  assert.equal(t('Quotas invalides'), 'Invalid quotas');
   assert.equal(t('Ce délai est réservé au compte administrateur.'), 'This delay is reserved for the administrator account.');
   assert.equal(t('Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.'), 'Type a delay between 5 and 3600 seconds. Vinted may rate-limit requests.');
   assert.equal(

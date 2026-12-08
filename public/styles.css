@@ -1748,6 +1748,29 @@ summary:focus-visible {
   text-overflow: ellipsis;
 }
 
+.listing-received {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: -2px;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.listing-received .icon {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+}
+
+.listing-received span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .meta-separator {
   width: 2px;
   height: 2px;
@@ -5745,6 +5768,78 @@ body {
   grid-column: 1 / -1;
 }
 
+.admin-limits-panel {
+  grid-column: 1 / -1;
+}
+
+.rank-limits-form {
+  display: grid;
+  gap: 14px;
+  padding: 18px 19px 20px;
+}
+
+.rank-limit-row {
+  display: grid;
+  grid-template-columns: 120px minmax(140px, 1fr) minmax(140px, 1fr);
+  gap: 14px;
+  align-items: end;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.rank-limit-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rank-limit-name {
+  padding-bottom: 10px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.rank-limit-field {
+  display: grid;
+  gap: 6px;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rank-limit-field input {
+  width: 100%;
+  height: 37px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.rank-limit-field input:focus {
+  border-color: var(--border-accent);
+  outline: none;
+}
+
+.rank-limits-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.rank-limits-foot .field-hint {
+  margin: 0;
+}
+
 .admin-chart-panel {
   min-width: 0;
 }
@@ -6913,5 +7008,16 @@ body {
   .public-listing-actions .btn {
     width: 100%;
     flex: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .rank-limit-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .rank-limit-name {
+    padding-bottom: 0;
   }
 }

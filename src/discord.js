@@ -535,7 +535,7 @@ async function handleLatest(interaction, actor) {
 async function handleScan(interaction, actor) {
   const input = interaction.options.getString('url');
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  if (!buildAccess(actor, db.getFeatureFlags()).manualScan) {
+  if (!buildAccess(actor, db.getFeatureFlags(), db.getRankLimits()).manualScan) {
     return interaction.editReply({ embeds: [serverErrorEmbed('Le scan manuel est réservé aux comptes VIP.')] });
   }
   const ownerId = scopeOwnerId(actor);

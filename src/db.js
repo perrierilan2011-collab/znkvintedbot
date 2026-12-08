@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { FEATURES, normalizeFeatureLevel } from './features.js';
+import { FEATURES, normalizeFeatureLevel, normalizeRankLimits } from './features.js';
 import { DEFAULT_WEBHOOK_TEMPLATE } from './webhook-template.js';
 import { filtersFromDb } from './lib/filters.js';
 import { inferItemColor, inferItemType } from './lib/item-taxonomy.js';
@@ -185,6 +185,7 @@ export function initDatabase(dataDir) {
     )
     .run();
   seedDefaults(database);
+  alignMultipleLinksFlag(database);
   database.prepare("UPDATE deliveries SET status = 'queued' WHERE status = 'sending'").run();
   revision = 0;
   return database;
@@ -218,6 +219,27 @@ function seedDefaults(conn = database) {
       }
     } catch {}
   }
+}
+
+function alignMultipleLinksFlag(conn = database) {
+  if (!conn) return;
+  const stored = conn.prepare("SELECT value FROM settings WHERE key = 'rank_limits'").get();
+  let parsed = null;
+  try {
+    parsed = stored ? JSON.parse(stored.value) : null;
+  } catch {}
+  const limits = normalizeRankLimits(parsed);
+  const multiRank = ['free', 'vip', 'admin'].find((rank) => limits[rank].links > 1);
+  if (!multiRank) return;
+  const flag = conn
+    .prepare("SELECT vip_only, admin_only FROM feature_flags WHERE key = 'multiple_links'")
+    .get();
+  if (!flag) return;
+  const current = flag.admin_only ? 'admin' : flag.vip_only ? 'vip' : 'free';
+  if (current === multiRank) return;
+  conn
+    .prepare('UPDATE feature_flags SET vip_only = ?, admin_only = ?, updated_at = ? WHERE key = ?')
+    .run(multiRank === 'free' ? 0 : 1, multiRank === 'admin' ? 1 : 0, nowIso(), 'multiple_links');
 }
 
 function touch() {
@@ -634,6 +656,18 @@ export const db = {
       .run(key, JSON.stringify(value), nowIso());
     touch();
     return value;
+  },
+
+  getRankLimits() {
+    return normalizeRankLimits(this.getSetting('rank_limits', null));
+  },
+
+  setRankLimits(limits) {
+    const normalized = normalizeRankLimits(limits);
+    this.setSetting('rank_limits', normalized);
+    const multiRank = ['free', 'vip', 'admin'].find((rank) => normalized[rank].links > 1);
+    if (multiRank) this.setFeatureLevel('multiple_links', multiRank);
+    return normalized;
   },
 
   getWebhookTemplate() {

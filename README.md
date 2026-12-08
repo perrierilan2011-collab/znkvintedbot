@@ -18,7 +18,7 @@ ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. 
 - **Niveaux d'accès et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, et choix du niveau **Libre**, **VIP** ou **Admin uniquement** pour chaque fonctionnalité. L'état Discord et Supabase reste visible.
 - **Persistance Supabase** : les comptes, recherches, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et notifications dans un salon.
-- **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des recherches, journal des envois, statistiques 7 jours, activité en temps réel (SSE).
+- **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des recherches, journal des envois, statistiques 7 jours, activité en temps réel (SSE). Chaque carte d'annonce indique depuis combien de temps elle a été reçue sur ZNK COP.
 - **Filtres façon Vinted** : catégorie, état, marque, taille, couleur et prix, en multi-sélection avec compteurs et recherche dans les listes. Les facettes sont alimentées par les annonces réellement captées ; la recherche libre, le filtre par recherche et le tri restent disponibles.
 - **Types d'objets exclus par recherche** : bannissez des types (chaussures, bas, sacs…) pour un lien donné. Les annonces correspondantes sont écartées avant l'enregistrement : elles n'apparaissent ni sur le site ni dans les webhooks.
 - **Recherches publiques** : un onglet dédié rassemble les recherches publiées par l'administrateur. Un clic sur une recherche ouvre directement ses annonces dans le flux, avec une bannière pour consulter les détails, l'ajouter à ses recherches sous forme de copie personnelle, puis la modifier librement avec ses propres filtres, son délai et son webhook.
@@ -101,7 +101,7 @@ Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statis
 
 Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Le niveau **Admin** réserve une fonctionnalité au seul compte administrateur, y compris face aux comptes VIP. Les comptes standards peuvent conserver une recherche existante mais ne peuvent pas choisir une fréquence verrouillée. Le délai de scan personnalisé est libre entre 5 et 3600 secondes et suit le palier du plus grand préréglage inférieur ou égal (par exemple 42 s dépend du palier 5 s).
 
-Chaque rang dispose aussi d'un quota de **recherches** et de **liens par recherche** : par défaut 5 recherches et 1 lien pour un compte Libre, 50 recherches et 10 liens pour un compte VIP, 1000 recherches et 10 liens pour l'administrateur. Les quotas se règlent avec `FREE_MAX_MONITORS`, `VIP_MAX_MONITORS`, `ADMIN_MAX_MONITORS`, `FREE_MAX_MONITOR_LINKS`, `VIP_MAX_MONITOR_LINKS` et `ADMIN_MAX_MONITOR_LINKS`. Une même URL Vinted peut être utilisée dans plusieurs recherches : par exemple « Stone Island 50 € » et « Stone Island 100 € » avec des filtres de prix différents. Il suffit de rester dans le quota de recherches du compte.
+Chaque rang dispose aussi d'un quota de **recherches** et de **URLs par recherche** : par défaut 5 recherches et 1 URL pour un compte Libre, 50 recherches et 10 URLs pour un compte VIP, 1000 recherches et 10 URLs pour l'administrateur. Ces valeurs par défaut se règlent avec `FREE_MAX_MONITORS`, `VIP_MAX_MONITORS`, `ADMIN_MAX_MONITORS`, `FREE_MAX_MONITOR_LINKS`, `VIP_MAX_MONITOR_LINKS` et `ADMIN_MAX_MONITOR_LINKS`, puis se modifient directement dans le panel admin, section **Quotas par grade**. Les nouveaux quotas sont enregistrés dans les réglages et appliqués immédiatement. Une même URL Vinted peut être utilisée dans plusieurs recherches : par exemple « Stone Island 50 € » et « Stone Island 100 € » avec des filtres de prix différents. Il suffit de rester dans le quota de recherches du compte.
 
 Les recherches sont rattachées à leur propriétaire. Un compte standard ne voit que ses recherches, ses annonces et son activité. L'administrateur voit l'ensemble du serveur.
 
@@ -184,6 +184,7 @@ Toutes les routes `/api/*` sont protégées par Discord OAuth. Les mutations exi
 | `GET` | `/api/overview` | Statistiques, droits, recherches, annonces, activité, graphique. |
 | `GET` | `/api/monitors` | Liste des recherches accessibles. |
 | `POST` | `/api/monitors` | Créer une recherche (`urls` ou `links` pour plusieurs liens). |
+| `POST` | `/api/monitors/:id/duplicate` | Dupliquer une recherche personnelle. |
 | `PATCH` | `/api/monitors/:id` | Modifier, mettre en pause ou changer les liens et filtres. |
 | `DELETE` | `/api/monitors/:id` | Supprimer une recherche et ses annonces. |
 | `POST` | `/api/monitors/:id/scan` | Lancer un scan immédiat. |
@@ -195,6 +196,7 @@ Toutes les routes `/api/*` sont protégées par Discord OAuth. Les mutations exi
 | `GET` | `/api/admin/users` | Comptes Discord et recherche (admin). |
 | `PATCH` | `/api/admin/users/:id` | Passer ou retirer le VIP (admin). |
 | `PATCH` | `/api/admin/features` | Basculer une fonctionnalité en VIP-only (admin). |
+| `PATCH` | `/api/admin/limits` | Régler les quotas de recherches et d'URLs par grade (admin). |
 | `GET`/`PUT` | `/api/admin/webhook-template` | Lire ou enregistrer le modèle des notifications (admin). |
 | `GET` | `/api/events` | Flux SSE temps réel. |
 

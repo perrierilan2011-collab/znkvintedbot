@@ -372,6 +372,18 @@ const FR_TO_EN = {
   'Limite de liens atteinte': 'Link limit reached',
   'Limite de recherches atteinte': 'Search limit reached',
   'Votre niveau autorise {max} recherches.': 'Your plan allows {max} searches.',
+  'Quotas par grade': 'Plan quotas',
+  'Nombre de recherches et d’URLs autorisées pour chaque niveau.':
+    'Number of searches and URLs allowed for each plan.',
+  'URLs / recherche': 'URLs / search',
+  'Le nombre d’URLs s’applique à chaque recherche.': 'The URL limit applies to each search.',
+  'Enregistrer les quotas': 'Save quotas',
+  'Quotas enregistrés': 'Quotas saved',
+  'Quotas invalides': 'Invalid quotas',
+  'Chaque quota doit être un nombre entier positif dans les limites affichées.':
+    'Each quota must be a positive whole number within the displayed limits.',
+  'Les nouveaux quotas sont appliqués immédiatement.': 'The new quotas apply immediately.',
+  'Envoyé sur ZNK COP': 'Sent to ZNK COP',
   'La copie est privée et ses notifications sont désactivées. Personnalisez-la puis ajoutez votre webhook Discord.':
     'The copy is private and its notifications are disabled. Customise it, then add your Discord webhook.',
   Importer: 'Import',

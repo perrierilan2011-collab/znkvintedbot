@@ -71,7 +71,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.13.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.14.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -396,6 +396,10 @@ export function itemCard(item, { compact = false, arriving = false } = {}) {
             .slice(0, 2)
             .map((value, index) => `${index ? '<span class="meta-separator"></span>' : ''}<span${item.brand && value === item.brand ? ' data-i18n-skip' : ''}>${esc(value)}</span>`)
             .join('')}
+        </div>
+        <div class="listing-received" title="${esc(formatDateTime(item.discoveredAt))}">
+          ${ICON('clock')}
+          <span>${esc(t('Envoyé sur ZNK COP'))} <span data-relative="${esc(item.discoveredAt)}">${esc(relativeTime(item.discoveredAt))}</span></span>
         </div>
         <div class="listing-foot">
           <span class="listing-domain">${esc(shortDomain(item.url))}</span>
