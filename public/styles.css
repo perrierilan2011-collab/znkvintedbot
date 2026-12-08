@@ -6764,3 +6764,105 @@ body {
     flex-basis: 100%;
   }
 }
+
+.public-listing-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(circle at 100% 0, rgba(139, 92, 246, 0.12), transparent 46%),
+    var(--surface);
+}
+
+.public-listing-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.public-listing-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.public-listing-badges .pill {
+  gap: 4px;
+  font-size: 7px;
+}
+
+.public-listing-badges .pill .icon {
+  width: 10px;
+  height: 10px;
+}
+
+.public-listing-copy > strong {
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.public-listing-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 8px;
+}
+
+.public-listing-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.public-listing-meta .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--muted-2);
+  flex: 0 0 auto;
+}
+
+.public-listing-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 900px) {
+  .public-listing-banner {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .public-listing-actions {
+    width: 100%;
+  }
+
+  .public-listing-actions .btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .public-listing-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .public-listing-actions .btn {
+    width: 100%;
+    flex: none;
+  }
+}

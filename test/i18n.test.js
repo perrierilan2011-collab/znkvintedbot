@@ -19,6 +19,8 @@ test('the interface defaults to English', () => {
   assert.equal(t('Recherches importées'), 'Searches imported');
   assert.equal(t('Fichier JSON invalide.'), 'Invalid JSON file.');
   assert.equal(t('recherches ignorées'), 'searches skipped');
+  assert.equal(t('Voir les annonces'), 'View listings');
+  assert.equal(t('Détails'), 'Details');
   assert.equal(t('Ce délai est réservé au compte administrateur.'), 'This delay is reserved for the administrator account.');
   assert.equal(t('Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.'), 'Type a delay between 5 and 3600 seconds. Vinted may rate-limit requests.');
   assert.equal(

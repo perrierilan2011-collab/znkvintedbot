@@ -186,6 +186,9 @@ test('public monitors are readable by other accounts while private ones stay sco
     const publicMonitorView = db.getItems({ ownerId: 'owner-other' });
     assert.deepEqual(publicMonitorView.rows.map((row) => row.title).sort(), ['Nike Air Max', 'Nike tee']);
 
+    const publicOnlyView = db.getItems({ ownerId: 'owner-other', monitorId: publicMonitor.id });
+    assert.deepEqual(publicOnlyView.rows.map((row) => row.title), ['Nike Air Max']);
+
     const monitors = db.listMonitorsWithCounts(EPOCH, 'owner-other');
     assert.deepEqual(monitors.map((monitor) => monitor.id), ['monitor-private']);
 

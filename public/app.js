@@ -312,6 +312,21 @@ async function backgroundRefresh({ render = false, deliveries = false } = {}) {
   }
 }
 
+function defaultListingFilters(monitor = '') {
+  return {
+    monitor,
+    search: '',
+    sort: 'recent',
+    minPrice: '',
+    maxPrice: '',
+    condition: [],
+    brand: [],
+    size: [],
+    category: [],
+    color: [],
+  };
+}
+
 async function loadListings({ reset = false, page = null } = {}) {
   if (state.route !== '/annonces') return;
   const requestId = ++state.listingRequest;
@@ -451,6 +466,7 @@ function bindStaticEvents() {
     }
     if (event.target.id === 'listing-monitor-filter') {
       state.listingFilters.monitor = event.target.value;
+      renderRoute();
       void loadListings({ reset: true });
     }
     if (event.target.id === 'listing-sort') {
@@ -710,6 +726,9 @@ async function handleAction(action, element) {
     case 'open-public-monitor':
       openPublicMonitor(id);
       break;
+    case 'open-public-listings':
+      openPublicListings(id);
+      break;
     case 'copy-public-monitor':
       await copyPublicMonitor(element);
       break;
@@ -792,18 +811,7 @@ async function handleAction(action, element) {
       break;
     }
     case 'clear-listing-filters':
-      state.listingFilters = {
-        monitor: '',
-        search: '',
-        sort: 'recent',
-        minPrice: '',
-        maxPrice: '',
-        condition: [],
-        brand: [],
-        size: [],
-        category: [],
-        color: [],
-      };
+      state.listingFilters = defaultListingFilters();
       state.newListings = 0;
       renderRoute();
       await loadListings({ reset: true });
@@ -1326,6 +1334,18 @@ function openMonitorDialog(monitor = null, { publish = false } = {}) {
   setTimeout(() => {
     ($('#monitor-url').value ? $('#monitor-name') : $('#monitor-url'))?.focus();
   }, 90);
+}
+
+function openPublicListings(id) {
+  const monitor = (state.overview?.publicMonitors || []).find((item) => item.id === id);
+  if (!monitor) return;
+  $('#public-dialog')?.close();
+  state.listingFilters = defaultListingFilters(id);
+  state.listingItems = [];
+  state.listingTotal = 0;
+  state.listingLoaded = false;
+  state.newListings = 0;
+  navigate('/annonces');
 }
 
 function openPublicMonitor(id) {

@@ -336,6 +336,10 @@ const FR_TO_EN = {
   'déjà dans vos recherches': 'already in your searches',
   'Cliquez sur une recherche pour voir tous les détails.':
     'Click a search to see every detail.',
+  'Cliquez sur une recherche pour voir ses annonces.':
+    'Click a search to see its listings.',
+  'Voir les annonces': 'View listings',
+  Détails: 'Details',
   'Aucune recherche publique pour le moment.': 'No public search yet.',
   'L’administrateur peut publier une recherche depuis le panel admin. Elle apparaîtra ici pour tous les membres.':
     'The administrator can publish a search from the admin panel. It will appear here for every member.',
