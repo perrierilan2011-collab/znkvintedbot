@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
@@ -26,9 +25,9 @@ import {
   ensureDiscordUser,
   exchangeDiscordCode,
   fetchDiscordProfile,
+  guildJoinConfigured,
+  joinConfiguredGuild,
   oauthConfigured,
-  openActor,
-  passwordActor,
   publicUser,
   SESSION_TTL_MS,
   storeDiscordOAuth,
@@ -84,7 +83,6 @@ function parseCookies(header) {
 }
 
 function actorForRequest(req) {
-  if (!authRequired) return openActor();
   const token = parseCookies(req.headers.cookie)[COOKIE_NAME];
   return actorFromSessionToken(token);
 }
@@ -238,10 +236,11 @@ app.get('/api/health', (req, res) => {
 app.get('/api/auth/status', (req, res) => {
   const actor = actorForRequest(req);
   res.json({
-    required: authRequired,
+    required: true,
     authenticated: Boolean(actor),
     oauth: oauthConfigured(),
-    password: Boolean(config.dashboardPassword),
+    discordOnly: true,
+    autoJoin: guildJoinConfigured(),
     user: actor,
     product: 'ZNK COP',
     version: config.version,
@@ -281,29 +280,21 @@ app.get('/api/auth/discord/callback', authRateLimit, async (req, res) => {
     }
     setSessionCookie(res, createSessionToken({ mode: 'discord', userId: user.id }));
     loginAttempts.delete(req.ip || 'unknown');
+    try {
+      const outcome = await joinConfiguredGuild(user.id, token.access_token);
+      if (outcome === 'added') {
+        console.log(`[oauth] ${user.username} ajouté au serveur ${config.discordGuildId}.`);
+      } else if (!['already', 'skipped'].includes(outcome)) {
+        console.warn(`[oauth] Ajout au serveur impossible pour ${user.username} : ${outcome}.`);
+      }
+    } catch (error) {
+      console.warn(`[oauth] Ajout au serveur impossible pour ${user.username} : ${error.message}`);
+    }
     return res.redirect('/');
   } catch (error) {
     console.error('[oauth]', error.message);
     return res.redirect('/?auth=discord_error');
   }
-});
-
-app.post('/api/auth/login', requireDashboardHeader, authRateLimit, async (req, res) => {
-  if (!authRequired) return res.json({ ok: true });
-  if (!config.dashboardPassword) {
-    return res.status(400).json({ error: 'Utilisez la connexion Discord pour accéder au radar.' });
-  }
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  const expected = config.dashboardPassword;
-  const passwordHash = crypto.createHash('sha256').update(password).digest();
-  const expectedHash = crypto.createHash('sha256').update(expected).digest();
-  if (!crypto.timingSafeEqual(passwordHash, expectedHash)) {
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    return res.status(401).json({ error: 'Mot de passe incorrect.' });
-  }
-  loginAttempts.delete(req.ip || 'unknown');
-  setSessionCookie(res, createSessionToken({ mode: 'admin' }));
-  res.json({ ok: true });
 });
 
 app.post('/api/auth/logout', requireDashboardHeader, (req, res) => {
@@ -745,13 +736,14 @@ server.listen(config.port, '0.0.0.0', () => {
   console.log(`[znk-cop] Stockage : ${db.path}`);
   console.log(
     `[znk-cop] Authentification : ${
-      oauthConfigured()
-        ? 'Discord OAuth activé'
-        : authRequired
-          ? 'mot de passe activé'
-          : 'ouverte (configurez Discord OAuth ou DASHBOARD_PASSWORD)'
+      oauthConfigured() ? 'Discord uniquement' : 'Discord uniquement (OAuth non configuré)'
     }`,
   );
+  if (guildJoinConfigured()) {
+    console.log(`[znk-cop] Ajout automatique au serveur Discord ${config.discordGuildId}.`);
+  } else if (config.discordToken) {
+    console.warn('[znk-cop] DISCORD_GUILD_ID manquant : ajout automatique désactivé.');
+  }
   if (persistence.configured) {
     console.log(`[znk-cop] Persistance Supabase : ${persistence.ready ? 'prête' : 'indisponible'}`);
   }

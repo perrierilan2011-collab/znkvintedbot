@@ -153,20 +153,6 @@ function setFormError(message = '') {
   error.classList.toggle('is-visible', Boolean(message));
 }
 
-function setLoginError(message = '') {
-  const error = $('#login-error');
-  if (!error) return;
-  error.textContent = message;
-  error.classList.toggle('is-visible', Boolean(message));
-}
-
-function setLoginLoading(loading) {
-  const button = $('#login-button');
-  if (!button) return;
-  button.classList.toggle('is-loading', loading);
-  button.disabled = loading;
-}
-
 function startTimers() {
   if (state.countdownTimer) clearInterval(state.countdownTimer);
   if (state.relativeTimer) clearInterval(state.relativeTimer);
@@ -587,40 +573,6 @@ function bindStaticEvents() {
 
   document.addEventListener('submit', (event) => {
     if (event.target.id === 'webhook-template-form') saveWebhookTemplate(event);
-  });
-
-  const loginForm = $('#login-form');
-  loginForm?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    setLoginError('');
-    setLoginLoading(true);
-    try {
-      await api('/api/auth/login', {
-        method: 'POST',
-        body: { password: $('#login-password').value },
-        authAware: false,
-      });
-      state.auth.authenticated = true;
-      started = false;
-      state.listingLoaded = false;
-      state.listingItems = [];
-      state.deliveries = [];
-      await startApp();
-    } catch (error) {
-      setLoginError(error.message);
-      $('#login-password')?.select();
-    } finally {
-      setLoginLoading(false);
-    }
-  });
-
-  $('#password-toggle')?.addEventListener('click', () => {
-    const input = $('#login-password');
-    const iconUse = $('#password-toggle use');
-    const showing = input.type === 'text';
-    input.type = showing ? 'password' : 'text';
-    if (iconUse) iconUse.setAttribute('href', showing ? '#i-eye' : '#i-eye-off');
-    $('#password-toggle').setAttribute('aria-label', showing ? 'Afficher le mot de passe' : 'Masquer le mot de passe');
   });
 
   monitorForm?.addEventListener('submit', submitMonitor);

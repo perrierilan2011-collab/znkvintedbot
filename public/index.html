@@ -10,7 +10,7 @@
     />
     <title>ZNK COP — Vinted radar</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308070a'/%3E%3Cpath d='M15 17h12v5H21v20h6v5H15V17Zm22 0h12v30H37v-5h6V22h-6v-5Z' fill='%23a78bfa'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/styles.css?v=1.6.0" />
+    <link rel="stylesheet" href="/styles.css?v=1.7.0" />
   </head>
   <body>
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -89,31 +89,8 @@
             </button>
             <p class="auth-note" id="discord-scope-note" hidden>
               <svg class="icon"><use href="#i-shield"></use></svg>
-              La connexion autorise un administrateur à vous ajouter au serveur Discord officiel.
+              La connexion vous ajoute automatiquement au serveur Discord officiel.
             </p>
-            <div class="auth-divider" id="auth-divider" hidden><span>ou avec le mot de passe administrateur</span></div>
-            <form class="auth-form" id="login-form" novalidate hidden>
-              <label class="field-label" for="login-password">Mot de passe</label>
-              <div class="password-field">
-                <span class="input-icon"><svg class="icon"><use href="#i-key"></use></svg></span>
-                <input
-                  id="login-password"
-                  name="password"
-                  type="password"
-                  autocomplete="current-password"
-                  placeholder="Votre mot de passe"
-                  required
-                />
-                <button type="button" class="password-toggle" id="password-toggle" aria-label="Afficher le mot de passe">
-                  <svg class="icon"><use href="#i-eye"></use></svg>
-                </button>
-              </div>
-              <p class="form-error" id="login-error" role="alert"></p>
-              <button type="submit" class="btn btn-primary btn-full" id="login-button">
-                <span>Entrer dans le radar</span>
-                <svg class="icon"><use href="#i-arrow-right"></use></svg>
-              </button>
-            </form>
             <p class="form-error" id="auth-global-error" role="alert"></p>
           </div>
           <p class="auth-footnote">
@@ -221,7 +198,7 @@
             </button>
           </div>
           <div class="sidebar-version">
-            <span>ZNK COP <span id="app-version">v1.6.0</span></span>
+            <span>ZNK COP <span id="app-version">v1.7.0</span></span>
             <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
           </div>
         </div>
@@ -621,6 +598,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="/app.js?v=1.6.0"></script>
+    <script type="module" src="/app.js?v=1.7.0"></script>
   </body>
 </html>

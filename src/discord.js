@@ -13,7 +13,7 @@ import {
 } from 'discord.js';
 import { config } from './config.js';
 import { db } from './db.js';
-import { actorFromUser, ensureDiscordUser, getDiscordAccessToken } from './auth.js';
+import { actorFromUser, addGuildMember, ensureDiscordUser, getDiscordAccessToken } from './auth.js';
 import { engine, toPublicMonitor, ValidationError } from './engine.js';
 import { buildAccess } from './features.js';
 import { filtersToPublic } from './lib/filters.js';
@@ -216,39 +216,6 @@ function serverErrorEmbed(message) {
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function addGuildMember(guildId, userId, accessToken) {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    let response;
-    try {
-      response = await fetch(`https://discord.com/api/v10/guilds/${guildId}/members/${userId}`, {
-        method: 'PUT',
-        headers: {
-          authorization: `Bot ${config.discordToken}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ access_token: accessToken }),
-        signal: AbortSignal.timeout(15000),
-      });
-    } catch {
-      return 'error';
-    }
-    if (response.status === 201) return 'added';
-    if (response.status === 204) return 'already';
-    if (response.status === 429) {
-      const payload = await response.json().catch(() => null);
-      const retryAfter =
-        Number(payload?.retry_after) || Number(response.headers.get('retry-after')) || 1;
-      await delay(Math.min(15000, Math.ceil(retryAfter * 1000) + 250));
-      continue;
-    }
-    if (response.status === 400 || response.status === 401) return 'invalid';
-    if (response.status === 403) return 'forbidden';
-    if (response.status === 404) return 'missing';
-    return 'error';
-  }
-  return 'rate_limited';
 }
 
 function massAddCounts(counts) {

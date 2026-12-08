@@ -8,6 +8,7 @@ process.env.PUBLIC_URL = 'http://localhost:3000';
 process.env.ADMIN_DISCORD = '123456789012345678,@Modo';
 
 const {
+  addGuildMember,
   adminIdentities,
   authRequired,
   avatarUrl,
@@ -20,6 +21,7 @@ const {
   publicUser,
   verifyOAuthState,
 } = await import('../src/auth.js');
+const { config } = await import('../src/config.js');
 
 test('discord OAuth is detected and the authorize URL is complete', () => {
   assert.equal(oauthConfigured(), true);
@@ -54,6 +56,27 @@ test('OAuth state tokens are signed and time-limited', () => {
   assert.equal(verifyOAuthState(state), true);
   assert.equal(verifyOAuthState(`${state}x`), false);
   assert.equal(verifyOAuthState('v1.invalide'), false);
+});
+
+test('automatic guild join uses the bot token and the user OAuth token', async () => {
+  const originalFetch = global.fetch;
+  const originalToken = config.discordToken;
+  let request = null;
+  config.discordToken = 'bot-token';
+  global.fetch = async (url, options) => {
+    request = { url, options };
+    return new Response(null, { status: 201 });
+  };
+  try {
+    assert.equal(await addGuildMember('987654321098765432', '123456789012345678', 'user-token'), 'added');
+    assert.match(request.url, /\/guilds\/987654321098765432\/members\/123456789012345678$/);
+    assert.equal(request.options.method, 'PUT');
+    assert.equal(request.options.headers.authorization, 'Bot bot-token');
+    assert.deepEqual(JSON.parse(request.options.body), { access_token: 'user-token' });
+  } finally {
+    global.fetch = originalFetch;
+    config.discordToken = originalToken;
+  }
 });
 
 test('admin matching accepts Discord IDs and @handles', () => {

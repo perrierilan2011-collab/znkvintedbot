@@ -12,6 +12,10 @@ const FR_TO_EN = {
   'Continuer avec Discord': 'Continue with Discord',
   'La connexion autorise un administrateur à vous ajouter au serveur Discord officiel.':
     'Signing in lets an administrator add you to the official Discord server.',
+  'La connexion vous ajoute automatiquement au serveur Discord officiel.':
+    'Signing in automatically adds you to the official Discord server.',
+  "La connexion Discord n'est pas configurée sur ce serveur. L'accès reste verrouillé jusqu'à la configuration par un administrateur.":
+    'Discord sign-in is not configured on this server. Access stays locked until an administrator configures it.',
   'ou avec le mot de passe administrateur': 'or with the administrator password',
   'Mot de passe': 'Password',
   'Votre mot de passe': 'Your password',

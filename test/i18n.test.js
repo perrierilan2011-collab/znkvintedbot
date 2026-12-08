@@ -23,6 +23,10 @@ test('dynamic radar and monitor messages are translated', () => {
   assert.equal(t('Surveillance « Nike » créée'), 'Monitor “Nike” created');
   assert.equal(t('il y a 5 min'), '5 min ago');
   assert.equal(t('Dans 30 s'), 'In 30s');
+  assert.equal(
+    t('La connexion vous ajoute automatiquement au serveur Discord officiel.'),
+    'Signing in automatically adds you to the official Discord server.',
+  );
 });
 
 test('unknown strings and empty values are left untouched', () => {

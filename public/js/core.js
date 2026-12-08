@@ -70,7 +70,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: false, authenticated: true, oauth: false, password: false, user: null, version: '1.6.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.7.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -453,29 +453,28 @@ export function toast({ title, message = '', type = 'info', duration = 4200 } = 
 export function applyAuthMode(auth = state.auth) {
   state.auth = { ...state.auth, ...auth };
   const oauth = Boolean(state.auth.oauth);
-  const password = Boolean(state.auth.password);
+  const autoJoin = Boolean(state.auth.autoJoin);
   const discordButton = $('#discord-login');
-  const passwordForm = $('#login-form');
-  const divider = $('#auth-divider');
   const lede = $('#auth-lede');
   const scopeNote = $('#discord-scope-note');
   if (discordButton) discordButton.hidden = !oauth;
-  if (scopeNote) scopeNote.hidden = !oauth;
-  if (passwordForm) passwordForm.hidden = !password;
-  if (divider) divider.hidden = !(oauth && password);
+  if (scopeNote) {
+    scopeNote.hidden = !oauth;
+    scopeNote.innerHTML = `<svg class="icon"><use href="#i-shield"></use></svg>${esc(
+      autoJoin
+        ? t('La connexion vous ajoute automatiquement au serveur Discord officiel.')
+        : t('La connexion autorise un administrateur à vous ajouter au serveur Discord officiel.'),
+    )}`;
+  }
   if (lede) {
     const english = getLanguage() === 'en';
     lede.textContent = oauth
       ? english
         ? 'Connect your Discord account to get back to your Vinted radar, alerts and VIP status.'
         : 'Connectez votre compte Discord pour retrouver votre radar Vinted, vos alertes et votre statut VIP.'
-      : password
-        ? english
-          ? 'Enter your password to get back to your Vinted radar and Discord alerts.'
-          : 'Entrez votre mot de passe pour retrouver votre radar Vinted et vos alertes Discord.'
-        : english
-          ? 'The radar is freely accessible. Configure Discord OAuth to enable accounts.'
-          : 'Le radar est accessible librement. Configurez Discord OAuth pour activer les comptes.';
+      : english
+        ? 'Discord sign-in is not configured on this server. Access stays locked until an administrator configures it.'
+        : "La connexion Discord n'est pas configurée sur ce serveur. L'accès reste verrouillé jusqu'à la configuration par un administrateur.";
   }
 }
 
@@ -490,8 +489,7 @@ export function showLogin(auth = null) {
   hideBoot();
   document.body.classList.add('is-login');
   setTimeout(() => {
-    if (!$('#login-form')?.hidden) $('#login-password')?.focus();
-    else $('#discord-login')?.focus();
+    $('#discord-login')?.focus();
   }, 80);
 }
 

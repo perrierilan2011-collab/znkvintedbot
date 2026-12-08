@@ -14,7 +14,7 @@ ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted
 - **Alertes Discord** : webhook par surveillance, avec aperçu photo, marque, taille, état, prix et boutons « Voir l'annonce » et « Ouvrir ZNK COP ».
 - **Message personnalisable** : l'administrateur modifie le contenu, l'auteur, le titre, la description, le pied de page, les deux boutons, la couleur et la photo depuis `/admin`, avec des variables entre accolades.
 - **Comptes Discord** : connexion OAuth2 (`identify` + `guilds.join`). Chaque compte ne voit et ne gère que ses propres surveillances ; l'administrateur voit tout.
-- **Ajout au serveur** : la commande `/add` permet à l'administrateur d'ajouter les comptes qui ont autorisé `guilds.join` au serveur où elle est lancée.
+- **Ajout automatique au serveur** : chaque connexion Discord ajoute le compte au serveur `DISCORD_GUILD_ID`. La commande `/add` reste disponible pour rattraper les comptes existants.
 - **VIP et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, activation du VIP par fonctionnalité, état Discord et Supabase.
 - **Persistance Supabase** : les comptes, surveillances, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et alertes dans un salon.
@@ -44,7 +44,7 @@ npm start
 
 Ouvrir **http://localhost:3000**.
 
-Sans `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` ni `DASHBOARD_PASSWORD`, le dashboard est ouvert et un administrateur local est simulé. Pour activer les comptes, configurez Discord OAuth (voir ci-dessous). `DASHBOARD_PASSWORD` reste disponible comme solution de secours.
+La connexion se fait **uniquement avec Discord**. Sans `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET`, l'accès reste verrouillé : aucun mot de passe ni mode ouvert n'est proposé. Configurez Discord OAuth ci-dessous avant d'ouvrir le dashboard.
 
 ```bash
 npm run dev   # rechargement automatique
@@ -58,7 +58,6 @@ npm test      # tests du parseur, des filtres, des comptes et de la persistance
 | `PORT` | Non | Port HTTP. Railway le fournit automatiquement. |
 | `PUBLIC_URL` | Recommandé | URL publique complète, utilisée dans les boutons Discord et l'URL OAuth. Détectée automatiquement sur Railway via `RAILWAY_PUBLIC_DOMAIN` si elle est absente. |
 | `DATA_DIR` | Recommandé | Dossier SQLite. Sur Railway : `/data` avec un volume. |
-| `DASHBOARD_PASSWORD` | Non | Protection de secours par mot de passe. |
 | `SESSION_SECRET` | Recommandé | Signature des sessions et chiffrement des jetons OAuth. Gardez-le stable. |
 | `DISCORD_CLIENT_ID` | OAuth/bot | Identifiant de l'application Discord (OAuth et bot). |
 | `DISCORD_CLIENT_SECRET` | OAuth | Secret OAuth2 de l'application Discord. |
@@ -72,8 +71,8 @@ npm test      # tests du parseur, des filtres, des comptes et de la persistance
 | `SCAN_CONCURRENCY` | Non | Scans simultanés (1 à 5, défaut 2). |
 | `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (5 à 3600, défaut 5). |
 | `MAX_MONITOR_LINKS` | Non | Nombre maximal de liens par surveillance (défaut 10). |
-| `DISCORD_TOKEN` | Non | Active le bot Discord. |
-| `DISCORD_GUILD_ID` | Non | Serveur cible pour enregistrer les commandes immédiatement. |
+| `DISCORD_TOKEN` | Non | Active le bot Discord et l'ajout automatique au serveur. |
+| `DISCORD_GUILD_ID` | Recommandé | Serveur cible : enregistrement des commandes et ajout automatique des comptes après connexion. |
 | `VINTED_COOKIE` | Non | Cookie Vinted si une session est nécessaire. |
 | `VINTED_USER_AGENT` | Non | User-Agent HTTP personnalisé. |
 
@@ -85,11 +84,11 @@ Les webhooks Discord se configurent **par surveillance**, directement dans le da
 2. Dans **OAuth2 → General**, ajoutez l'URL de retour :
    `https://votre-domaine/api/auth/discord/callback`
    (en local : `http://localhost:3000/api/auth/discord/callback`).
-3. Renseignez `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` et `ADMIN_DISCORD`.
+3. Renseignez `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI`, `ADMIN_DISCORD`, ainsi que `DISCORD_TOKEN` et `DISCORD_GUILD_ID` pour l'ajout automatique au serveur.
 4. Redémarrez ZNK COP et connectez-vous avec **Continuer avec Discord**.
 5. Le premier compte administrateur revendique automatiquement les surveillances historiques sans propriétaire.
 
-La connexion demande les portées `identify` et `guilds.join`. La seconde permet à l'administrateur d'ajouter le compte au serveur Discord officiel avec `/add`. Les comptes créés avant cette version doivent se reconnecter une fois pour accorder la nouvelle portée. Les jetons OAuth sont stockés chiffrés ; gardez `SESSION_SECRET` stable pour qu'ils restent lisibles après un redémarrage.
+La connexion demande les portées `identify` et `guilds.join`. À chaque connexion, ZNK COP ajoute automatiquement le compte au serveur défini par `DISCORD_GUILD_ID` (le bot doit y être présent avec la permission **Créer une invitation**). Discord ignore silencieusement les membres déjà présents. Les comptes créés avant cette version doivent se reconnecter une fois pour accorder la nouvelle portée. Les jetons OAuth sont stockés chiffrés ; gardez `SESSION_SECRET` stable pour qu'ils restent lisibles après un redémarrage. La commande `/add` reste disponible pour rattraper les comptes existants.
 
 `ADMIN_DISCORD` accepte un ID Discord (recommandé) ou un pseudo avec `@`, et plusieurs valeurs séparées par des virgules :
 
@@ -121,22 +120,22 @@ La clé `service_role` contourne les policies RLS : gardez-la uniquement dans le
 1. Poussez le dépôt sur GitHub puis connectez-le à un service Railway.
 2. Railway détecte `package.json` et `railway.json` (Node 24, `npm start`, healthcheck `/api/health`).
 3. Ajoutez un **volume** monté sur `/data` si vous voulez garder SQLite, ou configurez Supabase pour la persistance.
-4. Renseignez au minimum `PUBLIC_URL`, `SESSION_SECRET`, les variables Discord OAuth (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `ADMIN_DISCORD`) et, si utilisé, Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
+4. Renseignez au minimum `PUBLIC_URL`, `SESSION_SECRET`, les variables Discord OAuth (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `ADMIN_DISCORD`), l'ajout automatique (`DISCORD_TOKEN`, `DISCORD_GUILD_ID`) et, si utilisé, Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
 5. Vérifiez que l'URL de retour OAuth déclarée dans Discord correspond exactement à `PUBLIC_URL + /api/auth/discord/callback`.
 6. Déployez. L'URL de production attendue est `https://znkvintedbot-production.up.railway.app`.
 
-Sans volume ni Supabase, la base SQLite est perdue à chaque redéploiement. Protégez toujours le dashboard : en l'absence de mot de passe et de Discord OAuth, toute personne disposant de l'URL accède à l'ensemble des surveillances.
+Sans volume ni Supabase, la base SQLite est perdue à chaque redéploiement. Le dashboard exige Discord OAuth : configurez toujours `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET`, sinon l'accès reste verrouillé.
 
 ## Bot Discord (facultatif)
 
 1. Dans la même application Discord, ajoutez un bot et copiez son token dans `DISCORD_TOKEN`.
 2. Invitez le bot avec les scopes `bot` + `applications.commands` et les permissions « Envoyer des messages » et « Créer une invitation ».
-3. Renseignez `DISCORD_GUILD_ID` pour un enregistrement immédiat des commandes, sinon elles se propagent globalement en une heure.
+3. Renseignez `DISCORD_GUILD_ID` pour enregistrer immédiatement les commandes et ajouter automatiquement chaque compte à ce serveur après sa connexion.
 4. Les commandes `/znk` créent des surveillances au nom du compte Discord qui les utilise. L'option `liens` accepte des liens supplémentaires séparés par des virgules (VIP).
 
 ### Ajouter les comptes au serveur avec `/add`
 
-La commande **`/add`** ajoute au serveur courant les comptes ZNK COP qui ont autorisé la portée `guilds.join`. Elle est réservée à l'administrateur défini par `ADMIN_DISCORD` et aux membres ayant la permission « Gérer le serveur ».
+L'ajout est désormais automatique à chaque connexion vers `DISCORD_GUILD_ID`. La commande **`/add`** reste utile pour rattraper les comptes déjà connectés avant l'activation de l'ajout automatique, ou pour ajouter les comptes au serveur courant. Elle est réservée à l'administrateur défini par `ADMIN_DISCORD` et aux membres ayant la permission « Gérer le serveur ».
 
 1. Lance `/add` : ZNK COP affiche le nombre de comptes autorisés et demande une confirmation.
 2. Relance `/add confirmer:true` pour lancer l'ajout.
@@ -160,14 +159,14 @@ Le champ « texte au-dessus de l'embed » est facultatif. Les lignes de détail 
 
 ## API interne
 
-Toutes les routes `/api/*` sont protégées par Discord OAuth ou `DASHBOARD_PASSWORD` lorsqu'un de ces modes est actif. Les mutations exigent l'en-tête `x-znk-client: dashboard`.
+Toutes les routes `/api/*` sont protégées par Discord OAuth. Les mutations exigent l'en-tête `x-znk-client: dashboard`.
 
 | Méthode | Route | Usage |
 | --- | --- | --- |
 | `GET` | `/api/health` | État technique (public). |
 | `GET` | `/api/auth/status` | Mode d'authentification et compte courant. |
 | `GET` | `/api/auth/discord` | Redirection vers Discord OAuth2. |
-| `GET` | `/api/auth/discord/callback` | Retour OAuth et création de session. |
+| `GET` | `/api/auth/discord/callback` | Retour OAuth, création de session et ajout automatique au serveur. |
 | `POST` | `/api/auth/logout` | Déconnexion. |
 | `GET` | `/api/overview` | Statistiques, droits, sources, annonces, activité, graphique. |
 | `GET` | `/api/monitors` | Liste des surveillances accessibles. |

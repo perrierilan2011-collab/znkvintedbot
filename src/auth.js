@@ -56,7 +56,12 @@ export function oauthConfigured() {
 }
 
 export function authRequired() {
-  return Boolean(config.dashboardPassword || oauthConfigured());
+  // ZNK COP is Discord-only: never fall back to open access or a password.
+  return true;
+}
+
+export function guildJoinConfigured() {
+  return Boolean(config.discordGuildId && config.discordToken);
 }
 
 export function adminIdentities() {
@@ -131,30 +136,6 @@ export function actorFromUser(user, mode = 'discord') {
   };
 }
 
-export function openActor() {
-  return {
-    id: null,
-    username: 'Administrateur',
-    globalName: null,
-    avatarUrl: null,
-    isAdmin: true,
-    isVip: true,
-    mode: 'open',
-  };
-}
-
-export function passwordActor() {
-  return {
-    id: null,
-    username: 'Administrateur',
-    globalName: null,
-    avatarUrl: null,
-    isAdmin: true,
-    isVip: true,
-    mode: 'password',
-  };
-}
-
 export function ensureDiscordUser(profile) {
   const id = String(profile?.id || '');
   if (!/^\d{15,24}$/.test(id)) throw new Error('Profil Discord invalide.');
@@ -202,13 +183,11 @@ function adminFlagForUser(user) {
 export function actorFromSessionToken(token) {
   const session = readSessionToken(token);
   if (!session) return null;
-  if (session.mode === 'admin') return passwordActor();
-  if (session.mode === 'discord') {
-    const user = db.getUser(session.userId);
-    if (!user) return null;
-    return actorFromUser({ ...user, is_admin: adminFlagForUser(user) ? 1 : 0 }, 'discord');
-  }
-  return null;
+  // Only Discord sessions are accepted. Legacy password sessions are rejected.
+  if (session.mode !== 'discord') return null;
+  const user = db.getUser(session.userId);
+  if (!user) return null;
+  return actorFromUser({ ...user, is_admin: adminFlagForUser(user) ? 1 : 0 }, 'discord');
 }
 
 export function createOAuthState() {
@@ -280,6 +259,57 @@ export async function fetchDiscordProfile(accessToken) {
   return discordFetch(`${DISCORD_API}/users/@me`, {
     headers: { authorization: `Bearer ${accessToken}` },
   });
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Add a user to a guild with the `guilds.join` OAuth scope.
+ * Returns: added | already | invalid | forbidden | missing | rate_limited | error
+ */
+export async function addGuildMember(guildId, userId, accessToken) {
+  if (!guildId || !userId || !accessToken || !config.discordToken) return 'missing';
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    let response;
+    try {
+      response = await fetch(`${DISCORD_API}/v10/guilds/${guildId}/members/${userId}`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bot ${config.discordToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ access_token: accessToken }),
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch {
+      return 'error';
+    }
+    if (response.status === 201) return 'added';
+    if (response.status === 204) return 'already';
+    if (response.status === 429) {
+      const payload = await response.json().catch(() => null);
+      const retryAfter =
+        Number(payload?.retry_after) || Number(response.headers.get('retry-after')) || 1;
+      await delay(Math.min(15000, Math.ceil(retryAfter * 1000) + 250));
+      continue;
+    }
+    if (response.status === 400 || response.status === 401) return 'invalid';
+    if (response.status === 403) return 'forbidden';
+    if (response.status === 404) return 'missing';
+    return 'error';
+  }
+  return 'rate_limited';
+}
+
+/**
+ * Automatically add a freshly signed-in account to the configured Discord guild.
+ * The bot must be in the guild with the "Create Invite" permission.
+ */
+export async function joinConfiguredGuild(userId, accessToken) {
+  if (!guildJoinConfigured()) return 'skipped';
+  return addGuildMember(config.discordGuildId, userId, accessToken);
 }
 
 function normalizedScopes(value) {
