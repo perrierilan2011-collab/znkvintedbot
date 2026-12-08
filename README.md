@@ -19,8 +19,11 @@ ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted
 - **Persistance Supabase** : les comptes, surveillances, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et alertes dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des sources, journal des envois, statistiques 7 jours, activité en temps réel (SSE).
-- **Filtres du radar façon Vinted** : prix minimum/maximum, état, marque et taille, avec des listes alimentées par les annonces réellement captées. La recherche libre, le filtre par source et le tri restent disponibles.
+- **Filtres du radar façon Vinted** : catégorie, état, marque, taille, couleur et prix, en multi-sélection avec compteurs et recherche dans les listes. Les facettes sont alimentées par les annonces réellement captées ; la recherche libre, le filtre par source et le tri restent disponibles.
+- **Types d'objets exclus par surveillance** : bannissez des types (chaussures, bas, sacs…) pour un lien donné. Les annonces correspondantes sont écartées avant l'enregistrement : elles n'apparaissent ni sur le site ni dans les webhooks.
+- **Surveillances publiques** : l'administrateur peut publier une surveillance pour tous les membres connectés. Elle reste en lecture seule pour les autres comptes et seul son propriétaire ou l'administrateur peut la modifier.
 - **Filtres par source** : mots-clés inclus/exclus et fourchette de prix.
+- **Interface bilingue** : anglais par défaut, bascule FR/EN avec préférence mémorisée dans le navigateur.
 - **Sécurité** : sessions signées, OAuth Discord, en-tête anti-CSRF, limitation de débit, webhooks masqués dans l'API, CSP stricte, clé Supabase exclusivement côté serveur.
 
 ## Stack

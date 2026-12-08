@@ -1,3 +1,7 @@
+import { getLanguage, locale, t } from './i18n.js';
+
+export { getLanguage, locale, t };
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -27,11 +31,46 @@ export const STATUS = {
   setup: { label: 'Initialisation', pill: 'pill-accent is-scanning', dot: 'accent' },
 };
 
+export const ITEM_TYPE_LABELS = {
+  shoes: 'Chaussures',
+  bottoms: 'Bas',
+  tops: 'Hauts',
+  dresses: 'Robes',
+  outerwear: 'Vestes et manteaux',
+  bags: 'Sacs',
+  accessories: 'Accessoires',
+  swimwear: 'Maillots de bain',
+  underwear: 'Sous-vêtements',
+  kids: 'Enfant',
+  beauty: 'Beauté',
+  home: 'Maison',
+  tech: 'Tech',
+  collectibles: 'Collection',
+};
+
+export const ITEM_COLOR_LABELS = {
+  black: 'Noir',
+  white: 'Blanc',
+  grey: 'Gris',
+  beige: 'Beige',
+  brown: 'Marron',
+  red: 'Rouge',
+  pink: 'Rose',
+  orange: 'Orange',
+  yellow: 'Jaune',
+  green: 'Vert',
+  blue: 'Bleu',
+  purple: 'Violet',
+  gold: 'Doré',
+  silver: 'Argenté',
+  multicolor: 'Multicolore',
+};
+
 export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: false, authenticated: true, oauth: false, password: false, user: null, version: '1.5.1' },
+  auth: { required: false, authenticated: true, oauth: false, password: false, user: null, version: '1.6.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -46,8 +85,19 @@ export const state = {
   autoName: '',
   listingRequest: 0,
   listingLoaded: false,
-  listingFilters: { monitor: '', search: '', sort: 'recent', minPrice: '', maxPrice: '', condition: '', brand: '', size: '' },
-  listingFacets: { brands: [], sizes: [], conditions: [] },
+  listingFilters: {
+    monitor: '',
+    search: '',
+    sort: 'recent',
+    minPrice: '',
+    maxPrice: '',
+    condition: [],
+    brand: [],
+    size: [],
+    category: [],
+    color: [],
+  },
+  listingFacets: { brands: [], sizes: [], conditions: [], categories: [], colors: [] },
   priceTimer: null,
   listingItems: [],
   listingPage: 1,
@@ -79,9 +129,16 @@ export const state = {
   accountDialog: document.querySelector('#account-dialog'),
 };
 
-const numberFormat = new Intl.NumberFormat('fr-FR');
-const compactNumber = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
+const numberFormats = new Map();
+const compactNumberFormats = new Map();
 const priceFormats = new Map();
+
+function numberFormat(options = {}) {
+  const key = `${locale()}|${JSON.stringify(options)}`;
+  const cache = options.notation ? compactNumberFormats : numberFormats;
+  if (!cache.has(key)) cache.set(key, new Intl.NumberFormat(locale(), options));
+  return cache.get(key);
+}
 
 export function esc(value) {
   return String(value ?? '')
@@ -93,30 +150,32 @@ export function esc(value) {
 }
 
 export function formatNumber(value) {
-  return numberFormat.format(Number(value) || 0);
+  return numberFormat().format(Number(value) || 0);
 }
 
 export function formatCompact(value) {
   const numeric = Number(value) || 0;
-  return numeric > 999 ? compactNumber.format(numeric) : String(numeric);
+  return numeric > 999
+    ? numberFormat({ notation: 'compact', maximumFractionDigits: 1 }).format(numeric)
+    : String(numeric);
 }
 
 export function formatPrice(cents, currency = 'EUR', fallback = '—') {
   if (cents === null || cents === undefined || Number.isNaN(Number(cents))) return fallback;
-  const key = currency || 'EUR';
+  const key = `${locale()}|${currency || 'EUR'}`;
   if (!priceFormats.has(key)) {
     try {
       priceFormats.set(
         key,
-        new Intl.NumberFormat('fr-FR', {
+        new Intl.NumberFormat(locale(), {
           style: 'currency',
-          currency: key,
+          currency: currency || 'EUR',
           minimumFractionDigits: 0,
           maximumFractionDigits: 2,
         }),
       );
     } catch {
-      priceFormats.set(key, new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }));
+      priceFormats.set(key, new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }));
     }
   }
   try {
@@ -127,7 +186,7 @@ export function formatPrice(cents, currency = 'EUR', fallback = '—') {
 }
 
 export function formatDateEyebrow(date = new Date()) {
-  return new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: 'short' })
+  return new Intl.DateTimeFormat(locale(), { weekday: 'short', day: '2-digit', month: 'short' })
     .format(date)
     .replace(/\./g, '')
     .toUpperCase();
@@ -136,7 +195,7 @@ export function formatDateEyebrow(date = new Date()) {
 export function formatDateTime(iso) {
   if (!iso) return '—';
   try {
-    return new Intl.DateTimeFormat('fr-FR', {
+    return new Intl.DateTimeFormat(locale(), {
       day: '2-digit',
       month: 'short',
       hour: '2-digit',
@@ -153,15 +212,16 @@ export function relativeTime(iso) {
   if (!iso) return '—';
   const timestamp = new Date(iso).getTime();
   if (!Number.isFinite(timestamp)) return '—';
+  const english = getLanguage() === 'en';
   const delta = Math.max(0, Date.now() - timestamp);
-  if (delta < 45_000) return "à l'instant";
+  if (delta < 45_000) return english ? 'just now' : "à l'instant";
   const minutes = Math.floor(delta / 60_000);
-  if (minutes < 60) return `il y a ${minutes} min`;
+  if (minutes < 60) return english ? `${minutes} min ago` : `il y a ${minutes} min`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `il y a ${hours} h`;
+  if (hours < 24) return english ? `${hours} h ago` : `il y a ${hours} h`;
   const days = Math.floor(hours / 24);
-  if (days === 1) return 'hier';
-  if (days < 30) return `il y a ${days} j`;
+  if (days === 1) return english ? 'yesterday' : 'hier';
+  if (days < 30) return english ? `${days} d ago` : `il y a ${days} j`;
   return formatDateTime(iso);
 }
 
@@ -186,7 +246,7 @@ export const AGE_FEATURE = {
 
 export function formatInterval(seconds) {
   const value = Number(seconds) || 0;
-  if (value <= 5) return 'Instantané';
+  if (value <= 5) return t('Instantané');
   if (value < 60) return `${value} s`;
   return `${Math.round(value / 60)} min`;
 }
@@ -197,16 +257,17 @@ export function featureAllowed(key) {
 
 export function nextScanLabel(iso, status) {
   if (!iso) return '—';
-  if (status === 'paused') return 'En pause';
-  if (status === 'scanning') return 'En cours';
+  const english = getLanguage() === 'en';
+  if (status === 'paused') return english ? 'Paused' : 'En pause';
+  if (status === 'scanning') return english ? 'In progress' : 'En cours';
   const delta = new Date(iso).getTime() - Date.now();
   if (!Number.isFinite(delta)) return '—';
-  if (delta <= 0) return 'Imminent';
+  if (delta <= 0) return english ? 'Imminent' : 'Imminent';
   const seconds = Math.ceil(delta / 1000);
-  if (seconds < 60) return `Dans ${seconds} s`;
+  if (seconds < 60) return english ? `In ${seconds}s` : `Dans ${seconds} s`;
   const minutes = Math.ceil(seconds / 60);
-  if (minutes < 60) return `Dans ${minutes} min`;
-  return `Dans ${Math.ceil(minutes / 60)} h`;
+  if (minutes < 60) return english ? `In ${minutes} min` : `Dans ${minutes} min`;
+  return english ? `In ${Math.ceil(minutes / 60)} h` : `Dans ${Math.ceil(minutes / 60)} h`;
 }
 
 export function plural(count, singular, pluralValue = `${singular}s`) {
@@ -234,22 +295,38 @@ export function monitorPath(value) {
 }
 
 export function monitorStatus(monitor) {
-  return STATUS[monitor.status] || STATUS.active;
+  const meta = STATUS[monitor.status] || STATUS.active;
+  return { ...meta, label: t(meta.label) };
 }
 
 export function destinationLabel(monitor) {
-  if (monitor.webhookConfigured) return `Webhook ${monitor.webhookHint || 'configuré'}`;
-  if (monitor.discordConfigured) return 'Salon Discord';
-  return 'Dashboard uniquement';
+  if (monitor.webhookConfigured) {
+    return getLanguage() === 'en'
+      ? `Webhook ${monitor.webhookHint || 'configured'}`
+      : `Webhook ${monitor.webhookHint || 'configuré'}`;
+  }
+  if (monitor.discordConfigured) return t('Salon Discord');
+  return t('Dashboard uniquement');
 }
 
 export function filtersSummary(filters) {
   if (!filters) return '';
+  const english = getLanguage() === 'en';
   const parts = [];
   if (filters.include?.length) parts.push(`+ ${filters.include.join(', ')}`);
   if (filters.exclude?.length) parts.push(`− ${filters.exclude.join(', ')}`);
-  if (filters.minPrice !== null && filters.minPrice !== undefined) parts.push(`dès ${filters.minPrice} €`);
-  if (filters.maxPrice !== null && filters.maxPrice !== undefined) parts.push(`max ${filters.maxPrice} €`);
+  if (filters.excludedTypes?.length) {
+    const types = filters.excludedTypes
+      .map((id) => t(ITEM_TYPE_LABELS[id] || id))
+      .join(', ');
+    parts.push(english ? `Without ${types}` : `Sans ${types}`);
+  }
+  if (filters.minPrice !== null && filters.minPrice !== undefined) {
+    parts.push(english ? `from ${filters.minPrice} €` : `dès ${filters.minPrice} €`);
+  }
+  if (filters.maxPrice !== null && filters.maxPrice !== undefined) {
+    parts.push(english ? `max ${filters.maxPrice} €` : `max ${filters.maxPrice} €`);
+  }
   return parts.join(' · ');
 }
 
@@ -270,39 +347,41 @@ export function emptyState({ icon = 'radar', title, copy, action = '', secondary
 }
 
 export function itemCard(item, { compact = false, arriving = false } = {}) {
-  const title = item.title || 'Annonce Vinted';
-  const monitorName = item.monitor?.name || 'Surveillance';
+  const title = item.title || t('Annonce Vinted');
+  const monitorName = item.monitor?.name || t('Surveillance');
   const meta = [];
   if (item.brand) meta.push(item.brand);
-  if (item.size) meta.push(`Taille ${item.size}`);
+  if (item.size) meta.push(getLanguage() === 'en' ? `Size ${item.size}` : `Taille ${item.size}`);
   if (item.condition) meta.push(item.condition);
   const image = item.imageUrl
     ? `<img src="${esc(item.imageUrl)}" alt="${esc(title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
     : '';
+  const openLabel =
+    getLanguage() === 'en' ? `View ${title} on Vinted` : `Voir ${title} sur Vinted`;
   return `
     <article class="listing-card${arriving ? ' is-arriving' : ''}${compact ? ' is-compact' : ''}" data-item-id="${item.id}">
-      <a class="listing-media" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="Voir ${esc(title)} sur Vinted">
-        <div class="listing-image-fallback">${ICON('tag')}<span>Image indisponible</span></div>
+      <a class="listing-media" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(openLabel)}">
+        <div class="listing-image-fallback">${ICON('tag')}<span>${esc(t('Image indisponible'))}</span></div>
         ${image}
-        ${item.isNew ? `<span class="badge-new"><span class="live-dot"></span>Nouveau</span>` : ''}
+        ${item.isNew ? `<span class="badge-new"><span class="live-dot"></span>${esc(t('Nouveau'))}</span>` : ''}
         ${item.favouriteCount ? `<span class="listing-fav">${ICON('heart')}${formatCompact(item.favouriteCount)}</span>` : ''}
-        <span class="listing-source">${esc(monitorName)}</span>
+        <span class="listing-source" data-i18n-skip>${esc(monitorName)}</span>
       </a>
       <div class="listing-body">
         <div class="listing-heading">
-          <h3 class="listing-title" title="${esc(title)}">${esc(title)}</h3>
+          <h3 class="listing-title" title="${esc(title)}" data-i18n-skip>${esc(title)}</h3>
           <span class="listing-price">${formatPrice(item.priceCents, item.currency)}</span>
         </div>
         <div class="listing-meta">
           ${meta
             .slice(0, 2)
-            .map((value, index) => `${index ? '<span class="meta-separator"></span>' : ''}<span>${esc(value)}</span>`)
+            .map((value, index) => `${index ? '<span class="meta-separator"></span>' : ''}<span${item.brand && value === item.brand ? ' data-i18n-skip' : ''}>${esc(value)}</span>`)
             .join('')}
         </div>
         <div class="listing-foot">
           <span class="listing-domain">${esc(shortDomain(item.url))}</span>
           <a class="listing-open" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">
-            Ouvrir ${ICON('arrow-up-right')}
+            ${esc(t('Ouvrir'))} ${ICON('arrow-up-right')}
           </a>
         </div>
       </div>
@@ -385,11 +464,18 @@ export function applyAuthMode(auth = state.auth) {
   if (passwordForm) passwordForm.hidden = !password;
   if (divider) divider.hidden = !(oauth && password);
   if (lede) {
+    const english = getLanguage() === 'en';
     lede.textContent = oauth
-      ? 'Connectez votre compte Discord pour retrouver votre radar Vinted, vos alertes et votre statut VIP.'
+      ? english
+        ? 'Connect your Discord account to get back to your Vinted radar, alerts and VIP status.'
+        : 'Connectez votre compte Discord pour retrouver votre radar Vinted, vos alertes et votre statut VIP.'
       : password
-        ? 'Entrez votre mot de passe pour retrouver votre radar Vinted et vos alertes Discord.'
-        : 'Le radar est accessible librement. Configurez Discord OAuth pour activer les comptes.';
+        ? english
+          ? 'Enter your password to get back to your Vinted radar and Discord alerts.'
+          : 'Entrez votre mot de passe pour retrouver votre radar Vinted et vos alertes Discord.'
+        : english
+          ? 'The radar is freely accessible. Configure Discord OAuth to enable accounts.'
+          : 'Le radar est accessible librement. Configurez Discord OAuth pour activer les comptes.';
   }
 }
 

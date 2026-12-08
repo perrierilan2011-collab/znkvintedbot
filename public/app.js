@@ -19,12 +19,17 @@ import {
   main,
   monitorDialog,
   monitorForm,
+  nextScanLabel,
+  relativeTime,
   routeInfo,
   showLogin,
   state,
+  t,
   toast,
 } from './js/core.js';
+import { initI18n } from './js/i18n.js';
 import {
+  facetSearch,
   renderAdminUsers,
   renderNewItemsBanner,
   renderRoute,
@@ -170,7 +175,7 @@ function startTimers() {
   state.relativeTimer = setInterval(() => {
     $$('[data-relative]').forEach((element) => {
       const text = element.textContent;
-      if (text && element.dataset.relative) element.textContent = relative(element.dataset.relative);
+      if (text && element.dataset.relative) element.textContent = relativeTime(element.dataset.relative);
     });
   }, 30_000);
 
@@ -178,7 +183,7 @@ function startTimers() {
     $$('[data-countdown]').forEach((element) => {
       const iso = element.getAttribute('data-countdown');
       const status = element.getAttribute('data-status') || '';
-      element.textContent = nextScanText(iso, status);
+      element.textContent = nextScanLabel(iso, status);
     });
   }, 1000);
 
@@ -186,31 +191,6 @@ function startTimers() {
     if (document.hidden) return;
     void backgroundRefresh({ render: true, deliveries: state.route === '/alertes' });
   }, 45_000);
-}
-
-function relative(iso) {
-  if (!iso) return '—';
-  const delta = Math.max(0, Date.now() - new Date(iso).getTime());
-  if (delta < 45_000) return "à l'instant";
-  const minutes = Math.floor(delta / 60_000);
-  if (minutes < 60) return `il y a ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `il y a ${hours} h`;
-  const days = Math.floor(hours / 24);
-  return days === 1 ? 'hier' : `il y a ${days} j`;
-}
-
-function nextScanText(iso, status) {
-  if (status === 'paused') return 'En pause';
-  if (status === 'scanning') return 'En cours';
-  if (!iso) return '—';
-  const delta = new Date(iso).getTime() - Date.now();
-  if (!Number.isFinite(delta) || delta <= 0) return 'Imminent';
-  const seconds = Math.ceil(delta / 1000);
-  if (seconds < 60) return `Dans ${seconds} s`;
-  const minutes = Math.ceil(seconds / 60);
-  if (minutes < 60) return `Dans ${minutes} min`;
-  return `Dans ${Math.ceil(minutes / 60)} h`;
 }
 
 async function init() {
@@ -363,9 +343,14 @@ async function loadListings({ reset = false, page = null } = {}) {
   if (state.listingFilters.search) params.set('search', state.listingFilters.search);
   if (state.listingFilters.minPrice.trim()) params.set('minPrice', state.listingFilters.minPrice.trim());
   if (state.listingFilters.maxPrice.trim()) params.set('maxPrice', state.listingFilters.maxPrice.trim());
-  if (state.listingFilters.condition) params.set('condition', state.listingFilters.condition);
-  if (state.listingFilters.brand) params.set('brand', state.listingFilters.brand);
-  if (state.listingFilters.size) params.set('size', state.listingFilters.size);
+  for (const key of ['condition', 'brand', 'size', 'category', 'color']) {
+    const values = Array.isArray(state.listingFilters[key])
+      ? state.listingFilters[key]
+      : state.listingFilters[key]
+        ? [state.listingFilters[key]]
+        : [];
+    if (values.length) params.set(key, values.join(','));
+  }
 
   try {
     const data = await api(`/api/items?${params.toString()}`);
@@ -445,6 +430,15 @@ function navigate(path, { replace = false } = {}) {
 function bindStaticEvents() {
   document.addEventListener('click', handleDocumentClick);
 
+  document.addEventListener('znk:language', () => {
+    applyAuthMode(state.auth);
+    if (state.overview) {
+      renderRoute();
+      updateChrome();
+      if (state.route === '/annonces') updateListingsUI();
+    }
+  });
+
   document.addEventListener(
     'error',
     (event) => {
@@ -469,16 +463,22 @@ function bindStaticEvents() {
       state.listingFilters.sort = event.target.value;
       void loadListings({ reset: true });
     }
-    if (event.target.id === 'listing-condition-filter') {
-      state.listingFilters.condition = event.target.value;
-      void loadListings({ reset: true });
+    if (event.target.matches('[data-public-monitor]')) {
+      void togglePublicMonitor(event.target);
     }
-    if (event.target.id === 'listing-brand-filter') {
-      state.listingFilters.brand = event.target.value;
-      void loadListings({ reset: true });
-    }
-    if (event.target.id === 'listing-size-filter') {
-      state.listingFilters.size = event.target.value;
+    if (event.target.matches('input[data-facet]')) {
+      const group = event.target.dataset.facet;
+      const values = Array.isArray(state.listingFilters[group])
+        ? [...state.listingFilters[group]]
+        : [];
+      const value = event.target.value;
+      if (event.target.checked) {
+        if (!values.some((item) => item.toLowerCase() === value.toLowerCase())) values.push(value);
+      } else {
+        const index = values.findIndex((item) => item.toLowerCase() === value.toLowerCase());
+        if (index >= 0) values.splice(index, 1);
+      }
+      state.listingFilters[group] = values;
       void loadListings({ reset: true });
     }
     if (event.target.matches('[data-feature-key]')) {
@@ -501,6 +501,10 @@ function bindStaticEvents() {
       state.priceTimer = setTimeout(() => {
         if (state.route === '/annonces') void loadListings({ reset: true });
       }, 420);
+    }
+    if (event.target.matches('[data-facet-search]')) {
+      const menu = event.target.closest('.facet-menu');
+      if (menu) facetSearch(menu, event.target.value);
     }
     if (event.target.id === 'monitor-name') {
       if (event.target.value !== state.autoName) state.autoName = '';
@@ -760,6 +764,15 @@ async function handleAction(action, element) {
       await loadListings({ reset: true });
       $('.filter-bar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       break;
+    case 'clear-facet': {
+      const group = element.dataset.facet;
+      if (group && Array.isArray(state.listingFilters[group])) {
+        state.listingFilters[group] = [];
+        element.closest('.facet-menu')?.removeAttribute('open');
+        await loadListings({ reset: true });
+      }
+      break;
+    }
     case 'clear-listing-filters':
       state.listingFilters = {
         monitor: '',
@@ -767,9 +780,11 @@ async function handleAction(action, element) {
         sort: 'recent',
         minPrice: '',
         maxPrice: '',
-        condition: '',
-        brand: '',
-        size: '',
+        condition: [],
+        brand: [],
+        size: [],
+        category: [],
+        color: [],
       };
       state.newListings = 0;
       renderRoute();
@@ -887,6 +902,37 @@ async function toggleMonitor(id, button) {
     if (error.code !== 'AUTH_REQUIRED') toast({ type: 'error', title: 'Action impossible', message: error.message });
   } finally {
     button.disabled = false;
+  }
+}
+
+async function togglePublicMonitor(input) {
+  const id = input.dataset.publicMonitor;
+  if (!id) return;
+  const isPublic = input.checked;
+  input.disabled = true;
+  try {
+    const data = await api(`/api/monitors/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { isPublic },
+    });
+    const apply = (monitor) =>
+      monitor && monitor.id === id ? { ...monitor, ...data.monitor } : monitor;
+    if (state.overview?.monitors) state.overview.monitors = state.overview.monitors.map(apply);
+    state.monitors = (state.monitors || []).map(apply);
+    toast({
+      type: 'success',
+      title: isPublic ? 'Surveillance rendue publique' : 'Surveillance redevenue privée',
+      message: data.monitor?.name || '',
+    });
+    renderRoute();
+    updateChrome();
+  } catch (error) {
+    input.checked = !isPublic;
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Réglage impossible', message: error.message });
+    }
+  } finally {
+    input.disabled = false;
   }
 }
 
@@ -1140,6 +1186,11 @@ function openMonitorDialog(monitor = null) {
       option.disabled = Boolean(key) && state.access?.ages?.[option.value] === false;
     });
   }
+  const isAdmin = Boolean(state.auth.user?.isAdmin || state.access?.isAdmin);
+  const publicField = $('#monitor-public-field');
+  if (publicField) publicField.hidden = !isAdmin;
+  const publicInput = $('#monitor-public');
+  if (publicInput) publicInput.checked = Boolean(monitor?.isPublic);
   const filtersAllowed = state.access?.filters !== false;
   $$('#filters-details input').forEach((input) => {
     input.disabled = !filtersAllowed;
@@ -1156,8 +1207,16 @@ function openMonitorDialog(monitor = null) {
   $('#filter-exclude').value = (filters.exclude || []).join(', ');
   $('#filter-min').value = filters.minPrice ?? '';
   $('#filter-max').value = filters.maxPrice ?? '';
+  const excludedTypes = new Set(Array.isArray(filters.excludedTypes) ? filters.excludedTypes : []);
+  $$('#filter-banned-types input').forEach((input) => {
+    input.checked = excludedTypes.has(input.value);
+  });
   $('#filters-details').open = Boolean(
-    filters.include?.length || filters.exclude?.length || filters.minPrice !== null || filters.maxPrice !== null,
+    filters.include?.length ||
+      filters.exclude?.length ||
+      excludedTypes.size ||
+      filters.minPrice !== null ||
+      filters.maxPrice !== null,
   );
   updateWebhookHint();
   updateUrlFeedback();
@@ -1192,6 +1251,7 @@ async function submitMonitor(event) {
   const notify = $('#monitor-notify').checked;
   const include = parseList($('#filter-include').value);
   const exclude = parseList($('#filter-exclude').value);
+  const excludedTypes = $$('#filter-banned-types input:checked').map((input) => input.value);
   const minRaw = $('#filter-min').value;
   const maxRaw = $('#filter-max').value;
   const minPrice = minRaw === '' ? null : Number(minRaw);
@@ -1240,8 +1300,10 @@ async function submitMonitor(event) {
     intervalSeconds: state.selectedInterval,
     maxAgeHours: Number($('#monitor-max-age')?.value) || 0,
     notify,
-    filters: { include, exclude, minPrice, maxPrice },
+    filters: { include, exclude, excludedTypes, minPrice, maxPrice },
   };
+  const publicInput = $('#monitor-public');
+  if (publicInput && !publicInput.closest('[hidden]')) payload.isPublic = publicInput.checked;
   if (webhook) payload.webhookUrl = webhook;
   if (editing && state.clearWebhook) payload.webhookUrl = '';
 
@@ -1389,7 +1451,8 @@ function openAccountDialog() {
   const dialog = state.accountDialog;
   if (!dialog) return;
   const user = state.auth.user;
-  const name = user?.globalName || user?.username || 'Administrateur';
+  const rawName = user?.globalName || user?.username;
+  const name = rawName && rawName !== 'Administrateur' ? rawName : t('Administrateur');
   const avatar = $('#account-avatar');
   if (avatar) {
     avatar.innerHTML = user?.avatarUrl
@@ -1398,6 +1461,8 @@ function openAccountDialog() {
   }
   const title = $('#account-title');
   if (title) title.textContent = name;
+  const accountName = $('#account-name');
+  if (accountName) accountName.textContent = name;
   const subtitle = $('#account-subtitle');
   if (subtitle) {
     subtitle.textContent =
@@ -1573,6 +1638,13 @@ function insertLiveListing(item) {
   if (!state.listingLoaded || state.listingLoading) return;
   if (state.listingFilters.sort !== 'recent' || state.listingFilters.search) return;
   if (state.listingFilters.monitor && state.listingFilters.monitor !== item.monitor?.id) return;
+  if (
+    ['condition', 'brand', 'size', 'category', 'color'].some((key) =>
+      Array.isArray(state.listingFilters[key]) ? state.listingFilters[key].length : state.listingFilters[key],
+    )
+  ) {
+    return;
+  }
   const duplicate = state.listingItems.some(
     (existing) => existing.id === item.id || (existing.vintedId && existing.vintedId === item.vintedId),
   );
@@ -1644,12 +1716,14 @@ function scheduleBackgroundSync() {
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
+    initI18n();
     init().catch((error) => {
       console.error(error);
       hideBoot();
     });
   });
 } else {
+  initI18n();
   init().catch((error) => {
     console.error(error);
     hideBoot();

@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import { config } from '../config.js';
+import { inferItemColor, inferItemType } from './item-taxonomy.js';
 
 const VINTED_HOSTS = new Set([
   'vinted.fr',
@@ -520,6 +521,17 @@ export function parseVintedApiItems(payload, pageUrl = 'https://www.vinted.fr/ca
       apiText(entry.status) ||
       apiText(entry.condition) ||
       (boxParts.length ? boxParts[boxParts.length - 1] : '');
+    const rawCategory =
+      apiText(entry.catalog_title) ||
+      apiText(entry.category?.title) ||
+      apiText(entry.category) ||
+      apiText(entry.catalog?.title) ||
+      apiText(entry.catalog);
+    const rawColor =
+      apiText(entry.color?.title) ||
+      apiText(entry.color) ||
+      apiText(entry.colour?.title) ||
+      apiText(entry.colour);
 
     const price = moneyCents(entry.price);
     const total = moneyCents(entry.total_item_price);
@@ -547,6 +559,8 @@ export function parseVintedApiItems(payload, pageUrl = 'https://www.vinted.fr/ca
       brand: brand || null,
       size: size || null,
       condition: condition || null,
+      category: inferItemType(title, rawCategory),
+      color: inferItemColor(title, rawColor),
       priceCents: price.cents,
       totalPriceCents: total.cents ?? null,
       currency: total.currency || price.currency || 'EUR',
@@ -697,6 +711,8 @@ export function parseVintedPage(html, pageUrl = 'https://www.vinted.fr/catalog')
       brand: descriptionTitle || null,
       size: subtitle.size || null,
       condition: subtitle.condition || null,
+      category: inferItemType(title, descriptionTitle),
+      color: inferItemColor(title),
       priceCents: price.cents,
       totalPriceCents: total.cents ?? null,
       currency: total.cents ? total.currency : price.currency,

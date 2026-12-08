@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { FEATURES } from './features.js';
 import { DEFAULT_WEBHOOK_TEMPLATE } from './webhook-template.js';
 import { filtersFromDb } from './lib/filters.js';
+import { inferItemColor, inferItemType } from './lib/item-taxonomy.js';
 
 let database;
 let databasePath;
@@ -61,6 +62,7 @@ export function initDatabase(dataDir) {
       notify INTEGER NOT NULL DEFAULT 1,
       max_age_hours INTEGER NOT NULL DEFAULT 0,
       filters_json TEXT NOT NULL DEFAULT '{}',
+      is_public INTEGER NOT NULL DEFAULT 0,
       source TEXT NOT NULL DEFAULT 'dashboard',
       initial_sync_done INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -105,6 +107,8 @@ export function initDatabase(dataDir) {
       brand TEXT,
       size TEXT,
       condition TEXT,
+      category TEXT,
+      color TEXT,
       price_cents INTEGER,
       total_price_cents INTEGER,
       currency TEXT NOT NULL DEFAULT 'EUR',
@@ -151,13 +155,22 @@ export function initDatabase(dataDir) {
 
   ensureColumn(database, 'monitors', 'max_age_hours', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(database, 'monitors', 'owner_id', 'TEXT');
+  ensureColumn(database, 'monitors', 'is_public', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(database, 'items', 'posted_age_minutes', 'INTEGER');
   ensureColumn(database, 'items', 'posted_at', 'TEXT');
+  ensureColumn(database, 'items', 'category', 'TEXT');
+  ensureColumn(database, 'items', 'color', 'TEXT');
   ensureColumn(database, 'activity', 'owner_id', 'TEXT');
   ensureColumn(database, 'users', 'oauth_access_token', 'TEXT');
   ensureColumn(database, 'users', 'oauth_refresh_token', 'TEXT');
   ensureColumn(database, 'users', 'oauth_token_expires_at', 'TEXT');
   ensureColumn(database, 'users', 'oauth_scopes', 'TEXT');
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
+    CREATE INDEX IF NOT EXISTS idx_items_color ON items(color);
+    CREATE INDEX IF NOT EXISTS idx_monitors_public ON monitors(is_public);
+  `);
+  backfillItemTaxonomy(database);
 
   database
     .prepare(
@@ -196,9 +209,46 @@ function ensureColumn(conn, table, column, definition) {
   }
 }
 
+function backfillItemTaxonomy(conn) {
+  const rows = conn
+    .prepare(
+      `SELECT id, title, brand, category, color FROM items
+       WHERE category IS NULL OR TRIM(category) = '' OR color IS NULL OR TRIM(color) = ''`,
+    )
+    .all();
+  if (!rows.length) return;
+  const update = conn.prepare('UPDATE items SET category = COALESCE(NULLIF(?, \'\'), category), color = COALESCE(NULLIF(?, \'\'), color) WHERE id = ?');
+  conn.exec('BEGIN IMMEDIATE');
+  try {
+    for (const row of rows) {
+      const category = row.category || inferItemType(row.title, row.brand);
+      const color = row.color || inferItemColor(row.title);
+      update.run(category, color, row.id);
+    }
+    conn.exec('COMMIT');
+  } catch (error) {
+    conn.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 function getDb() {
   if (!database) throw new Error('La base de données n’est pas initialisée.');
   return database;
+}
+
+function normalizeFilterValues(value) {
+  const raw = Array.isArray(value) ? value : String(value || '').split(',');
+  const seen = new Set();
+  const values = [];
+  for (const entry of raw) {
+    const clean = String(entry || '').trim().toLowerCase();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    values.push(clean);
+    if (values.length >= 24) break;
+  }
+  return values;
 }
 
 function attachLinks(monitor) {
@@ -508,6 +558,7 @@ export const db = {
     notify = true,
     maxAgeHours = 0,
     filters = {},
+    isPublic = false,
     source = 'dashboard',
   }) {
     const now = nowIso();
@@ -519,9 +570,9 @@ export const db = {
         .prepare(
           `INSERT INTO monitors (
             id, owner_id, name, url, normalized_url, domain, enabled, interval_seconds, webhook_url,
-            discord_channel_id, notify, max_age_hours, filters_json, source, initial_sync_done, created_at,
-            updated_at, next_check_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+            discord_channel_id, notify, max_age_hours, filters_json, is_public, source, initial_sync_done,
+            created_at, updated_at, next_check_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
         )
         .run(
           id,
@@ -536,6 +587,7 @@ export const db = {
           notify ? 1 : 0,
           maxAgeHours,
           JSON.stringify(filters),
+          isPublic ? 1 : 0,
           source,
           now,
           now,
@@ -586,7 +638,7 @@ export const db = {
               (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id) AS item_count,
               (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id AND i.discovered_at >= ? AND i.is_baseline = 0) AS today_count
             FROM monitors m
-            WHERE m.owner_id = ?
+            WHERE m.owner_id = ? OR m.is_public = 1
             ORDER BY m.created_at ASC`,
           )
           .all(startOfTodayIso, ownerId)
@@ -626,6 +678,7 @@ export const db = {
       notify: 'notify',
       maxAgeHours: 'max_age_hours',
       filtersJson: 'filters_json',
+      isPublic: 'is_public',
       initialSyncDone: 'initial_sync_done',
       lastCheckedAt: 'last_checked_at',
       lastSuccessAt: 'last_success_at',
@@ -689,14 +742,25 @@ export const db = {
     return new Set(rows.map((row) => row.vinted_id));
   },
 
+  pruneItemsByTypes(monitorId, types = []) {
+    const values = normalizeFilterValues(types);
+    if (!monitorId || !values.length) return 0;
+    const placeholders = values.map(() => '?').join(', ');
+    const result = getDb()
+      .prepare(`DELETE FROM items WHERE monitor_id = ? AND LOWER(TRIM(category)) IN (${placeholders})`)
+      .run(monitorId, ...values);
+    if (result.changes > 0) touch();
+    return result.changes;
+  },
+
   insertItems(monitor, items, { baseline = false, notify = false } = {}) {
     const conn = getDb();
     const insertItem = conn.prepare(
       `INSERT OR IGNORE INTO items (
-        monitor_id, vinted_id, title, brand, size, condition, price_cents, total_price_cents,
-        currency, image_url, url, domain, favourite_count, discovered_at, posted_age_minutes,
-        posted_at, is_baseline, notification_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        monitor_id, vinted_id, title, brand, size, condition, category, color, price_cents,
+        total_price_cents, currency, image_url, url, domain, favourite_count, discovered_at,
+        posted_age_minutes, posted_at, is_baseline, notification_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertDelivery = conn.prepare(
       `INSERT INTO deliveries (
@@ -729,6 +793,8 @@ export const db = {
           item.brand,
           item.size,
           item.condition,
+          item.category || inferItemType(item.title, item.brand),
+          item.color || inferItemColor(item.title),
           item.priceCents,
           item.totalPriceCents,
           item.currency || 'EUR',
@@ -892,11 +958,13 @@ export const db = {
     condition = '',
     brand = '',
     size = '',
+    category = '',
+    color = '',
   } = {}) {
     const conditions = [];
     const params = [];
     if (ownerId) {
-      conditions.push('m.owner_id = ?');
+      conditions.push('(m.owner_id = ? OR m.is_public = 1)');
       params.push(ownerId);
     }
     if (monitorId) {
@@ -904,9 +972,9 @@ export const db = {
       params.push(monitorId);
     }
     if (search.trim()) {
-      conditions.push('(i.title LIKE ? OR i.brand LIKE ? OR i.size LIKE ?)');
+      conditions.push('(i.title LIKE ? OR i.brand LIKE ? OR i.size LIKE ? OR i.category LIKE ? OR i.color LIKE ?)');
       const term = `%${search.trim()}%`;
-      params.push(term, term, term);
+      params.push(term, term, term, term, term);
     }
     if (Number.isInteger(minPriceCents) && minPriceCents >= 0) {
       conditions.push('i.price_cents >= ?');
@@ -920,11 +988,15 @@ export const db = {
       ['i.condition', condition],
       ['i.brand', brand],
       ['i.size', size],
+      ['i.category', category],
+      ['i.color', color],
     ]) {
-      const clean = String(value || '').trim().toLowerCase();
-      if (!clean) continue;
-      conditions.push(`LOWER(TRIM(${column})) = ?`);
-      params.push(clean);
+      const values = normalizeFilterValues(value);
+      if (!values.length) continue;
+      conditions.push(
+        `LOWER(TRIM(${column})) IN (${values.map(() => '?').join(', ')})`,
+      );
+      params.push(...values);
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const order =
@@ -937,7 +1009,7 @@ export const db = {
 
     const rows = getDb()
       .prepare(
-        `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain
+        `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain, m.is_public AS monitor_is_public
          FROM items i
          JOIN monitors m ON m.id = i.monitor_id
          ${where}
@@ -952,7 +1024,7 @@ export const db = {
   },
 
   getItemFacets(ownerId = null) {
-    const scope = ownerId ? 'm.owner_id = ? AND ' : '';
+    const scope = ownerId ? '(m.owner_id = ? OR m.is_public = 1) AND ' : '';
     const params = ownerId ? [ownerId] : [];
     const query = (column) =>
       getDb()
@@ -971,6 +1043,8 @@ export const db = {
       brands: query('i.brand'),
       sizes: query('i.size'),
       conditions: query('i.condition'),
+      categories: query('i.category'),
+      colors: query('i.color'),
     };
   },
 
@@ -978,15 +1052,15 @@ export const db = {
     return ownerId
       ? getDb()
           .prepare(
-            `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain
+            `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain, m.is_public AS monitor_is_public
              FROM items i JOIN monitors m ON m.id = i.monitor_id
-             WHERE m.owner_id = ?
+             WHERE (m.owner_id = ? OR m.is_public = 1)
              ORDER BY i.discovered_at DESC, i.id DESC LIMIT ?`,
           )
           .all(ownerId, limit)
       : getDb()
           .prepare(
-            `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain
+            `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain, m.is_public AS monitor_is_public
              FROM items i JOIN monitors m ON m.id = i.monitor_id
              ORDER BY i.discovered_at DESC, i.id DESC LIMIT ?`,
           )
@@ -997,7 +1071,8 @@ export const db = {
     return (
       getDb()
         .prepare(
-          `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain, m.owner_id AS monitor_owner_id
+          `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain, m.owner_id AS monitor_owner_id,
+             m.is_public AS monitor_is_public
            FROM items i JOIN monitors m ON m.id = i.monitor_id WHERE i.id = ?`,
         )
         .get(id) || null
@@ -1023,7 +1098,14 @@ export const db = {
 
   getActivity(limit = 12, ownerId = null) {
     return ownerId
-      ? getDb().prepare('SELECT * FROM activity WHERE owner_id = ? ORDER BY id DESC LIMIT ?').all(ownerId, limit)
+      ? getDb()
+          .prepare(
+            `SELECT a.* FROM activity a
+             LEFT JOIN monitors m ON m.id = a.monitor_id
+             WHERE a.owner_id = ? OR m.is_public = 1
+             ORDER BY a.id DESC LIMIT ?`,
+          )
+          .all(ownerId, limit)
       : getDb().prepare('SELECT * FROM activity ORDER BY id DESC LIMIT ?').all(limit);
   },
 
@@ -1036,7 +1118,7 @@ export const db = {
              FROM deliveries d
              LEFT JOIN items i ON i.id = d.item_id
              LEFT JOIN monitors m ON m.id = d.monitor_id
-             WHERE m.owner_id = ?
+             WHERE m.owner_id = ? OR m.is_public = 1
              ORDER BY d.id DESC LIMIT ?`,
           )
           .all(ownerId, limit)
@@ -1055,10 +1137,10 @@ export const db = {
   getStats(startOfTodayIso, ownerId = null) {
     const conn = getDb();
     const itemJoin = ownerId ? 'JOIN monitors m ON m.id = i.monitor_id' : '';
-    const itemWhere = ownerId ? 'WHERE m.owner_id = ?' : '';
+    const itemWhere = ownerId ? 'WHERE (m.owner_id = ? OR m.is_public = 1)' : '';
     const deliveryJoin = ownerId ? 'JOIN monitors m ON m.id = d.monitor_id' : '';
-    const deliveryWhere = ownerId ? 'WHERE m.owner_id = ?' : '';
-    const monitorWhere = ownerId ? 'WHERE owner_id = ?' : '';
+    const deliveryWhere = ownerId ? 'WHERE (m.owner_id = ? OR m.is_public = 1)' : '';
+    const monitorWhere = ownerId ? 'WHERE (owner_id = ? OR is_public = 1)' : '';
     const totalItems = conn
       .prepare(`SELECT COUNT(*) AS count FROM items i ${itemJoin} ${itemWhere}`)
       .get(...(ownerId ? [ownerId] : [])).count;
@@ -1146,7 +1228,7 @@ export const db = {
         ? conn
             .prepare(
               `SELECT COUNT(*) AS count FROM items i JOIN monitors m ON m.id = i.monitor_id
-               WHERE m.owner_id = ? AND i.discovered_at >= ? AND i.discovered_at < ?`,
+               WHERE (m.owner_id = ? OR m.is_public = 1) AND i.discovered_at >= ? AND i.discovered_at < ?`,
             )
             .get(ownerId, start.toISOString(), end.toISOString()).count
         : conn

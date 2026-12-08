@@ -323,11 +323,20 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-function monitorResponse(monitor) {
-  return toPublicMonitor(monitor, engine);
+function monitorResponse(monitor, actor = null) {
+  return {
+    ...toPublicMonitor(monitor, engine),
+    canManage: !actor?.id || actor.isAdmin || monitor.owner_id === actor.id,
+  };
 }
 
 function canAccessMonitor(actor, monitor) {
+  if (!monitor) return false;
+  if (!actor?.id || actor.isAdmin) return true;
+  return monitor.owner_id === actor.id || Boolean(monitor.is_public);
+}
+
+function canManageMonitor(actor, monitor) {
   if (!monitor) return false;
   if (!actor?.id || actor.isAdmin) return true;
   return monitor.owner_id === actor.id;
@@ -349,14 +358,14 @@ function canReceiveEvent(actor, event) {
   const monitorId = eventMonitorId(event);
   if (!monitorId) return false;
   const monitor = db.getMonitor(monitorId);
-  return Boolean(monitor && monitor.owner_id === actor.id);
+  return Boolean(monitor && (monitor.owner_id === actor.id || monitor.is_public));
 }
 
 app.get('/api/overview', (req, res) => {
   const today = startOfToday().toISOString();
   const ownerId = scopeOwnerId(req.actor);
   const stats = db.getStats(today, ownerId);
-  const monitors = db.listMonitorsWithCounts(today, ownerId).map(monitorResponse);
+  const monitors = db.listMonitorsWithCounts(today, ownerId).map((monitor) => monitorResponse(monitor, req.actor));
   const items = db.getLatestItems(9, ownerId).map(toPublicItem);
   const activity = db.getActivity(9, ownerId).map(toPublicActivity);
   const days = db.getItemsByDay(7, ownerId);
@@ -380,13 +389,17 @@ app.get('/api/overview', (req, res) => {
 
 app.get('/api/monitors', (req, res) => {
   const today = startOfToday().toISOString();
-  res.json({ monitors: db.listMonitorsWithCounts(today, scopeOwnerId(req.actor)).map(monitorResponse) });
+  res.json({
+    monitors: db
+      .listMonitorsWithCounts(today, scopeOwnerId(req.actor))
+      .map((monitor) => monitorResponse(monitor, req.actor)),
+  });
 });
 
 app.post('/api/monitors', (req, res) => {
   try {
     const monitor = engine.createMonitor(req.body || {}, { source: 'dashboard', actor: req.actor });
-    res.status(201).json({ monitor: monitorResponse(db.getMonitor(monitor.id)) });
+    res.status(201).json({ monitor: monitorResponse(db.getMonitor(monitor.id), req.actor) });
   } catch (error) {
     sendApiError(res, error);
   }
@@ -395,7 +408,7 @@ app.post('/api/monitors', (req, res) => {
 app.patch('/api/monitors/:id', (req, res) => {
   try {
     engine.updateMonitor(req.params.id, req.body || {}, { actor: req.actor });
-    res.json({ monitor: monitorResponse(db.getMonitor(req.params.id)) });
+    res.json({ monitor: monitorResponse(db.getMonitor(req.params.id), req.actor) });
   } catch (error) {
     sendApiError(res, error);
   }
@@ -412,7 +425,7 @@ app.delete('/api/monitors/:id', (req, res) => {
 
 app.post('/api/monitors/:id/scan', (req, res) => {
   const monitor = db.getMonitor(req.params.id);
-  if (!monitor || !canAccessMonitor(req.actor, monitor)) {
+  if (!monitor || !canManageMonitor(req.actor, monitor)) {
     return res.status(404).json({ error: 'Surveillance introuvable.' });
   }
   if (!accessPayload(req.actor).manualScan) {
@@ -446,7 +459,7 @@ app.post('/api/scan-all', (req, res) => {
 app.post('/api/monitors/:id/test', async (req, res) => {
   try {
     const monitor = db.getMonitor(req.params.id);
-    if (!monitor || !canAccessMonitor(req.actor, monitor)) {
+    if (!monitor || !canManageMonitor(req.actor, monitor)) {
       return res.status(404).json({ error: 'Surveillance introuvable.' });
     }
     const result = await engine.testNotification(req.params.id, { actor: req.actor });
@@ -463,9 +476,11 @@ app.get('/api/items', (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 80) : '';
   const monitorId = typeof req.query.monitor === 'string' ? req.query.monitor : null;
   const textParam = (value, max = 80) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-  const condition = textParam(req.query.condition);
-  const brand = textParam(req.query.brand);
-  const size = textParam(req.query.size);
+  const condition = textParam(req.query.condition, 500);
+  const brand = textParam(req.query.brand, 500);
+  const size = textParam(req.query.size, 500);
+  const category = textParam(req.query.category, 500);
+  const color = textParam(req.query.color, 500);
   let minPriceCents = parsePriceToCents(req.query.minPrice);
   let maxPriceCents = parsePriceToCents(req.query.maxPrice);
   if (minPriceCents !== null && maxPriceCents !== null && minPriceCents > maxPriceCents) {
@@ -484,6 +499,8 @@ app.get('/api/items', (req, res) => {
     condition,
     brand,
     size,
+    category,
+    color,
   });
   res.json({
     items: rows.map(toPublicItem),
@@ -498,7 +515,12 @@ app.get('/api/items', (req, res) => {
 app.get('/api/items/:id', (req, res) => {
   const item = db.getItem(Number.parseInt(req.params.id, 10));
   if (!item) return res.status(404).json({ error: 'Annonce introuvable.' });
-  if (req.actor?.id && !req.actor.isAdmin && item.monitor_owner_id !== req.actor.id) {
+  if (
+    req.actor?.id &&
+    !req.actor.isAdmin &&
+    item.monitor_owner_id !== req.actor.id &&
+    !item.monitor_is_public
+  ) {
     return res.status(404).json({ error: 'Annonce introuvable.' });
   }
   res.json({ item: toPublicItem(item) });

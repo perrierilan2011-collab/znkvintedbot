@@ -1,0 +1,1224 @@
+const STORAGE_KEY = 'znk-language';
+const SUPPORTED = new Set(['en', 'fr']);
+
+const FR_TO_EN = {
+  // Boot / auth
+  'Initialisation du radar': 'Initialising radar',
+  "Accès privé": 'Private access',
+  'Le bon article.': 'The right item.',
+  'Avant tout le monde.': 'Before everyone else.',
+  'Connectez votre compte Discord pour retrouver votre radar Vinted et vos alertes.':
+    'Connect your Discord account to get back to your Vinted radar and alerts.',
+  'Continuer avec Discord': 'Continue with Discord',
+  'La connexion autorise un administrateur à vous ajouter au serveur Discord officiel.':
+    'Signing in lets an administrator add you to the official Discord server.',
+  'ou avec le mot de passe administrateur': 'or with the administrator password',
+  'Mot de passe': 'Password',
+  'Votre mot de passe': 'Your password',
+  'Afficher le mot de passe': 'Show password',
+  'Masquer le mot de passe': 'Hide password',
+  'Entrer dans le radar': 'Enter the radar',
+  'Accès réservé. Sessions chiffrées, surveillances privées.':
+    'Restricted access. Encrypted sessions, private monitors.',
+  'DERNIÈRE TROUVAILLE': 'LATEST FIND',
+  'Veste Nike — 18,00 €': 'Nike jacket — €18.00',
+  'il y a 12 secondes': '12 seconds ago',
+  '3 sources scannées': '3 sources scanned',
+  'Chaque nouvelle annonce arrive ici.': 'Every new listing lands here.',
+  'Puis directement sur votre Discord.': 'Then straight to your Discord.',
+  'Connexion impossible': 'Unable to sign in',
+  'Connexion Discord annulée.': 'Discord sign-in cancelled.',
+  'La session de connexion Discord a expiré. Réessayez.':
+    'The Discord sign-in session expired. Try again.',
+  'Discord n’a pas pu confirmer votre compte. Réessayez dans un instant.':
+    'Discord could not confirm your account. Try again in a moment.',
+  'La connexion Discord n’est pas encore configurée sur ce serveur.':
+    'Discord sign-in is not configured on this server yet.',
+  'Réessayez.': 'Try again.',
+  'Votre session a expiré. Reconnectez-vous.': 'Your session expired. Sign in again.',
+
+  // Shell
+  'Espace de veille': 'Watch space',
+  Pilotage: 'Control',
+  "Vue d'ensemble": 'Overview',
+  Annonces: 'Listings',
+  Surveillances: 'Monitors',
+  Alertes: 'Alerts',
+  'Panel admin': 'Admin panel',
+  Ressources: 'Resources',
+  'Guide de démarrage': 'Getting started',
+  'Radar en veille': 'Radar idle',
+  'Radar opérationnel': 'Radar running',
+  'Radar en pause': 'Radar paused',
+  'Attention requise': 'Attention needed',
+  'Ajoutez une première source pour commencer.': 'Add your first source to get started.',
+  'Dernier scan': 'Last scan',
+  Administrateur: 'Administrator',
+  'Administrateur · VIP': 'Administrator · VIP',
+  'Session privée': 'Private session',
+  'Se déconnecter': 'Sign out',
+  'Ouvrir le menu': 'Open menu',
+  'Fermer le menu': 'Close menu',
+  'Mon compte': 'My account',
+  'En direct': 'Live',
+  Reconnexion: 'Reconnecting',
+  Scanner: 'Scan',
+  'Ouvrir le guide': 'Open the guide',
+  'ZNK COP — radar Vinted indépendant': 'ZNK COP — independent Vinted radar',
+  'Surveillance en continu': 'Continuous monitoring',
+  'Chargement du radar, un instant…': 'Loading the radar, one moment…',
+  'Chargement du radar…': 'Loading the radar…',
+  'Chargement du panel admin…': 'Loading the admin panel…',
+
+  // Routes / status
+  'Annonces captées': 'Captured listings',
+  'Alertes Discord': 'Discord alerts',
+  'Panel administrateur': 'Administrator panel',
+  Actif: 'Active',
+  'En pause': 'Paused',
+  'Scan en cours': 'Scanning',
+  Erreur: 'Error',
+  Initialisation: 'Initialising',
+  'En cours': 'In progress',
+  Imminent: 'Imminent',
+  Instantané: 'Instant',
+  "à l'instant": 'just now',
+  hier: 'yesterday',
+
+  // Item taxonomy
+  Chaussures: 'Shoes',
+  Bas: 'Bottoms',
+  Hauts: 'Tops',
+  Robes: 'Dresses',
+  'Vestes et manteaux': 'Outerwear',
+  Sacs: 'Bags',
+  Accessoires: 'Accessories',
+  'Maillots de bain': 'Swimwear',
+  'Sous-vêtements': 'Underwear',
+  Enfant: 'Kids',
+  Beauté: 'Beauty',
+  Maison: 'Home',
+  Tech: 'Tech',
+  Collection: 'Collectibles',
+  Noir: 'Black',
+  Blanc: 'White',
+  Gris: 'Grey',
+  Beige: 'Beige',
+  Marron: 'Brown',
+  Rouge: 'Red',
+  Rose: 'Pink',
+  Orange: 'Orange',
+  Jaune: 'Yellow',
+  Vert: 'Green',
+  Bleu: 'Blue',
+  Violet: 'Purple',
+  Doré: 'Gold',
+  Argenté: 'Silver',
+  Multicolore: 'Multicolour',
+
+  // Overview
+  "Vue d'ensemble": 'Overview',
+  'Le radar, en un coup d’œil.': 'Your radar at a glance.',
+  "Le radar, en un coup d'œil.": 'Your radar at a glance.',
+  'Votre radar est prêt. Ajoutez une URL Vinted pour commencer à capter les nouvelles annonces.':
+    'Your radar is ready. Add a Vinted URL to start catching new listings.',
+  'Annonces suivies': 'Tracked listings',
+  "Nouvelles aujourd'hui": 'New today',
+  'Alertes envoyées': 'Alerts sent',
+  'Sources actives': 'Active sources',
+  'Dernières trouvailles': 'Latest finds',
+  'Les annonces les plus récemment captées': 'The most recently captured listings',
+  'Tout voir': 'View all',
+  'Le radar est silencieux.': 'The radar is quiet.',
+  'Votre radar est silencieux.': 'Your radar is quiet.',
+  'Votre première source vous attend.': 'Your first source is waiting.',
+  'La synchronisation initiale est peut-être encore en cours. Les prochaines annonces apparaîtront ici en direct.':
+    'The initial sync may still be running. New listings will appear here live.',
+  "Collez l'URL d'une recherche, d'un dressing ou d'une marque Vinted. Les nouveautés seront captées automatiquement.":
+    'Paste a Vinted search, closet or brand URL. New listings will be captured automatically.',
+  'Ajouter une source': 'Add a source',
+  'Voir les annonces': 'View listings',
+  'Volume capté': 'Captured volume',
+  'Annonces découvertes sur 7 jours': 'Listings discovered over 7 days',
+  '7 JOURS': '7 DAYS',
+  'Détection continue': 'Continuous detection',
+  'au pic': 'at peak',
+  Activité: 'Activity',
+  'Les derniers mouvements du radar': 'The latest radar activity',
+  "L'activité du radar apparaîtra ici dès la première analyse.":
+    'Radar activity will appear here after the first scan.',
+  'Sources en veille': 'Watched sources',
+  'dans votre radar': 'in your radar',
+  Gérer: 'Manage',
+  'Aucune source active': 'No active sources',
+  'Ajoutez ou reprenez une surveillance.': 'Add or resume a monitor.',
+
+  // Listings
+  "Flux d'annonces": 'Listing feed',
+  'Les trouvailles du radar.': 'The radar finds.',
+  "Toutes les annonces captées par vos surveillances, au même endroit. Cliquez sur une annonce pour l'ouvrir sur Vinted.":
+    'Every listing captured by your monitors, all in one place. Click a listing to open it on Vinted.',
+  'Rechercher un titre, une marque, une taille…': 'Search a title, brand or size…',
+  'Filtrer par surveillance': 'Filter by monitor',
+  'Toutes les sources': 'All sources',
+  'Trier les annonces': 'Sort listings',
+  'Plus récentes': 'Newest first',
+  'Prix croissant': 'Price: low to high',
+  'Prix décroissant': 'Price: high to low',
+  'Actualiser les annonces': 'Refresh listings',
+  Actualiser: 'Refresh',
+  Catégorie: 'Category',
+  'État': 'Condition',
+  Marque: 'Brand',
+  Taille: 'Size',
+  Couleur: 'Colour',
+  Toutes: 'All',
+  Tous: 'All',
+  Prix: 'Price',
+  'Prix minimum en euros': 'Minimum price in euros',
+  'Prix maximum en euros': 'Maximum price in euros',
+  'Filtrer par prix': 'Filter by price',
+  Réinitialiser: 'Reset',
+  Effacer: 'Clear',
+  'Rechercher…': 'Search…',
+  'Sélectionné': 'selected',
+  'sélectionné': 'selected',
+  'sélectionnés': 'selected',
+  'Aucune valeur disponible.': 'No values available.',
+  'Charger plus': 'Load more',
+  'Chargement…': 'Loading…',
+  'TOUT EST LÀ': 'ALL CAUGHT UP',
+  'Aucun résultat pour ces filtres. Essayez d’élargir le prix, la marque ou l’état, ou réinitialisez les filtres.':
+    'No results for these filters. Try widening the price, brand or condition, or reset the filters.',
+  "Aucun résultat pour ces filtres. Essayez d'élargir le prix, la marque ou l'état, ou réinitialisez les filtres.":
+    'No results for these filters. Try widening the price, brand or condition, or reset the filters.',
+  'Les prochaines annonces captées par vos surveillances apparaîtront ici.':
+    'New listings captured by your monitors will appear here.',
+  'Aucune annonce ici.': 'No listings here.',
+  'Annonces indisponibles': 'Listings unavailable',
+  'Flux actualisé': 'Feed refreshed',
+  'Nouvelle annonce captée': 'New listing captured',
+  'Elles viennent d’arriver dans votre radar.': 'They just landed in your radar.',
+  "Elles viennent d'arriver dans votre radar.": 'They just landed in your radar.',
+  'Image indisponible': 'Image unavailable',
+  Nouveau: 'New',
+  Ouvrir: 'Open',
+  'Voir sur Vinted': 'View on Vinted',
+  'Annonce Vinted': 'Vinted listing',
+  Surveillance: 'Monitor',
+  'Annonce supprimée': 'Listing removed',
+  'Webhook Discord': 'Discord webhook',
+  'Salon Discord': 'Discord channel',
+  'Dashboard uniquement': 'Dashboard only',
+  'Aucun webhook configuré': 'No webhook configured',
+  'configuré': 'configured',
+
+  // Monitors
+  'Vos sources, sous contrôle.': 'Your sources, under control.',
+  'Recherches, dressings, marques : chaque source est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.':
+    'Searches, closets, brands: every source is scanned at its own pace. New listings are remembered, then pushed to Discord.',
+  'Votre radar attend sa première source.': 'Your radar is waiting for its first source.',
+  "Ajoutez une URL de recherche, de dressing ou de marque Vinted. Le premier scan établit la référence, puis chaque nouveauté est captée en continu.":
+    'Add a Vinted search, closet or brand URL. The first scan sets the baseline, then every new listing is captured continuously.',
+  'Recherche, dressing ou marque Vinted': 'Vinted search, closet or brand',
+  'Ajouter une surveillance': 'Add a monitor',
+  'Nouvelle surveillance': 'New monitor',
+  'Voir le guide': 'View the guide',
+  'Dernière analyse': 'Last scan',
+  'en file': 'queued',
+  'Annonces': 'Listings',
+  "Aujourd'hui": 'Today',
+  Fréquence: 'Frequency',
+  'Prochain scan': 'Next scan',
+  'Mettre en pause': 'Pause',
+  Reprendre: 'Resume',
+  Tester: 'Test',
+  Modifier: 'Edit',
+  Scanner: 'Scan',
+  Supprimer: 'Delete',
+  'Supprimer la surveillance': 'Delete monitor',
+  'Surveillance publique — lecture seule': 'Public monitor — read only',
+  Public: 'Public',
+  'Âge max': 'Max age',
+  'Nouvelles uniquement': 'New only',
+  'Seules les nouvelles annonces sont envoyées sur Discord':
+    'Only new listings are sent to Discord',
+  'Les annonces plus anciennes ne sont pas envoyées sur Discord':
+    'Older listings are not sent to Discord',
+  'Le test des alertes est réservé aux comptes VIP':
+    'Alert testing is reserved for VIP accounts',
+  'Le scan manuel est réservé aux comptes VIP': 'Manual scanning is reserved for VIP accounts',
+  'Ajoutez un webhook ou un salon Discord pour tester':
+    'Add a webhook or Discord channel to test',
+  'Envoyer un message de test': 'Send a test message',
+  'via /znk': 'via /znk',
+  'Surveillance publique': 'Public monitor',
+  'Visible par tous les membres connectés. Seuls l’administrateur et le propriétaire peuvent la modifier, la mettre en pause ou la supprimer.':
+    'Visible to every signed-in member. Only the administrator and the owner can edit, pause or delete it.',
+  "Visible par tous les membres connectés. Seuls l'administrateur et le propriétaire peuvent la modifier, la mettre en pause ou la supprimer.":
+    'Visible to every signed-in member. Only the administrator and the owner can edit, pause or delete it.',
+
+  // Alerts
+  'Chaque trouvaille, au bon endroit.': 'Every find, in the right place.',
+  "Quand une annonce apparaît, ZNK COP l'envoie sur Discord avec sa photo, son prix et un lien direct — sans jamais noyer le salon.":
+    'When a listing appears, ZNK COP sends it to Discord with its photo, price and a direct link — without flooding the channel.',
+  'Une alerte, pas un spam.': 'An alert, not spam.',
+  'Le premier scan est silencieux. Ensuite, chaque nouvelle annonce déclenche un message unique. Les doublons sont automatiquement écartés.':
+    'The first scan is silent. After that, each new listing triggers a single message. Duplicates are skipped automatically.',
+  'Configurer un webhook': 'Set up a webhook',
+  Destinations: 'Destinations',
+  'reliée': 'connected',
+  'reliées': 'connected',
+  'à Discord': 'to Discord',
+  'Ajoutez une surveillance pour configurer une destination.':
+    'Add a monitor to configure a destination.',
+  Configurer: 'Configure',
+  'Journal des alertes': 'Alert log',
+  'dernières alertes traitées': 'latest alerts processed',
+  'OPÉRATIONNEL': 'OPERATIONAL',
+  'ÉCHEC': 'FAILED',
+  'ÉCHECS': 'FAILED',
+  'Aucune alerte envoyée.': 'No alerts sent.',
+  "Les alertes Discord apparaîtront ici dès qu'une nouvelle annonce sera captée. La synchronisation initiale ne déclenche volontairement aucune alerte.":
+    'Discord alerts will appear here as soon as a new listing is captured. The initial sync intentionally sends no alerts.',
+  'Ajouter une surveillance': 'Add a monitor',
+  Envoyée: 'Sent',
+  Échec: 'Failed',
+  Envoi: 'Sending',
+  'En file': 'Queued',
+  Réessayer: 'Retry',
+  'Alerte remise en file': 'Alert queued again',
+  'Journal indisponible': 'Log unavailable',
+  'Nouvel essai impossible': 'Retry failed',
+
+  // Admin
+  Administration: 'Administration',
+  'Le serveur, sous contrôle.': 'The server, under control.',
+  'Comptes Discord, statut VIP, fonctionnalités et message des webhooks. Tout se pilote ici.':
+    'Discord accounts, VIP status, features and webhook message. Everything is managed here.',
+  'Comptes Discord': 'Discord accounts',
+  'Fonctionnalités VIP': 'VIP features',
+  'Surveillances publiques': 'Public monitors',
+  'Visibles par tous les membres connectés': 'Visible to every signed-in member',
+  PubliqUES: 'PUBLIC',
+  PUBLIQUES: 'PUBLIC',
+  'Aucune surveillance à publier pour le moment.': 'No monitors to publish yet.',
+  Comptes: 'Accounts',
+  'compte': 'account',
+  'comptes': 'accounts',
+  'enregistré': 'registered',
+  'enregistrés': 'registered',
+  'Rechercher un pseudo ou un ID…': 'Search a username or ID…',
+  'Recherche des comptes…': 'Searching accounts…',
+  'Aucun compte ne correspond à cette recherche.': 'No account matches this search.',
+  'Aucun compte Discord enregistré pour le moment.': 'No Discord account registered yet.',
+  'Comptes indisponibles': 'Accounts unavailable',
+  'Message des webhooks': 'Webhook message',
+  'Personnalisez chaque alerte avec des variables entre accolades.':
+    'Customise every alert with variables in braces.',
+  GLOBAL: 'GLOBAL',
+  'Texte au-dessus de l’embed': 'Text above the embed',
+  "(facultatif)": '(optional)',
+  '(facultatif)': '(optional)',
+  Auteur: 'Author',
+  Titre: 'Title',
+  Description: 'Description',
+  'Pied de page': 'Footer',
+  'Bouton (ouvre l’annonce)': 'Button (opens the listing)',
+  'Bouton ZNK COP': 'ZNK COP button',
+  '(ouvre le site — laisser vide pour le masquer)': '(opens the site — leave empty to hide)',
+  'Couleur de l’embed': 'Embed colour',
+  'Afficher la photo': 'Show photo',
+  'Variables disponibles': 'Available variables',
+  '— cliquez pour insérer': '— click to insert',
+  'Astuce :': 'Tip:',
+  'ouvre l’annonce Vinted,': 'opens the Vinted listing,',
+  'ouvre ZNK COP.': 'opens ZNK COP.',
+  'affiche simplement l’URL du site.': 'simply shows the site URL.',
+  'Enregistrer le message': 'Save message',
+  'Réinitialiser': 'Reset',
+  'Modèle réinitialisé': 'Template reset',
+  'Enregistrez pour appliquer le message par défaut.':
+    'Save to apply the default message.',
+  'Message des webhooks enregistré': 'Webhook message saved',
+  'Les prochaines alertes utiliseront ce modèle.':
+    'Upcoming alerts will use this template.',
+  'Enregistrement impossible': 'Save failed',
+  'Enregistrement…': 'Saving…',
+  'Enregistrer les modifications': 'Save changes',
+  Aperçu: 'Preview',
+  'Chaque alerte utilise ce modèle. Les variables vides sont retirées automatiquement des lignes de détail.':
+    'Every alert uses this template. Empty variables are removed from detail lines automatically.',
+  'Serveur & Discord': 'Server & Discord',
+  'État technique en temps réel': 'Live technical status',
+  'BOT CONNECTÉ': 'BOT CONNECTED',
+  'BOT HORS LIGNE': 'BOT OFFLINE',
+  'BOT DÉSACTIVÉ': 'BOT DISABLED',
+  'Sauvegarde Supabase': 'Supabase backup',
+  'Synchronisation active': 'Sync active',
+  'Stockage local uniquement': 'Local storage only',
+  'Base locale': 'Local database',
+  'Processus': 'Process',
+  'Aucun serveur détecté': 'No server detected',
+  'Ajoutez le bot Discord avec DISCORD_TOKEN et DISCORD_GUILD_ID.':
+    'Add the Discord bot with DISCORD_TOKEN and DISCORD_GUILD_ID.',
+  'Dernière sauvegarde': 'Last backup',
+  'Restauré': 'Restored',
+  'Aucune sauvegarde distante': 'No remote backup',
+  'membres': 'members',
+  'boost': 'boost',
+  'boosts': 'boosts',
+  'salons': 'channels',
+  'liens': 'links',
+  'surveillances': 'monitors',
+  'SUPABASE ACTIF': 'SUPABASE ACTIVE',
+  'SUPABASE EN ERREUR': 'SUPABASE ERROR',
+  'LOCAL UNIQUEMENT': 'LOCAL ONLY',
+  'RÉGLAGES': 'SETTINGS',
+  'PUBLIQUES': 'PUBLIC',
+  'LIBRE': 'FREE',
+  'Traitement…': 'Processing…',
+  'Panel actualisé': 'Panel refreshed',
+  'Panel admin indisponible': 'Admin panel unavailable',
+  'Le panel admin est réservé à l’administrateur.': 'The admin panel is restricted to the administrator.',
+  "Le panel admin est réservé à l'administrateur.": 'The admin panel is restricted to the administrator.',
+  'Retour au radar': 'Back to the radar',
+  'Accès administrateur requis.': 'Administrator access required.',
+  'Ce panel est réservé au compte Discord défini dans ADMIN_DISCORD.':
+    'This panel is restricted to the Discord account set in ADMIN_DISCORD.',
+  'Action impossible': 'Action failed',
+  'Réglage impossible': 'Setting failed',
+  'Fonctionnalité VIP': 'VIP feature',
+  'Fonctionnalité ouverte à tous': 'Feature opened to everyone',
+  'Fonctionnalité passée en VIP': 'Feature restricted to VIPs',
+  'Fonctionnalité réservée aux comptes VIP': 'Feature reserved for VIP accounts',
+  'Compte passé en VIP': 'Account upgraded to VIP',
+  'Statut VIP retiré': 'VIP status removed',
+  'Passer VIP': 'Make VIP',
+  'Retirer VIP': 'Remove VIP',
+  'Inscrit': 'Joined',
+  'Compte VIP': 'VIP account',
+  'Accès libre': 'Open access',
+  'Compte Discord': 'Discord account',
+  'Compte standard': 'Standard account',
+  'COMPTE STANDARD': 'STANDARD ACCOUNT',
+  VIP: 'VIP',
+  ADMIN: 'ADMIN',
+  'Panel admin indisponible': 'Admin panel unavailable',
+  'Impossible de charger le radar.': 'Unable to load the radar.',
+  "Le radar n'a pas pu démarrer.": 'The radar could not start.',
+  'Erreur inconnue.': 'Unknown error.',
+  'Réessayer': 'Try again',
+
+  // Account
+  Profil: 'Profile',
+  'Votre accès à ZNK COP.': 'Your access to ZNK COP.',
+  'Accès local': 'Local access',
+  'Ouvrir le panel admin': 'Open the admin panel',
+  Fermer: 'Close',
+  'Accès libre. Configurez Discord OAuth pour activer les comptes et le VIP.':
+    'Open access. Configure Discord OAuth to enable accounts and VIP.',
+  'Session administrateur locale': 'Local administrator session',
+  'Compte créé': 'Account created',
+  'Dernière connexion': 'Last sign-in',
+  'Accès administrateur sans compte Discord.':
+    'Administrator access without a Discord account.',
+  'Fermer cette session ?': 'Close this session?',
+  'Vous devrez ressaisir votre mot de passe pour retrouver le radar.':
+    'You will need to enter your password again to get back to the radar.',
+
+  // Guide
+  'Trois étapes. Zéro friction.': 'Three steps. Zero friction.',
+  'Un radar prêt à traquer les bonnes affaires pendant que vous vaquez à vos occupations.':
+    'A radar ready to hunt bargains while you get on with your day.',
+  'Copiez une URL de recherche, de dressing ou de marque':
+    'Copy a search, closet or brand URL',
+  "Sur Vinted, lancez votre recherche puis copiez l'URL de la barre d'adresse. Un dressing et une page de marque fonctionnent aussi.":
+    'On Vinted, run your search then copy the address bar URL. A closet and a brand page work too.',
+  'Copier l’exemple': 'Copy the example',
+  'Créez votre webhook Discord': 'Create your Discord webhook',
+  'Dans Discord : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook. Copiez l’URL du webhook, puis collez-la dans la surveillance.':
+    'In Discord: Channel settings → Integrations → Webhooks → New webhook. Copy the webhook URL, then paste it into the monitor.',
+  'Laissez le radar travailler': 'Let the radar do the work',
+  'La première analyse crée la référence. Ensuite, chaque nouvelle annonce est affichée ici et envoyée sur Discord avec sa photo, son prix et un bouton direct.':
+    'The first scan sets the baseline. After that, every new listing is shown here and sent to Discord with its photo, price and a direct button.',
+  'Conseil : privilégiez la recherche “Nouveautés” (tri par plus récent) pour détecter les annonces au plus vite.':
+    'Tip: use the “Newest” search (sorted by most recent) to spot listings as early as possible.',
+  'Aide Discord': 'Discord help',
+
+  // Monitor form
+  'Nouvelle source': 'New source',
+  "Collez un lien Vinted. Le radar s'occupe du reste.":
+    'Paste a Vinted link. The radar handles the rest.',
+  'Liens Vinted à surveiller': 'Vinted links to monitor',
+  'Retirer ce lien': 'Remove this link',
+  'Ajouter un autre lien': 'Add another link',
+  'Ajouter un autre lien Vinted': 'Add another Vinted link',
+  'Regroupez plusieurs recherches dans une seule surveillance. Les liens supplémentaires sont réservés aux comptes VIP.':
+    'Group several searches in one monitor. Extra links are reserved for VIP accounts.',
+  'Regroupez plusieurs recherches, dressings ou marques dans une seule surveillance.':
+    'Group several searches, closets or brands in one monitor.',
+  'Nom de la surveillance': 'Monitor name',
+  'Ex. Nike — taille M': 'e.g. Nike — size M',
+  'Fréquence de scan': 'Scan frequency',
+  'Vérification toutes les 5 secondes': 'Check every 5 seconds',
+  'Le mode instantané vérifie toutes les 5 secondes. Vinted peut limiter les requêtes.':
+    'Instant mode checks every 5 seconds. Vinted may rate-limit requests.',
+  'Âge maximum de l’annonce': 'Maximum listing age',
+  "Âge maximum de l'annonce": 'Maximum listing age',
+  'Seulement les nouvelles': 'New listings only',
+  'Toutes les annonces': 'All listings',
+  '1 heure maximum': 'Up to 1 hour',
+  '6 heures maximum': 'Up to 6 hours',
+  '24 heures maximum': 'Up to 24 hours',
+  '3 jours maximum': 'Up to 3 days',
+  '7 jours maximum': 'Up to 7 days',
+  '30 jours maximum': 'Up to 30 days',
+  '« Seulement les nouvelles » envoie chaque annonce dès sa détection. Les autres filtres limitent l’âge maximum ; les annonces trop anciennes restent visibles dans le dashboard.':
+    '“New listings only” sends every listing as soon as it is detected. Other filters cap the maximum age; older listings remain visible in the dashboard.',
+  "« Seulement les nouvelles » envoie chaque annonce dès sa détection. Les autres filtres limitent l'âge maximum ; les annonces trop anciennes restent visibles dans le dashboard.":
+    '“New listings only” sends every listing as soon as it is detected. Other filters cap the maximum age; older listings remain visible in the dashboard.',
+  'Alertes Discord': 'Discord alerts',
+  'Chaque nouvelle annonce peut partir automatiquement sur Discord.':
+    'Every new listing can be sent to Discord automatically.',
+  Actives: 'Enabled',
+  'Salon Discord déjà connecté': 'Discord channel already connected',
+  'Cette source a été créée via': 'This source was created via',
+  'Les alertes partent dans le salon configuré.':
+    'Alerts go to the configured channel.',
+  'Webhook Discord': 'Discord webhook',
+  '(conseillé)': '(recommended)',
+  Retirer: 'Remove',
+  'Paramètres du salon → Intégrations → Webhooks. Laissez vide pour consulter les annonces ici uniquement.':
+    'Channel settings → Integrations → Webhooks. Leave empty to view listings here only.',
+  'Aucun webhook configuré': 'No webhook configured',
+  'Le webhook sera retiré à l’enregistrement. Les annonces resteront visibles dans le dashboard.':
+    'The webhook will be removed on save. Listings stay visible in the dashboard.',
+  'Un webhook est déjà configuré. Laissez vide pour le conserver, ou collez une nouvelle URL pour le remplacer.':
+    'A webhook is already configured. Leave empty to keep it, or paste a new URL to replace it.',
+  "Un webhook est déjà configuré. Laissez vide pour le conserver, ou collez une nouvelle URL pour le remplacer.":
+    'A webhook is already configured. Leave empty to keep it, or paste a new URL to replace it.',
+  'Aujourd’hui': 'Today',
+  "Aujourd'hui": 'Today',
+  'Nouvelle annonce · votre surveillance': 'New listing · your monitor',
+  'Le titre de l’annonce apparaîtra ici': 'The listing title will appear here',
+  "Le titre de l'annonce apparaîtra ici": 'The listing title will appear here',
+  'Marque · Taille · État': 'Brand · Size · Condition',
+  'Prix · 25,00 €': 'Price · €25.00',
+  'Voir l’annonce': 'View listing',
+  "Voir l'annonce": 'View listing',
+  'Affiner avec des filtres': 'Refine with filters',
+  'Mots-clés et fourchette de prix — facultatif': 'Keywords and price range — optional',
+  'Mots-clés inclus': 'Included keywords',
+  'Séparés par des virgules. Un seul suffit.': 'Comma-separated. One is enough.',
+  'Mots-clés exclus': 'Excluded keywords',
+  'Toute annonce contenant un de ces mots est ignorée.':
+    'Any listing containing one of these words is ignored.',
+  'Prix minimum': 'Minimum price',
+  'Prix maximum': 'Maximum price',
+  'Sans limite': 'No limit',
+  'Types d’objets à exclure': 'Item types to exclude',
+  "Types d'objets à exclure": 'Item types to exclude',
+  'Les annonces correspondant à ces types sont ignorées : elles n’apparaissent ni sur le site ni dans les webhooks. Exemple : un lien Nike avec « Chaussures » et « Bas » exclus ne garde que les hauts et accessoires.':
+    'Listings matching these types are ignored: they appear neither on the site nor in webhooks. Example: a Nike link excluding “Shoes” and “Bottoms” keeps only tops and accessories.',
+  "Les annonces correspondant à ces types sont ignorées : elles n'apparaissent ni sur le site ni dans les webhooks. Exemple : un lien Nike avec « Chaussures » et « Bas » exclus ne garde que les hauts et accessoires.":
+    'Listings matching these types are ignored: they appear neither on the site nor in webhooks. Example: a Nike link excluding “Shoes” and “Bottoms” keeps only tops and accessories.',
+  'Le scan initial': 'The initial scan',
+  'Les annonces déjà en ligne servent de point de départ. Vous ne recevez pas 90 alertes d’un coup.':
+    'Listings already online become the starting point. You do not get 90 alerts at once.',
+  'Ensuite, en continu': 'Then, continuously',
+  'À chaque nouveau dépôt, l’annonce apparaît ici et votre webhook Discord est prévenu.':
+    'Each time a listing is posted, it appears here and your Discord webhook is notified.',
+  'Sans doublons': 'No duplicates',
+  'Chaque annonce est mémorisée par son identifiant Vinted. Aucune alerte en double.':
+    'Every listing is remembered by its Vinted ID. No duplicate alerts.',
+  'Comment récupérer une URL Vinted ?': 'How do I get a Vinted URL?',
+  Annuler: 'Cancel',
+  'Lancer la surveillance': 'Start monitoring',
+  'Modifier la surveillance': 'Edit monitor',
+  'Réglages de la source': 'Source settings',
+  'Ajustez la fréquence, les alertes ou les filtres de cette surveillance.':
+    'Adjust the frequency, alerts or filters for this monitor.',
+  'Création…': 'Creating…',
+  'Surveillance créée': 'Monitor created',
+  'Analyse initiale lancée. Les prochaines annonces déclencheront vos alertes.':
+    'Initial scan started. Upcoming listings will trigger your alerts.',
+  'Surveillance mise à jour': 'Monitor updated',
+  'Surveillance supprimée': 'Monitor deleted',
+  'Surveillance en pause': 'Monitor paused',
+  'Surveillance reprise': 'Monitor resumed',
+  'Surveillance rendue publique': 'Monitor made public',
+  'Surveillance redevenue privée': 'Monitor made private',
+  'Supprimer cette surveillance ?': 'Delete this monitor?',
+  'Supprimer définitivement': 'Delete permanently',
+  'Confirmation': 'Confirmation',
+  'Cette action est définitive. Les annonces déjà captées seront retirées du radar.':
+    'This action is permanent. Listings already captured will be removed from the radar.',
+  'Scan lancé': 'Scan started',
+  'Scan impossible': 'Scan failed',
+  'Les nouvelles annonces apparaîtront dès que possible.':
+    'New listings will appear as soon as possible.',
+  'Message de test envoyé': 'Test message sent',
+  'Le webhook Discord répond correctement.': 'The Discord webhook responded correctly.',
+  'Le salon Discord a reçu le message.': 'The Discord channel received the message.',
+  'Test impossible': 'Test failed',
+  'Actualisation impossible': 'Refresh failed',
+  'Copie impossible': 'Copy failed',
+  'Exemple copié': 'Example copied',
+  'Remplacez « nike » par votre recherche.': 'Replace “nike” with your search.',
+  'Copiez l’URL manuellement.': 'Copy the URL manually.',
+  'Action impossible': 'Action failed',
+  'Fonctionnalité VIP': 'VIP feature',
+  'Les liens multiples sont réservés aux comptes VIP.':
+    'Multiple links are reserved for VIP accounts.',
+  'Les liens multiples sont réservés aux comptes VIP':
+    'Multiple links are reserved for VIP accounts',
+  'Les liens supplémentaires sont réservés aux comptes VIP. Vous pouvez conserver les liens déjà configurés.':
+    'Extra links are reserved for VIP accounts. You can keep links already configured.',
+  'Les filtres avancés sont réservés aux comptes VIP':
+    'Advanced filters are reserved for VIP accounts',
+  'Ajoutez au moins un lien Vinted.': 'Add at least one Vinted link.',
+  'Collez une URL Vinted pour continuer.': 'Paste a Vinted URL to continue.',
+  'Cette URL n’est pas valide.': 'This URL is not valid.',
+  "Cette URL n'est pas valide.": 'This URL is not valid.',
+  'Utilisez un lien Vinted (vinted.fr, vinted.de, vinted.be…).':
+    'Use a Vinted link (vinted.fr, vinted.de, vinted.be…).',
+  "Ce lien pointe vers une annonce. Utilisez l'URL d'une recherche ou d'un dressing.":
+    'This link points to a listing. Use a search or closet URL.',
+  "Utilisez une recherche, un dressing ou une marque — pas la page d'accueil.":
+    'Use a search, closet or brand — not the home page.',
+  'Cette page Vinted ne peut pas être surveillée.': 'This Vinted page cannot be monitored.',
+  'Surveillance Vinted': 'Vinted monitor',
+  'Page Vinted': 'Vinted page',
+  'Recherche Vinted reconnue': 'Vinted search recognised',
+  'Catalogue Vinted reconnu': 'Vinted catalogue recognised',
+  'Dressing Vinted reconnu': 'Vinted closet recognised',
+  'Marque Vinted reconnue': 'Vinted brand recognised',
+  'Catalogue Vinted': 'Vinted catalogue',
+  'Lien Vinted reconnu': 'Vinted link recognised',
+  'Le webhook Discord n’est pas valide. Vérifiez l’URL copiée.':
+    'The Discord webhook is not valid. Check the copied URL.',
+  'Le prix minimum est invalide.': 'The minimum price is invalid.',
+  'Le prix maximum est invalide.': 'The maximum price is invalid.',
+  'Le prix minimum doit être inférieur au prix maximum.':
+    'The minimum price must be lower than the maximum price.',
+  'Un autre lien Vinted…': 'Another Vinted link…',
+  'Webhook configuré': 'Webhook configured',
+  'laisser vide pour conserver': 'leave empty to keep',
+  'Aucun lien Vinted': 'No Vinted link',
+
+  // Server / API messages
+  'Surveillance introuvable.': 'Monitor not found.',
+  'Annonce introuvable.': 'Listing not found.',
+  'Alerte introuvable.': 'Alert not found.',
+  'Alerte introuvable ou déjà en cours.': 'Alert not found or already in progress.',
+  'Compte introuvable.': 'Account not found.',
+  'Le statut VIP est invalide.': 'The VIP status is invalid.',
+  'Fonctionnalité inconnue.': 'Unknown feature.',
+  'Valeur VIP invalide.': 'Invalid VIP value.',
+  'Le salon Discord est invalide.': 'The Discord channel is invalid.',
+  'Le webhook doit être une URL de webhook Discord valide.':
+    'The webhook must be a valid Discord webhook URL.',
+  'Seul un administrateur peut rendre une surveillance publique.':
+    'Only an administrator can make a monitor public.',
+  'Aucune source active': 'No active sources',
+  'Ajoutez ou reprenez une surveillance.': 'Add or resume a monitor.',
+  'Aucune fréquence de scan n’est disponible pour ce compte.':
+    'No scan frequency is available for this account.',
+  'Cette URL est déjà surveillée.': 'This URL is already monitored.',
+  'La requête a échoué': 'The request failed',
+  'Connexion impossible. Vérifiez votre réseau puis réessayez.':
+    'Connection failed. Check your network and try again.',
+
+  // Server and parser errors shown in the dashboard
+  'Cette surveillance appartient à un autre compte.':
+    'This monitor belongs to another account.',
+  'Choisissez une fréquence de scan valide.': 'Choose a valid scan frequency.',
+  "L'âge maximum doit être un nombre d'heures positif.":
+    'The maximum age must be a positive number of hours.',
+  "L’âge maximum doit être un nombre d’heures positif.":
+    'The maximum age must be a positive number of hours.',
+  'Ajoutez un webhook Discord à cette surveillance pour tester les alertes.':
+    'Add a Discord webhook to this monitor to test alerts.',
+  "Aucun lien Vinted n'a pu être analysé.": 'No Vinted link could be scanned.',
+  "Aucun lien Vinted n’a pu être analysé.": 'No Vinted link could be scanned.',
+  'Accès réservé à l’administrateur.': 'Administrator access required.',
+  "Accès réservé à l'administrateur.": 'Administrator access required.',
+  'Discord ne répond pas pour le moment. Réessayez dans quelques secondes.':
+    'Discord is not responding right now. Try again in a few seconds.',
+  "La connexion Discord n'est pas configurée.":
+    'Discord sign-in is not configured.',
+  'Le scan manuel est réservé aux comptes VIP.':
+    'Manual scanning is reserved for VIP accounts.',
+  'Requête refusée.': 'Request denied.',
+  'Requête invalide.': 'Invalid request.',
+  'La requête est trop volumineuse.': 'The request is too large.',
+  'Trop de tentatives. Réessayez dans quelques minutes.':
+    'Too many attempts. Try again in a few minutes.',
+  'Utilisez la connexion Discord pour accéder au radar.':
+    'Use Discord sign-in to access the radar.',
+  'Seules les URL Vinted sont acceptées.': 'Only Vinted URLs are accepted.',
+  'Réponse API incomplète.': 'Incomplete API response.',
+  "Réponse API sans liste d’annonces.": 'API response without a listing list.',
+  "Réponse API sans liste d'annonces.": 'API response without a listing list.',
+  'Vinted a renvoyé une réponse invalide.': 'Vinted returned an invalid response.',
+  "Vinted n'a pas renvoyé de données JSON.": 'Vinted did not return JSON data.',
+  "Vinted n’a pas renvoyé de données JSON.": 'Vinted did not return JSON data.',
+  "Vinted n'a pas renvoyé une page valide.": 'Vinted did not return a valid page.',
+  "Vinted n’a pas renvoyé une page valide.": 'Vinted did not return a valid page.',
+  "Cette page Vinted n'a pas pu être analysée.":
+    'This Vinted page could not be scanned.',
+  "Cette page Vinted n’a pas pu être analysée.":
+    'This Vinted page could not be scanned.',
+  'Cette page Vinted est introuvable. Vérifiez l’URL.':
+    'This Vinted page could not be found. Check the URL.',
+  "Cette page Vinted est introuvable. Vérifiez l'URL.":
+    'This Vinted page could not be found. Check the URL.',
+  'Cette page Vinted ne peut pas être surveillée. Utilisez une recherche, un dressing ou une marque.':
+    'This Vinted page cannot be monitored. Use a search, closet or brand.',
+  'La page Vinted est trop volumineuse pour être analysée.':
+    'The Vinted page is too large to scan.',
+  'Aucune annonce détectée sur cette page. Vérifiez que le lien pointe bien vers une recherche, un dressing ou une marque Vinted.':
+    'No listings found on this page. Check that the link points to a Vinted search, closet or brand.',
+  "Ce lien pointe vers une annonce. Utilisez plutôt l'URL d'une recherche, d'un dressing ou d'une marque.":
+    'This link points to a listing. Use a search, closet or brand URL instead.',
+  "Ce lien pointe vers une annonce. Utilisez plutôt l’URL d’une recherche, d’un dressing ou d’une marque.":
+    'This link points to a listing. Use a search, closet or brand URL instead.',
+  'Vinted a affiché une vérification de sécurité. La surveillance réessaiera automatiquement.':
+    'Vinted showed a security check. The monitor will retry automatically.',
+  'Vinted a refusé la requête. La surveillance réessaiera automatiquement.':
+    'Vinted rejected the request. The monitor will retry automatically.',
+  "Vinted n'a pas fourni de session. La surveillance réessaiera automatiquement.":
+    'Vinted did not provide a session. The monitor will retry automatically.',
+  "Vinted n’a pas fourni de session. La surveillance réessaiera automatiquement.":
+    'Vinted did not provide a session. The monitor will retry automatically.',
+  'aucun résultat': 'no results',
+  'pas encore publié': 'not published yet',
+
+  // Remaining interface labels
+  Confirmation: 'Confirmation',
+  'Navigation principale': 'Main navigation',
+  "ZNK COP - vue d'ensemble": 'ZNK COP - overview',
+  'ZNK COP — vue d’ensemble': 'ZNK COP — overview',
+  'Passer en français': 'Switch to French',
+  'Passer en anglais': 'Switch to English',
+  'enfant, lot, défaut': 'kids, lot, flaws',
+  'Ajoutez une première URL Vinted pour commencer à capter les nouvelles annonces.':
+    'Add your first Vinted URL to start capturing new listings.',
+  'Reprenez une surveillance pour relancer la détection.':
+    'Resume a monitor to restart detection.',
+  'Scanner maintenant': 'Scan now',
+  'Photo de l’annonce': 'Listing photo',
+  'Annonces captées sur les sept derniers jours': 'Listings captured over the last seven days',
+  'Accès refusé': 'Access denied',
+  'Scan…': 'Scanning…',
+  'Ouvrir ZNK COP': 'Open ZNK COP',
+  'Bot Discord connecté': 'Discord bot connected',
+  'Bot Discord hors ligne': 'Discord bot offline',
+  'Bot Discord configuré · hors ligne': 'Discord bot configured · offline',
+  'Bot Discord non configuré · webhooks disponibles':
+    'Discord bot not configured · webhooks available',
+  'en attente de la prochaine trouvaille': 'waiting for the next find',
+  annonce: 'listing',
+  annonces: 'listings',
+  active: 'active',
+  actives: 'active',
+  'en pause': 'paused',
+  erreur: 'error',
+  erreurs: 'errors',
+  alerte: 'alert',
+  alertes: 'alerts',
+  'en file': 'queued',
+  'Taille unique': 'One size',
+  'Size Taille unique': 'One size',
+  'Votre accès Discord à ZNK COP.': 'Your Discord access to ZNK COP.',
+  'Très bon état': 'Very good condition',
+  'Bon état': 'Good condition',
+  'Neuf avec étiquette': 'New with tags',
+  'Neuf sans étiquette': 'New without tags',
+  Satisfaisant: 'Satisfactory',
+
+  // Feature catalogue (admin)
+  'Fréquences de scan': 'Scan frequencies',
+  'Filtres d’âge': 'Age filters',
+  "Filtres d'âge": 'Age filters',
+  'Scan instantané (5 s)': 'Instant scan (5s)',
+  'Vérifie les nouvelles annonces toutes les 5 secondes.':
+    'Checks for new listings every 5 seconds.',
+  'Scan 1 minute': '1-minute scan',
+  'Vérifie les nouvelles annonces toutes les minutes.':
+    'Checks for new listings every minute.',
+  'Scan 2 minutes': '2-minute scan',
+  'Vérifie les nouvelles annonces toutes les 2 minutes.':
+    'Checks for new listings every 2 minutes.',
+  'Scan 5 minutes': '5-minute scan',
+  'Vérifie les nouvelles annonces toutes les 5 minutes.':
+    'Checks for new listings every 5 minutes.',
+  'Scan 15 minutes': '15-minute scan',
+  'Vérifie les nouvelles annonces toutes les 15 minutes.':
+    'Checks for new listings every 15 minutes.',
+  'Scan 30 minutes': '30-minute scan',
+  'Vérifie les nouvelles annonces toutes les 30 minutes.':
+    'Checks for new listings every 30 minutes.',
+  'N’envoie que les annonces qui viennent d’apparaître.':
+    'Only sends listings that have just appeared.',
+  "N'envoie que les annonces qui viennent d'apparaître.":
+    'Only sends listings that have just appeared.',
+  'Âge maximum 1 heure': 'Maximum age 1 hour',
+  'Ignore les annonces de plus d’une heure.': 'Ignores listings older than one hour.',
+  "Ignore les annonces de plus d'une heure.": 'Ignores listings older than one hour.',
+  'Âge maximum 6 heures': 'Maximum age 6 hours',
+  'Ignore les annonces de plus de 6 heures.': 'Ignores listings older than 6 hours.',
+  'Âge maximum 24 heures': 'Maximum age 24 hours',
+  'Ignore les annonces de plus de 24 heures.': 'Ignores listings older than 24 hours.',
+  'Âge maximum 3 jours': 'Maximum age 3 days',
+  'Ignore les annonces de plus de 3 jours.': 'Ignores listings older than 3 days.',
+  'Âge maximum 7 jours': 'Maximum age 7 days',
+  'Ignore les annonces de plus de 7 jours.': 'Ignores listings older than 7 days.',
+  'Âge maximum 30 jours': 'Maximum age 30 days',
+  'Ignore les annonces de plus de 30 jours.': 'Ignores listings older than 30 days.',
+  'Plusieurs liens par surveillance': 'Multiple links per monitor',
+  'Permet de regrouper plusieurs recherches, dressings ou marques dans une seule surveillance.':
+    'Lets you group several searches, closets or brands in a single monitor.',
+  'Filtres mots-clés et prix': 'Keyword and price filters',
+  'Affiner les annonces avec des mots-clés inclus/exclus et un prix minimum/maximum.':
+    'Refine listings with included/excluded keywords and a minimum/maximum price.',
+  'Envoyer automatiquement les nouvelles annonces sur Discord.':
+    'Automatically send new listings to Discord.',
+  'Scan manuel': 'Manual scan',
+  'Lancer un scan immédiat depuis le dashboard ou Discord.':
+    'Run an immediate scan from the dashboard or Discord.',
+  'Test des alertes': 'Alert testing',
+  'Envoyer un message de test vers un webhook ou un salon Discord.':
+    'Send a test message to a webhook or Discord channel.',
+};
+
+const PATTERNS = [
+  // Monitor activity from the server
+  [/^Surveillance « (.+) » créée$/, (m, name) => `Monitor “${name}” created`],
+  [/^Surveillance « (.+) » mise à jour$/, (m, name) => `Monitor “${name}” updated`],
+  [/^Surveillance « (.+) » supprimée$/, (m, name) => `Monitor “${name}” deleted`],
+  [
+    /^Indexation initiale de « (.+) » — (\d+) annonces?$/,
+    (m, name, count) => `Initial indexing of “${name}” — ${count} ${Number(count) === 1 ? 'listing' : 'listings'}`,
+  ],
+  [
+    /^Indexation initiale de « (.+) » — (\d+) annonces?$/,
+    (m, name, count) => `Initial indexing of “${name}” — ${count} listings`,
+  ],
+  [
+    /^Surveillance « (.+) » prête, aucune annonce pour le moment$/,
+    (m, name) => `Monitor “${name}” ready, no listings yet`,
+  ],
+  [
+    /^(\d+) nouvelle(?:s)? annonce(?:s)? sur « (.+) »$/,
+    (m, count, name) => `${count} new ${Number(count) === 1 ? 'listing' : 'listings'} on “${name}”`,
+  ],
+  [
+    /^(\d+) annonce(?:s)? plus ancienne(?:s)? que (.+) ignorée(?:s)? sur « (.+) »$/,
+    (m, count, age, name) =>
+      `${count} ${Number(count) === 1 ? 'listing' : 'listings'} older than ${age} ignored on “${name}”`,
+  ],
+  [
+    /^(\d+) annonce(?:s)? exclue(?:s)? par les types bannis sur « (.+) »$/,
+    (m, count, name) =>
+      `${count} ${Number(count) === 1 ? 'listing' : 'listings'} excluded by banned types on “${name}”`,
+  ],
+  [
+    /^(\d+) lien(?:s)? en erreur sur « (.+) » : (.+)$/,
+    (m, count, name, details) =>
+      `${count} ${Number(count) === 1 ? 'link' : 'links'} failed on “${name}”: ${translateCore(details)}`,
+  ],
+  [/^Erreur de scan pour « (.+) » : (.+)$/, (m, name, details) => `Scan error for “${name}”: ${translateCore(details)}`],
+  [/^VIP activé pour (.+)$/, (m, name) => `VIP enabled for ${name}`],
+  [/^VIP retiré pour (.+)$/, (m, name) => `VIP removed from ${name}`],
+
+  // Counts and plurals
+  [/^([\d\s.,]+) annonces?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'listing' : 'listings'}`],
+  [/^([\d\s.,]+) surveillances?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'monitor' : 'monitors'}`],
+  [/^([\d\s.,]+) sources?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'source' : 'sources'}`],
+  [/^([\d\s.,]+) alertes?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'alert' : 'alerts'}`],
+  [/^([\d\s.,]+) liens?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'link' : 'links'}`],
+  [/^([\d\s.,]+) comptes?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'account' : 'accounts'}`],
+  [/^([\d\s.,]+) échecs?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'failure' : 'failures'}`],
+  [/^([\d\s.,]+) erreurs?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'error' : 'errors'}`],
+  [/^([\d\s.,]+) sélectionnés?$/i, (m, count) => `${count} selected`],
+  [/^([\d\s.,]+) options?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'option' : 'options'}`],
+  [/^([\d\s.,]+) comptes? enregistrés?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'account' : 'accounts'} registered`],
+  [
+    /^([\d\s.,]+) fonctionnalités? réservées? aux VIP$/i,
+    (m, count) => `${count} ${count.trim() === '1' ? 'feature' : 'features'} restricted to VIPs`,
+  ],
+  [/^([\d\s.,]+) en file d'envoi$/i, (m, count) => `${count} queued`],
+  [/^([\d\s.,]+) en attente$/i, (m, count) => `${count} pending`],
+  [/^([\d\s.,]+) en file$/i, (m, count) => `${count} queued`],
+  [/^\+([\d\s.,]+) depuis minuit$/i, (m, count) => `+${count} since midnight`],
+  [/^Âge max (.+)$/, (m, value) => `Max age ${translateCore(value)}`],
+  [/^([\d\s.,]+) au total$/, (m, count) => `${count} total`],
+  [
+    /^([\d\s.,]+) sources? à vérifier$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'source' : 'sources'} to check`,
+  ],
+  [
+    /^([\d\s.,]+) webhooks? actifs?$/,
+    (m, count) => `${count} active ${count.trim() === '1' ? 'webhook' : 'webhooks'}`,
+  ],
+  [
+    /^([\d\s.,]+) surveillances? dans votre radar$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'monitor' : 'monitors'} in your radar`,
+  ],
+  [
+    /^([\d\s.,]+) sources? reliées? à Discord$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'source' : 'sources'} connected to Discord`,
+  ],
+  [
+    /^([\d\s.,]+) sources? en erreur$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'source' : 'sources'} in error`,
+  ],
+  [/^([\d\s.,]+) RÉGLAGES$/, (m, count) => `${count} SETTINGS`],
+  [/^([\d\s.,]+) PUBLIQUES$/, (m, count) => `${count} PUBLIC`],
+  [/^Dernière sauvegarde (.+)$/, (m, value) => `Last backup ${translateCore(value)}`],
+  [/^Restauré (.+)$/, (m, value) => `Restored ${translateCore(value)}`],
+  [/^Compte créé (.+)$/, (m, value) => `Account created ${translateCore(value)}`],
+  [/^Dernière connexion (.+)$/, (m, value) => `Last sign-in ${translateCore(value)}`],
+  [
+    /^Webhook configuré \((.+)\) — laisser vide pour conserver$/,
+    (m, hint) => `Webhook configured (${hint}) — leave empty to keep`,
+  ],
+  [/^Lien (\d+) : (.+)$/, (m, index, message) => `Link ${index}: ${translateCore(message)}`],
+  [
+    /^« (.+) » et ses annonces seront retirées du radar\. Cette action est définitive\.$/,
+    (m, name) => `“${name}” and its listings will be removed from the radar. This action is permanent.`,
+  ],
+  [
+    /^(.+) — Vinted a peut-être limité la requête\. Le radar réessaiera automatiquement\.$/,
+    (m, names) => `${names} — Vinted may have rate-limited the request. The radar will retry automatically.`,
+  ],
+  [
+    /^TOUT EST LÀ · (.+)$/,
+    (m, count) => `ALL CAUGHT UP · ${translateCore(count)}`,
+  ],
+  [
+    /^(\d+) (?:nouvelle(?:s)? )?annonce(?:s)? captée(?:s)? — afficher$/,
+    (m, count) => `${count} new ${Number(count) === 1 ? 'listing' : 'listings'} caught — show`,
+  ],
+  [
+    /^Les (\d+) dernières alertes traitées$/,
+    (m, count) => `The latest ${count} alerts processed`,
+  ],
+  [
+    /^([\d\s.,]+) sources? actives? scrute(?:nt)? Vinted en continu\. Chaque nouveauté atterrit ici, puis dans votre Discord\.$/,
+    (m, count) =>
+      `${count} active ${count.trim() === '1' ? 'source is' : 'sources are'} scanning Vinted continuously. Every new listing lands here, then in your Discord.`,
+  ],
+  [
+    /^([\d\s.,]+) sources? surveille(?:nt)? Vinted en continu\.$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'source is' : 'sources are'} monitoring Vinted continuously.`,
+  ],
+  [
+    /^([\d\s.,]+) sources? en erreur\. Le radar réessaiera automatiquement\.$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'source is' : 'sources are'} in error. The radar will retry automatically.`,
+  ],
+  [
+    /^([\d\s.,]+) surveillances? en cours d'analyse\.$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'monitor is' : 'monitors are'} being scanned.`,
+  ],
+  [
+    /^([\d\s.,]+) membres · ([\d\s.,]+) boosts? · ([\d\s.,]+) salons$/,
+    (m, members, boosts, channels) => `${members} members · ${boosts} boosts · ${channels} channels`,
+  ],
+  [
+    /^([\d\s.,]+) liens? · ([\d\s.,]+) surveillances$/,
+    (m, links, monitors) => `${links} links · ${monitors} monitors`,
+  ],
+  [
+    /^([\d\s.,]+) admin(?:s)? · ([\d\s.,]+) VIP$/,
+    (m, admins, vip) => `${admins} admins · ${vip} VIP`,
+  ],
+  [
+    /^([\d\s.,]+) liens? suivis?$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'link' : 'links'} tracked`,
+  ],
+  [
+    /^([\d\s.,]+) (?:annonce|annonces) — (\d{4}-\d{2}-\d{2})$/,
+    (m, count, date) => `${count} ${Number(count) === 1 ? 'listing' : 'listings'} — ${date}`,
+  ],
+
+  [
+    /^([\d\s.,]+) alertes? depuis le lancement$/i,
+    (m, count) => `${count} ${count.trim() === '1' ? 'alert' : 'alerts'} since launch`,
+  ],
+  [
+    /^([\d\s.,]+) en file d'envoi$/i,
+    (m, count) => `${count} queued for delivery`,
+  ],
+  [
+    /^([\d\s.,]+) en file · ([\d\s.,]+) échecs?$/i,
+    (m, queued, failed) =>
+      `${queued} queued · ${failed} ${failed.trim() === '1' ? 'failure' : 'failures'}`,
+  ],
+  [
+    /^([\d\s.,]+) échecs? · ([\d\s.,]+) au total$/i,
+    (m, failed, total) =>
+      `${failed} ${failed.trim() === '1' ? 'failure' : 'failures'} · ${total} total`,
+  ],
+  [/^Dernière analyse (.+)$/, (m, value) => `Last scan ${translateCore(value)}`],
+  [/^Size (\d+) ans(.*)$/i, (m, count, suffix) => `Size ${count} years${suffix}`],
+  [/^Size (\d+) mois(.*)$/i, (m, count, suffix) => `Size ${count} months${suffix}`],
+  [/^(\d+) ans(.*)$/i, (m, count, suffix) => `${count} years${suffix}`],
+  [/^(\d+) mois(.*)$/i, (m, count, suffix) => `${count} months${suffix}`],
+  [
+    /^(\d+) nouvelles annonces captées$/,
+    (m, count) => `${count} new listings captured`,
+  ],
+  [/^(\d+) nouvelle annonce captée$/, (m, count) => `${count} new listing captured`],
+
+  // Relative time and countdowns
+  [/^il y a (\d+) min$/, (m, value) => `${value} min ago`],
+  [/^il y a (\d+) h$/, (m, value) => `${value} h ago`],
+  [/^il y a (\d+) j$/, (m, value) => `${value} d ago`],
+  [/^Dans (\d+) s$/, (m, value) => `In ${value}s`],
+  [/^Dans (\d+) min$/, (m, value) => `In ${value} min`],
+  [/^Dans (\d+) h$/, (m, value) => `In ${value} h`],
+  [/^(\d+) h (\d+) min$/, (m, hours, minutes) => `${hours} h ${minutes} min`],
+  [/^(\d+) j$/, (m, value) => `${value} d`],
+  [/^(\d+) min$/, (m, value) => `${value} min`],
+  [/^(\d+) s$/, (m, value) => `${value}s`],
+
+  [/^Rechercher dans (.+)$/, (m, label) => `Search in ${translateCore(label)}`],
+  [/^(.+) sélectionné(?:s)?$/, (m, count) => `${count} selected`],
+];
+
+function normalizeKey(value) {
+  return String(value || '').replace(/[’‘]/g, "'");
+}
+
+const NORMALIZED_DICTIONARY = new Map(
+  Object.entries(FR_TO_EN).map(([fr, en]) => [normalizeKey(fr), en]),
+);
+
+const storage = {
+  get() {
+    try {
+      return localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(value) {
+    try {
+      localStorage.setItem(STORAGE_KEY, value);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+let language = SUPPORTED.has(storage.get()) ? storage.get() : 'en';
+
+const textOriginals = new Map();
+const attributeOriginals = new Map();
+let observer = null;
+
+export function getLanguage() {
+  return language;
+}
+
+export function isEnglish() {
+  return language === 'en';
+}
+
+export function locale() {
+  return language === 'en' ? 'en-GB' : 'fr-FR';
+}
+
+function translateCore(text) {
+  const source = String(text ?? '').replace(/\s+/g, ' ').trim();
+  const exact = NORMALIZED_DICTIONARY.get(normalizeKey(source));
+  if (exact !== undefined) return exact;
+  for (const [pattern, replacement] of PATTERNS) {
+    const match = pattern.exec(source);
+    if (match) {
+      try {
+        return replacement(...match);
+      } catch {
+        return text;
+      }
+    }
+  }
+  return text;
+}
+
+export function t(value) {
+  const text = String(value ?? '');
+  if (!text || language === 'fr') return text;
+  return translateCore(text);
+}
+
+function translateText(raw) {
+  const leading = raw.match(/^\s*/)?.[0] || '';
+  const trailing = raw.match(/\s*$/)?.[0] || '';
+  const core = raw.slice(leading.length, raw.length - trailing.length);
+  if (!core) return raw;
+  const translated = translateCore(core);
+  return translated === core ? raw : `${leading}${translated}${trailing}`;
+}
+
+function shouldSkip(node) {
+  const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  if (!element) return true;
+  return Boolean(
+    element.closest(
+      'script, style, svg, code, pre, textarea, [data-i18n-skip], [contenteditable="true"]',
+    ),
+  );
+}
+
+function translateNode(node) {
+  if (!node || shouldSkip(node)) return;
+  if (node.nodeType === Node.TEXT_NODE) {
+    const current = node.data;
+    if (!current.trim()) return;
+    const translated = translateText(current);
+    if (translated === current) return;
+    textOriginals.set(node, current);
+    node.data = translated;
+    return;
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+  for (const attribute of ['placeholder', 'title', 'aria-label']) {
+    const current = node.getAttribute(attribute);
+    if (!current) continue;
+    const translated = translateText(current);
+    if (translated === current) continue;
+    let original = attributeOriginals.get(node);
+    if (!original) {
+      original = new Map();
+      attributeOriginals.set(node, original);
+    }
+    original.set(attribute, current);
+    node.setAttribute(attribute, translated);
+  }
+
+  for (const child of node.childNodes) translateNode(child);
+}
+
+export function applyTranslations(root = document.body) {
+  if (language !== 'en' || !root) return;
+  if (root.nodeType === Node.TEXT_NODE) {
+    translateNode(root);
+    return;
+  }
+  if (root.nodeType !== Node.ELEMENT_NODE) return;
+  if (root === document.body) {
+    translateNode(document.documentElement);
+    return;
+  }
+  translateNode(root);
+}
+
+function restoreFrench() {
+  for (const [node, original] of textOriginals) {
+    if (!node.isConnected) {
+      textOriginals.delete(node);
+      continue;
+    }
+    node.data = original;
+  }
+  for (const [node, original] of attributeOriginals) {
+    if (!node.isConnected) {
+      attributeOriginals.delete(node);
+      continue;
+    }
+    for (const [attribute, value] of original) node.setAttribute(attribute, value);
+  }
+}
+
+export function setLanguage(next) {
+  const target = SUPPORTED.has(next) ? next : 'en';
+  if (target === language) return;
+  language = target;
+  storage.set(target);
+  document.documentElement.lang = target;
+  if (target === 'fr') {
+    restoreFrench();
+  } else {
+    applyTranslations(document.body);
+  }
+  updateLanguageToggle();
+  updateDocumentMeta();
+  document.dispatchEvent(new CustomEvent('znk:language', { detail: { language: target } }));
+}
+
+export function updateLanguageToggle() {
+  const button = document.querySelector('#lang-toggle');
+  if (!button) return;
+  const target = language === 'en' ? 'fr' : 'en';
+  button.dataset.targetLanguage = target;
+  button.setAttribute(
+    'aria-label',
+    language === 'en' ? 'Switch to French' : 'Passer en anglais',
+  );
+  button.setAttribute(
+    'title',
+    language === 'en' ? 'Switch to French' : 'Passer en anglais',
+  );
+  const label = button.querySelector('#lang-toggle-label');
+  if (label) label.textContent = language === 'en' ? 'FR' : 'EN';
+}
+
+function updateDocumentMeta() {
+  const description = document.querySelector('meta[name="description"]');
+  if (!description) return;
+  description.setAttribute(
+    'content',
+    language === 'en'
+      ? 'ZNK COP — your Vinted radar. Monitor your searches and get every new listing on Discord.'
+      : 'ZNK COP — votre radar Vinted. Surveillez vos recherches et recevez chaque nouvelle annonce sur Discord.',
+  );
+}
+
+export function toggleLanguage() {
+  setLanguage(language === 'en' ? 'fr' : 'en');
+}
+
+function startObserver() {
+  if (observer || typeof MutationObserver === 'undefined') return;
+  observer = new MutationObserver((mutations) => {
+    if (language !== 'en') return;
+    for (const mutation of mutations) {
+      if (mutation.type === 'characterData') {
+        translateNode(mutation.target);
+      } else if (mutation.type === 'attributes') {
+        translateNode(mutation.target);
+      } else {
+        mutation.addedNodes.forEach((node) => translateNode(node));
+      }
+    }
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['placeholder', 'title', 'aria-label'],
+  });
+}
+
+export function initI18n() {
+  document.documentElement.lang = language;
+  applyTranslations(document.body);
+  updateLanguageToggle();
+  updateDocumentMeta();
+  startObserver();
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('#lang-toggle')) {
+      event.preventDefault();
+      toggleLanguage();
+    }
+  });
+  document.addEventListener('znk:language', () => {
+    applyTranslations(document.body);
+  });
+}

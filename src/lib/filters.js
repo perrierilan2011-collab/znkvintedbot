@@ -1,5 +1,8 @@
+import { inferItemType, isItemTypeId } from './item-taxonomy.js';
+
 const MAX_TERMS = 12;
 const MAX_TERM_LENGTH = 80;
+const MAX_EXCLUDED_TYPES = 24;
 
 function normalizeTerm(value) {
   return String(value || '')
@@ -24,6 +27,20 @@ function uniqueTerms(terms) {
     seen.add(key);
     result.push(term);
     if (result.length >= MAX_TERMS) break;
+  }
+  return result;
+}
+
+function normalizeExcludedTypes(values) {
+  const source = Array.isArray(values) ? values : [];
+  const seen = new Set();
+  const result = [];
+  for (const value of source) {
+    const id = String(value || '').trim().toLowerCase();
+    if (!isItemTypeId(id) || seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
+    if (result.length >= MAX_EXCLUDED_TYPES) break;
   }
   return result;
 }
@@ -53,6 +70,7 @@ export function normalizeFilters(input = {}) {
     exclude,
     minPriceCents,
     maxPriceCents,
+    excludedTypes: normalizeExcludedTypes(source.excludedTypes),
   };
 }
 
@@ -62,6 +80,7 @@ export function filtersToPublic(filters) {
     exclude: Array.isArray(filters?.exclude) ? filters.exclude : [],
     minPrice: Number.isInteger(filters?.minPriceCents) ? filters.minPriceCents / 100 : null,
     maxPrice: Number.isInteger(filters?.maxPriceCents) ? filters.maxPriceCents / 100 : null,
+    excludedTypes: normalizeExcludedTypes(filters?.excludedTypes),
   };
 }
 
@@ -82,7 +101,13 @@ export function filtersFromDb(json) {
       [minPriceCents, maxPriceCents] = [maxPriceCents, minPriceCents];
     }
 
-    return { include, exclude, minPriceCents, maxPriceCents };
+    return {
+      include,
+      exclude,
+      minPriceCents,
+      maxPriceCents,
+      excludedTypes: normalizeExcludedTypes(source.excludedTypes),
+    };
   } catch {
     return normalizeFilters({});
   }
@@ -90,13 +115,21 @@ export function filtersFromDb(json) {
 
 export function itemMatchesFilters(item, filters) {
   const normalized = filters?.include ? filters : normalizeFilters(filters);
-  const haystack = `${item.title || ''} ${item.brand || ''} ${item.size || ''} ${item.condition || ''}`.toLowerCase();
+  const haystack = `${item.title || ''} ${item.brand || ''} ${item.size || ''} ${item.condition || ''}`
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 
   if (normalized.include.length && !normalized.include.some((term) => haystack.includes(term.toLowerCase()))) {
     return false;
   }
   if (normalized.exclude.length && normalized.exclude.some((term) => haystack.includes(term.toLowerCase()))) {
     return false;
+  }
+
+  if (normalized.excludedTypes?.length) {
+    const itemType = item.category || inferItemType(item.title, item.brand);
+    if (itemType && normalized.excludedTypes.includes(itemType)) return false;
   }
 
   const price = item.priceCents ?? item.price ?? null;
@@ -110,6 +143,7 @@ export function describeFilters(filters) {
   const parts = [];
   if (normalized.include.length) parts.push(`Inclut ${normalized.include.join(', ')}`);
   if (normalized.exclude.length) parts.push(`Exclut ${normalized.exclude.join(', ')}`);
+  if (normalized.excludedTypes?.length) parts.push(`Sans ${normalized.excludedTypes.join(', ')}`);
   if (normalized.minPriceCents !== null) parts.push(`Min. ${(normalized.minPriceCents / 100).toFixed(2)} €`);
   if (normalized.maxPriceCents !== null) parts.push(`Max. ${(normalized.maxPriceCents / 100).toFixed(2)} €`);
   return parts.length ? parts.join(' · ') : 'Toutes les annonces';

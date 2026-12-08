@@ -29,6 +29,7 @@ test('filtersToPublic converts cents back to euros', () => {
     exclude: [],
     minPrice: 10.5,
     maxPrice: null,
+    excludedTypes: [],
   });
 });
 
@@ -40,6 +41,7 @@ test('filtersFromDb restores stored cents without converting them twice', () => 
       exclude: ['lot'],
       minPriceCents: 1000,
       maxPriceCents: 3000,
+      excludedTypes: [],
     },
   );
 });
@@ -50,6 +52,7 @@ test('filtersFromDb tolerates invalid JSON', () => {
     exclude: [],
     minPriceCents: null,
     maxPriceCents: null,
+    excludedTypes: [],
   });
 });
 
@@ -69,4 +72,23 @@ test('itemMatchesFilters supports a single include term as OR', () => {
   const filters = normalizeFilters({ include: ['jordan'] });
   assert.equal(itemMatchesFilters({ title: 'Air Jordan 4', priceCents: 8000 }, filters), true);
   assert.equal(itemMatchesFilters({ title: 'Air Max 90', priceCents: 8000 }, filters), false);
+});
+
+test('normalizeFilters keeps only known excluded item types', () => {
+  const filters = normalizeFilters({ excludedTypes: ['shoes', ' shoes ', 'bottoms', 'not-a-type', 42] });
+  assert.deepEqual(filters.excludedTypes, ['shoes', 'bottoms']);
+});
+
+test('itemMatchesFilters removes banned item types before storage or webhook delivery', () => {
+  const filters = normalizeFilters({ excludedTypes: ['shoes', 'bottoms'] });
+  const base = { brand: 'Nike', size: 'M', condition: 'Bon état', priceCents: 4000 };
+
+  assert.equal(itemMatchesFilters({ ...base, title: 'Nike Air Max 95' }, filters), false);
+  assert.equal(itemMatchesFilters({ ...base, title: 'Nike jogging' }, filters), false);
+  assert.equal(itemMatchesFilters({ ...base, title: 'Nike tee' }, filters), true);
+  assert.equal(itemMatchesFilters({ ...base, title: 'Nike sac à dos' }, filters), true);
+  assert.equal(
+    itemMatchesFilters({ ...base, title: 'Lot de vêtements', category: 'shoes' }, filters),
+    false,
+  );
 });

@@ -2,6 +2,8 @@ import {
   $,
   $$,
   ICON,
+  ITEM_COLOR_LABELS,
+  ITEM_TYPE_LABELS,
   ROUTES,
   formatCompact,
   formatDateEyebrow,
@@ -10,7 +12,9 @@ import {
   formatNumber,
   formatPrice,
   filtersSummary,
+  getLanguage,
   itemCard,
+  locale,
   monitorPath,
   monitorStatus,
   nextScanLabel,
@@ -24,6 +28,7 @@ import {
   esc,
   emptyState,
   main,
+  t,
 } from './core.js';
 
 function pageActions({ primary = 'Nouvelle surveillance', secondary = '' } = {}) {
@@ -59,6 +64,7 @@ function activityIcon(type) {
   const mapping = {
     items_found: 'zap',
     items_aged: 'clock',
+    items_filtered: 'sliders',
     baseline: 'radar',
     monitor_created: 'plus',
     monitor_updated: 'edit',
@@ -118,7 +124,7 @@ function renderChart(days = []) {
       <div class="chart-wrap">
         <div class="chart-total">
           <strong>${formatNumber(total)}</strong>
-          <span>${esc(plural(total, 'annonce'))}</span>
+          <span>${esc(t(total === 1 ? 'annonce' : 'annonces'))}</span>
         </div>
         <div class="bar-chart" role="img" aria-label="Annonces captées sur les sept derniers jours">
           ${safeDays
@@ -128,7 +134,7 @@ function renderChart(days = []) {
               const date = new Date(`${day.date}T12:00:00`);
               const label = Number.isNaN(date.getTime())
                 ? ''
-                : new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(date).replace('.', '');
+                : new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(date).replace('.', '');
               return `
                 <div class="bar-col${count === 0 ? ' is-zero' : ''}" title="${esc(`${count} ${plural(count, 'annonce')} — ${day.date}`)}">
                   <div class="bar-track"><div class="bar" style="height:${height}%"></div></div>
@@ -182,7 +188,7 @@ function sourceStrip(monitors = []) {
               <a class="source-mini" href="/surveillances" data-nav="monitors" title="${esc(monitor.name)}">
                 <span class="source-mini-glyph">${ICON('radar')}</span>
                 <span class="source-mini-copy">
-                  <strong>${esc(monitor.name)}</strong>
+                  <strong data-i18n-skip>${esc(monitor.name)}</strong>
                   <span>${esc(monitorPath(monitor.url))}</span>
                 </span>
                 <span class="source-mini-meta">
@@ -328,41 +334,82 @@ function listingSkeleton(count = 8) {
     .join('');
 }
 
+function selectedValues(value) {
+  if (Array.isArray(value)) return value;
+  return value ? [value] : [];
+}
+
 function hasListingFilters() {
   const filters = state.listingFilters;
   return Boolean(
     filters.search ||
       filters.monitor ||
-      filters.condition ||
-      filters.brand ||
-      filters.size ||
+      selectedValues(filters.condition).length ||
+      selectedValues(filters.brand).length ||
+      selectedValues(filters.size).length ||
+      selectedValues(filters.category).length ||
+      selectedValues(filters.color).length ||
       filters.minPrice ||
       filters.maxPrice,
   );
 }
 
-function facetOptions(items, selected, allLabel) {
-  const list = Array.isArray(items) ? items : [];
-  const normalized = list.map((entry) => entry.value.toLowerCase());
-  const extra = selected && !normalized.includes(selected.toLowerCase()) ? [{ value: selected, count: null }] : [];
-  return [
-    `<option value="">${allLabel}</option>`,
-    ...[...list, ...extra]
-      .map((entry) => {
-        const active = selected && entry.value.toLowerCase() === selected.toLowerCase();
-        const count = entry.count ? ` (${formatNumber(entry.count)})` : '';
-        return `<option value="${esc(entry.value)}" ${active ? 'selected' : ''}>${esc(entry.value)}${count}</option>`;
-      }),
-  ].join('');
+function facetValueLabel(group, value) {
+  if (group === 'category') return ITEM_TYPE_LABELS[value] || value;
+  if (group === 'color') return ITEM_COLOR_LABELS[value] || value;
+  return value;
 }
 
-function facetSelect(id, label, allLabel, items, selected) {
+function facetMenu(group, label, allLabel, items, selected) {
+  const list = Array.isArray(items) ? items : [];
+  const selectedList = selectedValues(selected);
+  const normalized = new Set(list.map((entry) => String(entry.value).toLowerCase()));
+  const extras = selectedList
+    .filter((value) => !normalized.has(String(value).toLowerCase()))
+    .map((value) => ({ value, count: 0 }));
+  const all = [...list, ...extras];
+  const searchable = group === 'brand' || group === 'size' || all.length > 10;
+  const summary =
+    selectedList.length > 0
+      ? `${selectedList.length} sélectionné${selectedList.length > 1 ? 's' : ''}`
+      : allLabel;
   return `
-    <div class="filter-select">
-      <select id="${id}" aria-label="${label}">
-        ${facetOptions(items, selected, allLabel)}
-      </select>
-    </div>
+    <details class="facet-menu" data-facet-menu="${group}">
+      <summary aria-label="${esc(label)}">
+        <span class="facet-title">${esc(label)}</span>
+        <span class="facet-selection">${esc(summary)}</span>
+        <svg class="icon summary-chevron"><use href="#i-chevron-down"></use></svg>
+      </summary>
+      <div class="facet-popover">
+        ${
+          searchable
+            ? `<div class="facet-search"><span class="input-icon">${ICON('search')}</span><input type="search" autocomplete="off" placeholder="Rechercher…" data-facet-search="${group}" aria-label="Rechercher dans ${esc(label)}" /></div>`
+            : ''
+        }
+        <div class="facet-options">
+          ${
+            all.length
+              ? all
+                  .map((entry) => {
+                    const value = String(entry.value);
+                    const active = selectedList.some((item) => String(item).toLowerCase() === value.toLowerCase());
+                    const display = facetValueLabel(group, value);
+                    return `<label class="facet-option" data-search="${esc(`${value} ${display}`.toLowerCase())}">
+                      <input type="checkbox" data-facet="${group}" value="${esc(value)}" ${active ? 'checked' : ''} />
+                      <span class="facet-option-label"${group === 'brand' ? ' data-i18n-skip' : ''}>${esc(display)}</span>
+                      <span class="facet-count">${formatNumber(entry.count || 0)}</span>
+                    </label>`;
+                  })
+                  .join('')
+              : `<p class="facet-empty">Aucune valeur disponible.</p>`
+          }
+        </div>
+        <div class="facet-actions">
+          <span>${formatNumber(all.length)} option${all.length > 1 ? 's' : ''}</span>
+          <button class="text-button" type="button" data-action="clear-facet" data-facet="${group}">Effacer</button>
+        </div>
+      </div>
+    </details>
   `;
 }
 
@@ -428,22 +475,60 @@ export function renderNewItemsBanner() {
 let lastFacetSignature = '';
 
 export function updateListingFacetsUI() {
-  const facets = state.listingFacets || { brands: [], sizes: [], conditions: [] };
-  const signature = JSON.stringify([facets.brands, facets.sizes, facets.conditions]);
-  if (signature === lastFacetSignature) return;
-  lastFacetSignature = signature;
+  const facets = state.listingFacets || { brands: [], sizes: [], conditions: [], categories: [], colors: [] };
+  const signature = JSON.stringify([
+    facets.brands,
+    facets.sizes,
+    facets.conditions,
+    facets.categories,
+    facets.colors,
+  ]);
   const filters = state.listingFilters;
   const configs = [
-    ['listing-condition-filter', 'Filtrer par état', 'Tous les états', facets.conditions, filters.condition],
-    ['listing-brand-filter', 'Filtrer par marque', 'Toutes les marques', facets.brands, filters.brand],
-    ['listing-size-filter', 'Filtrer par taille', 'Toutes les tailles', facets.sizes, filters.size],
+    ['category', 'Catégorie', 'Toutes', facets.categories, filters.category],
+    ['condition', 'État', 'Tous', facets.conditions, filters.condition],
+    ['brand', 'Marque', 'Toutes', facets.brands, filters.brand],
+    ['size', 'Taille', 'Toutes', facets.sizes, filters.size],
+    ['color', 'Couleur', 'Toutes', facets.colors, filters.color],
   ];
-  for (const [id, label, allLabel, items, selected] of configs) {
-    const select = $(`#${id}`);
-    if (!select) continue;
-    select.setAttribute('aria-label', label);
-    select.innerHTML = facetOptions(items, selected, allLabel);
+  if (signature !== lastFacetSignature) {
+    lastFacetSignature = signature;
+    for (const [group, label, allLabel, items, selected] of configs) {
+      const current = $(`.facet-menu[data-facet-menu="${group}"]`);
+      if (!current) continue;
+      const wasOpen = current.open;
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = facetMenu(group, label, allLabel, items, selected);
+      const replacement = wrapper.firstElementChild;
+      if (wasOpen) replacement.open = true;
+      current.replaceWith(replacement);
+    }
   }
+  for (const [group, label, allLabel, , selected] of configs) {
+    const menu = $(`.facet-menu[data-facet-menu="${group}"]`);
+    if (!menu) continue;
+    const values = selectedValues(selected);
+    menu.querySelectorAll(`input[data-facet="${group}"]`).forEach((input) => {
+      input.checked = values.some((value) => String(value).toLowerCase() === input.value.toLowerCase());
+    });
+    const summary = menu.querySelector('.facet-selection');
+    if (summary) {
+      summary.textContent = values.length
+        ? `${values.length} sélectionné${values.length > 1 ? 's' : ''}`
+        : allLabel;
+    }
+    const search = menu.querySelector(`[data-facet-search="${group}"]`);
+    if (search && search.value) {
+      facetSearch(menu, search.value);
+    }
+  }
+}
+
+export function facetSearch(menu, query) {
+  const term = String(query || '').trim().toLowerCase();
+  menu.querySelectorAll('.facet-option').forEach((option) => {
+    option.hidden = Boolean(term) && !option.dataset.search.includes(term);
+  });
 }
 
 export function updateListingsUI() {
@@ -462,7 +547,7 @@ export function updateListingsUI() {
 
 export function renderListingsPage() {
   const monitors = state.overview?.monitors || [];
-  const facets = state.listingFacets || { brands: [], sizes: [], conditions: [] };
+  const facets = state.listingFacets || { brands: [], sizes: [], conditions: [], categories: [], colors: [] };
   const filters = state.listingFilters;
   const validMonitor = monitors.some((monitor) => monitor.id === filters.monitor);
   if (!validMonitor && filters.monitor) {
@@ -516,9 +601,11 @@ export function renderListingsPage() {
           <span class="filter-price-currency">€</span>
         </div>
         <div class="filter-divider"></div>
-        ${facetSelect('listing-condition-filter', 'Filtrer par état', 'Tous les états', facets.conditions, filters.condition)}
-        ${facetSelect('listing-brand-filter', 'Filtrer par marque', 'Toutes les marques', facets.brands, filters.brand)}
-        ${facetSelect('listing-size-filter', 'Filtrer par taille', 'Toutes les tailles', facets.sizes, filters.size)}
+        ${facetMenu('category', 'Catégorie', 'Toutes', facets.categories, filters.category)}
+        ${facetMenu('condition', 'État', 'Tous', facets.conditions, filters.condition)}
+        ${facetMenu('brand', 'Marque', 'Toutes', facets.brands, filters.brand)}
+        ${facetMenu('size', 'Taille', 'Toutes', facets.sizes, filters.size)}
+        ${facetMenu('color', 'Couleur', 'Toutes', facets.colors, filters.color)}
         <button class="filter-reset" type="button" data-action="clear-listing-filters">${ICON('refresh')}<span>Réinitialiser</span></button>
       </div>
     </div>
@@ -557,27 +644,33 @@ function monitorCard(monitor) {
     : testUnavailable
       ? 'Ajoutez un webhook ou un salon Discord pour tester'
       : 'Envoyer un message de test';
+  const canManage = monitor.canManage !== false;
   return `
     <article class="monitor-card${monitor.status === 'error' ? ' is-error' : ''}${!monitor.enabled ? ' is-paused' : ''}" data-monitor-card="${esc(monitor.id)}">
       <div class="monitor-head">
         <span class="monitor-glyph">${ICON('radar')}</span>
         <div class="monitor-title">
           <div class="monitor-title-head">
-            <h3>${esc(monitor.name)}</h3>
+            <h3 data-i18n-skip>${esc(monitor.name)}</h3>
             ${statusPill(monitor)}
+            ${monitor.isPublic ? '<span class="pill pill-accent public-monitor-pill">Public</span>' : ''}
           </div>
-          <a class="monitor-url" href="${esc(monitor.url)}" target="_blank" rel="noopener noreferrer" title="${esc(monitor.url)}">
+          <a class="monitor-url" href="${esc(monitor.url)}" target="_blank" rel="noopener noreferrer" title="${esc(monitor.url)}" data-i18n-skip>
             ${ICON('link')} ${esc(monitorPath(monitor.url))}
-            ${linkCount > 1 ? `<span class="monitor-link-count">+${linkCount - 1} lien${linkCount - 1 > 1 ? 's' : ''}</span>` : ''}
+            ${linkCount > 1 ? `<span class="monitor-link-count">+${linkCount - 1} ${getLanguage() === 'en' ? `link${linkCount - 1 > 1 ? 's' : ''}` : `lien${linkCount - 1 > 1 ? 's' : ''}`}</span>` : ''}
           </a>
         </div>
         <div class="monitor-actions-head">
-          <button class="icon-btn mini" type="button" data-action="toggle-monitor" data-id="${esc(monitor.id)}" aria-label="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}" title="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}">
-            ${ICON(monitor.enabled ? 'pause' : 'play')}
-          </button>
-          <button class="icon-btn mini" type="button" data-action="delete-monitor" data-id="${esc(monitor.id)}" aria-label="Supprimer la surveillance" title="Supprimer">
-            ${ICON('trash')}
-          </button>
+          ${
+            canManage
+              ? `<button class="icon-btn mini" type="button" data-action="toggle-monitor" data-id="${esc(monitor.id)}" aria-label="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}" title="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}">
+                  ${ICON(monitor.enabled ? 'pause' : 'play')}
+                </button>
+                <button class="icon-btn mini" type="button" data-action="delete-monitor" data-id="${esc(monitor.id)}" aria-label="Supprimer la surveillance" title="Supprimer">
+                  ${ICON('trash')}
+                </button>`
+              : ''
+          }
         </div>
       </div>
       <div class="monitor-stats">
@@ -605,12 +698,16 @@ function monitorCard(monitor) {
           : ''
       }
       <div class="monitor-foot">
-        <button class="btn btn-quiet${scanBlocked ? ' is-vip-locked' : ''}" type="button" data-action="scan-monitor" data-id="${esc(monitor.id)}" ${scanBlocked ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner</span></button>
-        <button class="btn btn-ghost${testDisabled ? ' is-unavailable' : ''}" type="button" data-action="test-monitor" data-id="${esc(monitor.id)}" ${testDisabled ? `disabled title="${testTitle}"` : ''}>
-          ${ICON('send')}<span>Tester</span>
-        </button>
-        <span class="monitor-foot-spacer"></span>
-        <button class="btn btn-ghost" type="button" data-action="edit-monitor" data-id="${esc(monitor.id)}">${ICON('edit')}<span>Modifier</span></button>
+        ${
+          canManage
+            ? `<button class="btn btn-quiet${scanBlocked ? ' is-vip-locked' : ''}" type="button" data-action="scan-monitor" data-id="${esc(monitor.id)}" ${scanBlocked ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner</span></button>
+              <button class="btn btn-ghost${testDisabled ? ' is-unavailable' : ''}" type="button" data-action="test-monitor" data-id="${esc(monitor.id)}" ${testDisabled ? `disabled title="${testTitle}"` : ''}>
+                ${ICON('send')}<span>Tester</span>
+              </button>
+              <span class="monitor-foot-spacer"></span>
+              <button class="btn btn-ghost" type="button" data-action="edit-monitor" data-id="${esc(monitor.id)}">${ICON('edit')}<span>Modifier</span></button>`
+            : `<span class="monitor-public-note">${ICON('eye')}<span>Surveillance publique — lecture seule</span></span>`
+        }
       </div>
     </article>
   `;
@@ -635,13 +732,13 @@ export function renderMonitorsPage() {
     ${
       monitors.length
         ? `<div class="page-summary">
-            <span class="summary-item">${ICON('radar')}<strong>${formatNumber(active)}</strong> ${plural(active, 'active', 'actives')}</span>
+            <span class="summary-item">${ICON('radar')}<strong>${formatNumber(active)}</strong> ${t(active === 1 ? 'active' : 'actives')}</span>
             <span class="summary-divider"></span>
-            <span class="summary-item">${ICON('pause-circle')}<strong>${formatNumber(paused)}</strong> en pause</span>
+            <span class="summary-item">${ICON('pause-circle')}<strong>${formatNumber(paused)}</strong> ${t('en pause')}</span>
             <span class="summary-divider"></span>
-            <span class="summary-item">${ICON('alert')}<strong>${formatNumber(errors)}</strong> ${plural(errors, 'erreur')}</span>
+            <span class="summary-item">${ICON('alert')}<strong>${formatNumber(errors)}</strong> ${t(errors === 1 ? 'erreur' : 'erreurs')}</span>
             <span class="summary-divider"></span>
-            <span class="summary-item">${ICON('send')}<strong>${formatNumber(pending)}</strong> ${plural(pending, 'alerte')} en file</span>
+            <span class="summary-item">${ICON('send')}<strong>${formatNumber(pending)}</strong> ${t(pending === 1 ? 'alerte' : 'alertes')} ${t('en file')}</span>
             <span class="summary-spacer"></span>
             <span class="summary-hint">Dernière analyse ${esc(relativeTime(state.overview?.stats?.lastSuccess))}</span>
           </div>
@@ -700,7 +797,7 @@ function renderDeliveries() {
               ${delivery.itemImage ? `<img src="${esc(delivery.itemImage)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ''}
             </div>
             <div class="delivery-copy">
-              <strong>${esc(delivery.itemTitle || 'Annonce supprimée')}</strong>
+              <strong data-i18n-skip>${esc(delivery.itemTitle || 'Annonce supprimée')}</strong>
               <span>${esc(delivery.monitorName || 'Surveillance')} · ${esc(delivery.destinationType === 'webhook' ? 'Webhook Discord' : 'Salon Discord')}${delivery.priceCents !== null ? ` · ${formatPrice(delivery.priceCents, delivery.currency)}` : ''}</span>
             </div>
             <div class="delivery-status">
@@ -760,7 +857,7 @@ export function renderAlertsPage() {
                       <div class="destination-item">
                         <span class="destination-icon">${ICON(monitor.webhookConfigured ? 'message' : monitor.discordConfigured ? 'message' : 'inbox')}</span>
                         <span class="destination-info">
-                          <strong>${esc(monitor.name)}</strong>
+                          <strong data-i18n-skip>${esc(monitor.name)}</strong>
                           <span>${esc(destinationLabel(monitor))}</span>
                         </span>
                         ${
@@ -803,18 +900,20 @@ export function renderAlertsPage() {
 
 function formatBytes(value) {
   const bytes = Number(value) || 0;
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} Go`;
+  const english = getLanguage() === 'en';
+  if (bytes < 1024) return english ? `${bytes} B` : `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ${english ? 'KB' : 'Ko'}`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} ${english ? 'MB' : 'Mo'}`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} ${english ? 'GB' : 'Go'}`;
 }
 
 function formatUptime(seconds) {
   const value = Math.max(0, Number(seconds) || 0);
+  const unit = getLanguage() === 'en' ? 'd' : 'j';
   const days = Math.floor(value / 86400);
   const hours = Math.floor((value % 86400) / 3600);
   const minutes = Math.floor((value % 3600) / 60);
-  if (days) return `${days} j ${hours} h`;
+  if (days) return `${days} ${unit} ${hours} h`;
   if (hours) return `${hours} h ${minutes} min`;
   return `${minutes} min`;
 }
@@ -829,15 +928,15 @@ function adminUserRow(user) {
       <div class="admin-user-avatar">${avatar}</div>
       <div class="admin-user-copy">
         <div class="admin-user-name">
-          <strong>${esc(name)}</strong>
+          <strong data-i18n-skip>${esc(name)}</strong>
           ${user.isAdmin ? '<span class="admin-badge">ADMIN</span>' : ''}
           ${user.isVip ? `<span class="vip-badge">${ICON('crown')} VIP</span>` : ''}
         </div>
-        <span>@${esc(user.username || user.id)} <span class="meta-separator"></span> ${esc(user.id)}</span>
+        <span data-i18n-skip>@${esc(user.username || user.id)} <span class="meta-separator"></span> ${esc(user.id)}</span>
       </div>
       <div class="admin-user-meta">
-        <span><strong>${formatNumber(user.monitorCount)}</strong> surveillance${user.monitorCount > 1 ? 's' : ''}</span>
-        <span title="${esc(formatDateTime(user.createdAt))}">Inscrit ${esc(relativeTime(user.createdAt))}</span>
+        <span><strong>${formatNumber(user.monitorCount)}</strong> ${user.monitorCount > 1 ? (getLanguage() === 'en' ? 'monitors' : 'surveillances') : (getLanguage() === 'en' ? 'monitor' : 'surveillance')}</span>
+        <span title="${esc(formatDateTime(user.createdAt))}">${getLanguage() === 'en' ? 'Joined' : 'Inscrit'} ${esc(relativeTime(user.createdAt))}</span>
       </div>
       <button class="btn ${user.isVip ? 'btn-ghost' : 'btn-primary'} btn-sm admin-vip-btn" type="button" data-action="toggle-vip" data-id="${esc(user.id)}" data-vip="${user.isVip ? 'true' : 'false'}">
         ${ICON('crown')}
@@ -989,6 +1088,39 @@ export function renderAdminPage() {
           </div>
           <div class="feature-list">${featureGroupList(features)}</div>
         </section>
+
+        <section class="panel admin-public-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">${ICON('eye')}Surveillances publiques</h2>
+              <p class="panel-subtitle">Visibles par tous les membres connectés</p>
+            </div>
+            <span class="pill pill-accent">${formatNumber((state.overview?.monitors || []).filter((monitor) => monitor.isPublic).length)} PUBLIQUES</span>
+          </div>
+          ${
+            (state.overview?.monitors || []).length
+              ? `<div class="public-monitor-list">
+                  ${(state.overview?.monitors || [])
+                    .map(
+                      (monitor) => `
+                      <div class="public-monitor-row">
+                        <span class="public-monitor-icon">${ICON('radar')}</span>
+                        <span class="public-monitor-copy">
+                          <strong data-i18n-skip>${esc(monitor.name)}</strong>
+                          <span>${esc(monitorPath(monitor.url))}</span>
+                        </span>
+                        <label class="switch">
+                          <input type="checkbox" data-public-monitor="${esc(monitor.id)}" ${monitor.isPublic ? 'checked' : ''} />
+                          <span class="switch-track"><span></span></span>
+                        </label>
+                      </div>
+                    `,
+                    )
+                    .join('')}
+                </div>`
+              : `<div class="activity-empty">Aucune surveillance à publier pour le moment.</div>`
+          }
+        </section>
       </aside>
 
       <section class="panel admin-template-panel">
@@ -1135,7 +1267,7 @@ export function renderTemplatePreview(template = {}) {
     surveillance: 'Nike — taille M',
     domaine: 'www.vinted.fr',
     id: '123456',
-    date: new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date()),
+    date: new Intl.DateTimeFormat(locale(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date()),
   };
   const replace = (value) =>
     String(value || '').replace(/\{([a-z_]+)\}/g, (match, key) => (key in sample ? sample[key] : match));
@@ -1212,15 +1344,17 @@ export function renderRoute() {
 
 export function updateChrome() {
   const route = ROUTES[state.route] ? { path: state.route, ...ROUTES[state.route] } : ROUTES['/'];
+  const routeLabel = t(route.label);
+  const routeTitle = t(route.title);
   const overview = state.overview;
   const stats = overview?.stats;
   const monitors = overview?.monitors || state.monitors || [];
   const active = stats?.activeMonitors ?? monitors.filter((monitor) => monitor.enabled).length;
   const errors = stats?.errorMonitors ?? monitors.filter((monitor) => monitor.status === 'error').length;
 
-  document.title = `${route.title} · ZNK COP`;
+  document.title = `${routeTitle} · ZNK COP`;
   const current = $('#breadcrumb-current');
-  if (current) current.textContent = route.label;
+  if (current) current.textContent = routeLabel;
   $$('.nav-item[data-nav]').forEach((item) => {
     const target = item.getAttribute('data-nav');
     item.classList.toggle(
@@ -1285,16 +1419,17 @@ export function updateChrome() {
   }
 
   const user = state.auth.user;
-  const displayName = user?.globalName || user?.username || 'Administrateur';
+  const rawName = user?.globalName || user?.username;
+  const displayName = rawName && rawName !== 'Administrateur' ? rawName : t('Administrateur');
   const role = user?.isAdmin
     ? user?.isVip
-      ? 'Administrateur · VIP'
-      : 'Administrateur'
+      ? t('Administrateur · VIP')
+      : t('Administrateur')
     : user?.isVip
-      ? 'Compte VIP'
+      ? t('Compte VIP')
       : user?.mode === 'open'
-        ? 'Accès libre'
-        : 'Compte Discord';
+        ? t('Accès libre')
+        : t('Compte Discord');
   const avatarHtml = user?.avatarUrl
     ? `<img src="${esc(user.avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
     : esc((displayName || 'Z').slice(0, 1).toUpperCase());

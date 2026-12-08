@@ -46,8 +46,11 @@ function hasFilters(filters) {
   return Boolean(
     filters?.include?.length ||
       filters?.exclude?.length ||
-      filters?.minPrice !== null ||
-      filters?.maxPrice !== null,
+      filters?.excludedTypes?.length ||
+      filters?.minPrice != null ||
+      filters?.maxPrice != null ||
+      filters?.minPriceCents != null ||
+      filters?.maxPriceCents != null,
   );
 }
 
@@ -175,6 +178,7 @@ export function toPublicMonitor(monitor, engine = null) {
     intervalSeconds: monitor.interval_seconds,
     notify: Boolean(monitor.notify),
     maxAgeHours: Number(monitor.max_age_hours) || 0,
+    isPublic: Boolean(monitor.is_public),
     webhookConfigured: Boolean(monitor.webhook_url),
     webhookHint: monitor.webhook_url ? redactWebhook(monitor.webhook_url) : null,
     discordConfigured: Boolean(monitor.discord_channel_id),
@@ -205,6 +209,8 @@ export function toPublicItem(row) {
     brand: row.brand,
     size: row.size,
     condition: row.condition,
+    category: row.category || null,
+    color: row.color || null,
     priceCents: row.price_cents,
     totalPriceCents: row.total_price_cents,
     currency: row.currency,
@@ -222,6 +228,7 @@ export function toPublicItem(row) {
       id: row.monitor_id,
       name: row.monitor_name || row.monitor?.name || 'Surveillance',
       domain: row.monitor_domain || row.domain,
+      isPublic: Boolean(row.monitor_is_public ?? row.monitor?.isPublic),
     },
   };
 }
@@ -366,6 +373,7 @@ export class MonitorEngine {
     const name = normalizeName(input.name, primary.suggestedName);
     const filters = normalizeFilters(input.filters || {});
     if (hasFilters(filters)) ensureFeature(actor, 'filters', flags);
+    const isPublic = Boolean(actor?.isAdmin && input.isPublic === true);
 
     const monitor = db.createMonitor({
       id: uid(),
@@ -381,6 +389,7 @@ export class MonitorEngine {
       notify,
       maxAgeHours,
       filters,
+      isPublic,
       source,
     });
 
@@ -409,6 +418,12 @@ export class MonitorEngine {
       patch.notify = Boolean(input.notify);
     }
     if (input.enabled !== undefined) patch.enabled = Boolean(input.enabled);
+    if (input.isPublic !== undefined) {
+      if (!actor?.isAdmin) {
+        throw new ValidationError('Seul un administrateur peut rendre une surveillance publique.', 403);
+      }
+      patch.isPublic = Boolean(input.isPublic);
+    }
     if (input.maxAgeHours !== undefined) {
       const maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, Number(monitor.max_age_hours) || 0);
       if (maxAgeHours !== monitor.max_age_hours) {
@@ -472,6 +487,20 @@ export class MonitorEngine {
     }
 
     let updated = db.updateMonitor(id, patch);
+    if (input.filters !== undefined) {
+      const filters = normalizeFilters(input.filters);
+      if (filters.excludedTypes.length) {
+        const removed = db.pruneItemsByTypes(id, filters.excludedTypes);
+        if (removed) {
+          db.addActivity(
+            'items_filtered',
+            `${removed} annonce${removed > 1 ? 's' : ''} exclue${removed > 1 ? 's' : ''} par les types bannis sur « ${updated.name} »`,
+            updated,
+          );
+        }
+      }
+      updated = db.getMonitor(id) || updated;
+    }
     if (linksChanged && nextLinks) {
       updated = db.replaceMonitorLinks(id, nextLinks);
     }

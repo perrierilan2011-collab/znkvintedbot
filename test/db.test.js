@@ -132,6 +132,71 @@ test('listing filters and facets follow Vinted criteria', () => {
   }
 });
 
+test('public monitors are readable by other accounts while private ones stay scoped', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-public-test-'));
+  try {
+    initDatabase(directory);
+    const base = {
+      intervalSeconds: 60,
+      filters: {},
+    };
+    const publicMonitor = db.createMonitor({
+      ...base,
+      id: 'monitor-public',
+      name: 'Veille publique',
+      url: 'https://www.vinted.fr/catalog?search_text=public&order=newest',
+      normalizedUrl: 'https://www.vinted.fr/catalog?search_text=public&order=newest',
+      domain: 'www.vinted.fr',
+      ownerId: 'owner-admin',
+      isPublic: true,
+    });
+    const privateMonitor = db.createMonitor({
+      ...base,
+      id: 'monitor-private',
+      name: 'Veille privée',
+      url: 'https://www.vinted.fr/catalog?search_text=private&order=newest',
+      normalizedUrl: 'https://www.vinted.fr/catalog?search_text=private&order=newest',
+      domain: 'www.vinted.fr',
+      ownerId: 'owner-other',
+      isPublic: false,
+    });
+
+    const item = (vintedId, monitorId, title) => ({
+      vintedId,
+      title,
+      brand: 'Nike',
+      size: 'M',
+      condition: 'Bon état',
+      priceCents: 2000,
+      totalPriceCents: 2000,
+      currency: 'EUR',
+      imageUrl: 'https://images1.vinted.net/test.webp',
+      url: `https://www.vinted.fr/items/${vintedId}-test`,
+      favouriteCount: 0,
+    });
+
+    db.insertItems(publicMonitor, [item('public-1', publicMonitor.id, 'Nike Air Max')], { baseline: true });
+    db.insertItems(privateMonitor, [item('private-1', privateMonitor.id, 'Nike tee')], { baseline: true });
+
+    const memberView = db.getItems({ ownerId: 'owner-admin' });
+    assert.deepEqual(memberView.rows.map((row) => row.title), ['Nike Air Max']);
+    assert.equal(db.getItems({ ownerId: 'owner-admin', monitorId: privateMonitor.id }).total, 0);
+
+    const publicMonitorView = db.getItems({ ownerId: 'owner-other' });
+    assert.deepEqual(publicMonitorView.rows.map((row) => row.title).sort(), ['Nike Air Max', 'Nike tee']);
+
+    const monitors = db.listMonitorsWithCounts(EPOCH, 'owner-other');
+    assert.deepEqual(monitors.map((monitor) => monitor.id).sort(), ['monitor-private', 'monitor-public']);
+
+    db.updateMonitor(publicMonitor.id, { isPublic: false });
+    const after = db.getItems({ ownerId: 'owner-other' });
+    assert.deepEqual(after.rows.map((row) => row.title), ['Nike tee']);
+  } finally {
+    closeDatabase();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('database age limit only queues recent listings', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-age-test-'));
   try {
