@@ -121,6 +121,28 @@ test('template values format prices and derive the domain', () => {
   assert.equal(values.id, '123');
 });
 
+test('webhook buttons can be shown or hidden independently', () => {
+  const onlySite = buildItemMessage(
+    job,
+    validateWebhookTemplate({ ...DEFAULT_WEBHOOK_TEMPLATE, showButton: false }),
+  );
+  assert.equal(onlySite.components[0].components.length, 1);
+  assert.equal(onlySite.components[0].components[0].label, 'Ouvrir ZNK COP');
+
+  const onlyListing = buildItemMessage(
+    job,
+    validateWebhookTemplate({ ...DEFAULT_WEBHOOK_TEMPLATE, showSiteButton: false }),
+  );
+  assert.equal(onlyListing.components[0].components.length, 1);
+  assert.equal(onlyListing.components[0].components[0].label, "Voir l'annonce");
+
+  const noButtons = buildItemMessage(
+    job,
+    validateWebhookTemplate({ ...DEFAULT_WEBHOOK_TEMPLATE, showButton: false, showSiteButton: false }),
+  );
+  assert.equal(noButtons.components, undefined);
+});
+
 test('legacy {surveillance} templates keep working', () => {
   const template = validateWebhookTemplate({
     ...DEFAULT_WEBHOOK_TEMPLATE,

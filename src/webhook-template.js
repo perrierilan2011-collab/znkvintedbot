@@ -10,6 +10,8 @@ export const DEFAULT_WEBHOOK_TEMPLATE = Object.freeze({
   footer: 'ZNK COP · Recherche Vinted',
   button: "Voir l'annonce",
   siteButton: 'Ouvrir ZNK COP',
+  showButton: true,
+  showSiteButton: true,
   color: '#8b5cf6',
   showImage: true,
 });
@@ -104,6 +106,8 @@ export function validateWebhookTemplate(input = {}) {
   }
   template.color = normalizeColor(input.color);
   template.showImage = input.showImage === undefined ? true : Boolean(input.showImage);
+  template.showButton = input.showButton === undefined ? true : Boolean(input.showButton);
+  template.showSiteButton = input.showSiteButton === undefined ? true : Boolean(input.showSiteButton);
   if (!template.title.trim()) {
     const error = new Error('Le titre du message webhook ne peut pas être vide.');
     error.status = 400;
@@ -197,6 +201,8 @@ export function renderWebhookTemplate(template, job, now = new Date()) {
     footer: cleanSingleLine(fill(safeTemplate.footer), 2000),
     button: cleanSingleLine(fill(safeTemplate.button), 75),
     siteButton: cleanSingleLine(fill(safeTemplate.siteButton), 75),
+    showButton: safeTemplate.showButton !== false,
+    showSiteButton: safeTemplate.showSiteButton !== false,
     siteUrl: config.publicUrl,
     color: normalizeColor(safeTemplate.color),
     showImage: safeTemplate.showImage,

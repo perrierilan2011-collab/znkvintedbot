@@ -302,6 +302,28 @@ const FR_TO_EN = {
     'Discord accounts, VIP status, features and webhook message. Everything is managed here.',
   'Comptes Discord': 'Discord accounts',
   'Fonctionnalités VIP': 'VIP features',
+  'Niveaux d’accès': 'Access levels',
+  'Niveau d’accès': 'Access level',
+  Libre: 'Free',
+  Admin: 'Admin',
+  'Bouton Vinted': 'Vinted button',
+  'Les boutons sont ajoutés sous l’embed Discord. Les webhooks ne peuvent ouvrir que des liens ; les actions passent par les commandes du bot.':
+    'Buttons are added below the Discord embed. Webhooks can only open links; actions run through the bot commands.',
+  'Fonctionnalité réservée au compte administrateur':
+    'Feature reserved for the administrator account',
+  'Fonctionnalité réservée au compte admin': 'Feature reserved for the admin account',
+  'Réservé au compte administrateur': 'Reserved for the administrator account',
+  'Réservé aux comptes VIP': 'Reserved for VIP accounts',
+  'Ce délai est réservé au compte administrateur.':
+    'This delay is reserved for the administrator account.',
+  'Ce délai est réservé aux comptes VIP.': 'This delay is reserved for VIP accounts.',
+  'Le délai doit être compris entre 5 et 3600 secondes.':
+    'The delay must be between 5 and 3600 seconds.',
+  'Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.':
+    'Type a delay between 5 and 3600 seconds. Vinted may rate-limit requests.',
+  'Délai personnalisé': 'Custom delay',
+  'Les liens multiples sont réservés au compte administrateur.':
+    'Multiple links are reserved for the administrator account.',
   'Recherches publiques': 'Public searches',
   'Visibles par tous les membres connectés': 'Visible to every signed-in member',
   PubliqUES: 'PUBLIC',
@@ -330,7 +352,8 @@ const FR_TO_EN = {
   'Pied de page': 'Footer',
   'Bouton (ouvre l’annonce)': 'Button (opens the listing)',
   'Bouton ZNK COP': 'ZNK COP button',
-  '(ouvre le site — laisser vide pour le masquer)': '(opens the site — leave empty to hide)',
+  '(ouvre le site - laisser vide pour le masquer)': '(opens the site - leave empty to hide)',
+  '(ouvre le site)': '(opens the site)',
   'Couleur de l’embed': 'Embed colour',
   'Afficher la photo': 'Show photo',
   'Variables disponibles': 'Available variables',
@@ -395,6 +418,7 @@ const FR_TO_EN = {
     'This panel is restricted to the Discord account set in ADMIN_DISCORD.',
   'Action impossible': 'Action failed',
   'Réglage impossible': 'Setting failed',
+  'Fonctionnalité verrouillée': 'Feature locked',
   'Fonctionnalité VIP': 'VIP feature',
   'Fonctionnalité ouverte à tous': 'Feature opened to everyone',
   'Fonctionnalité passée en VIP': 'Feature restricted to VIPs',
@@ -582,6 +606,8 @@ const FR_TO_EN = {
     'Multiple links are reserved for VIP accounts',
   'Les liens supplémentaires sont réservés aux comptes VIP. Vous pouvez conserver les liens déjà configurés.':
     'Extra links are reserved for VIP accounts. You can keep links already configured.',
+  'Les liens supplémentaires sont réservés au compte administrateur. Vous pouvez conserver les liens déjà configurés.':
+    'Extra links are reserved for the administrator account. You can keep links already configured.',
   'Les filtres avancés sont réservés aux comptes VIP':
     'Advanced filters are reserved for VIP accounts',
   'Ajoutez au moins un lien Vinted.': 'Add at least one Vinted link.',

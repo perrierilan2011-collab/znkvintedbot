@@ -7,15 +7,15 @@ ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. 
 ## Fonctionnalités
 
 - **Recherches illimitées** : URL de recherche, dressing (`/member/...`) ou marque (`/brand/...`), avec plusieurs liens Vinted par recherche.
-- **Scan continu** : mode instantané (5 secondes) ou fréquence de 1 à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
+- **Scan continu** : délai libre saisi au clavier entre 5 et 3600 secondes, ou préréglages de 5 secondes à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
 - **Détection sans doublons** : chaque annonce est mémorisée par son identifiant Vinted, y compris lorsqu'elle apparaît sur plusieurs liens d'une même recherche.
 - **Scan initial silencieux** : les annonces déjà en ligne servent de référence et ne déclenchent aucune notification.
 - **Seulement les nouvelles** : chaque annonce détectée après le scan initial est envoyée immédiatement. Un âge maximum (1 h, 6 h, 24 h, 3 j, 7 j ou 30 j) peut aussi être imposé ; les annonces trop anciennes restent visibles dans le dashboard mais ne sont pas envoyées sur Discord.
 - **Notifications Discord** : webhook par recherche, avec aperçu photo, marque, taille, état, prix et boutons « Voir l'annonce » et « Ouvrir ZNK COP ».
-- **Message personnalisable** : l'administrateur modifie le contenu, l'auteur, le titre, la description, le pied de page, les deux boutons, la couleur et la photo depuis `/admin`, avec des variables entre accolades.
+- **Message personnalisable** : l'administrateur modifie le contenu, l'auteur, le titre, la description, le pied de page, les deux boutons, la couleur et la photo depuis `/admin`, avec des variables entre accolades. Chaque bouton du webhook peut être activé ou désactivé séparément.
 - **Comptes Discord** : connexion OAuth2 (`identify` + `guilds.join`). Chaque compte ne voit et ne gère que ses propres recherches ; l'administrateur voit tout.
 - **Ajout automatique au serveur** : chaque connexion Discord ajoute le compte au serveur `DISCORD_GUILD_ID`. La commande `/add` reste disponible pour rattraper les comptes existants.
-- **VIP et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, activation du VIP par fonctionnalité, état Discord et Supabase.
+- **Niveaux d'accès et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, et choix du niveau **Libre**, **VIP** ou **Admin uniquement** pour chaque fonctionnalité. L'état Discord et Supabase reste visible.
 - **Persistance Supabase** : les comptes, recherches, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et notifications dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des recherches, journal des envois, statistiques 7 jours, activité en temps réel (SSE).
@@ -96,9 +96,9 @@ La connexion demande les portées `identify` et `guilds.join`. À chaque connexi
 ADMIN_DISCORD=123456789012345678,@monpseudo
 ```
 
-Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statistiques du serveur, tous les comptes Discord, une recherche par pseudo ou ID, et un bouton **Passer VIP / Retirer VIP**. Il permet aussi d'activer ou de désactiver le VIP pour chaque fonctionnalité.
+Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statistiques du serveur, tous les comptes Discord, une recherche par pseudo ou ID, et un bouton **Passer VIP / Retirer VIP**. Il permet aussi de choisir le niveau d'accès de chaque fonctionnalité : **Libre**, **VIP** ou **Admin**.
 
-Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Un administrateur ou un VIP ignore ces verrous ; les comptes standards peuvent conserver une recherche existante mais ne peuvent pas choisir une fréquence verrouillée.
+Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Le niveau **Admin** réserve une fonctionnalité au seul compte administrateur, y compris face aux comptes VIP. Les comptes standards peuvent conserver une recherche existante mais ne peuvent pas choisir une fréquence verrouillée. Le délai de scan personnalisé est libre entre 5 et 3600 secondes et suit le palier du plus grand préréglage inférieur ou égal (par exemple 42 s dépend du palier 5 s).
 
 Les recherches sont rattachées à leur propriétaire. Un compte standard ne voit que ses recherches, ses annonces et son activité. L'administrateur voit l'ensemble du serveur.
 

@@ -68,6 +68,11 @@ const publicUrl =
 
 const dataDir = path.resolve(rootDir, process.env.DATA_DIR || 'data');
 
+export const MIN_SCAN_INTERVAL_SECONDS = 5;
+export const MAX_SCAN_INTERVAL_SECONDS = 3600;
+export const SCAN_INTERVAL_PRESETS = Object.freeze([5, 60, 120, 300, 900, 1800]);
+export const ALLOWED_INTERVALS = SCAN_INTERVAL_PRESETS;
+
 export const config = {
   rootDir,
   dataDir,
@@ -78,7 +83,15 @@ export const config = {
   dashboardPassword: process.env.DASHBOARD_PASSWORD || '',
   sessionSecret: process.env.SESSION_SECRET || '',
   scanConcurrency: integer(process.env.SCAN_CONCURRENCY, 2, 1, 5),
-  defaultIntervalSeconds: integer(process.env.DEFAULT_INTERVAL_SECONDS, 5, 5, 3600),
+  defaultIntervalSeconds: integer(
+    process.env.DEFAULT_INTERVAL_SECONDS,
+    5,
+    MIN_SCAN_INTERVAL_SECONDS,
+    MAX_SCAN_INTERVAL_SECONDS,
+  ),
+  minScanIntervalSeconds: MIN_SCAN_INTERVAL_SECONDS,
+  maxScanIntervalSeconds: MAX_SCAN_INTERVAL_SECONDS,
+  scanIntervalPresets: SCAN_INTERVAL_PRESETS,
   discordToken: process.env.DISCORD_TOKEN || '',
   discordClientId: process.env.DISCORD_CLIENT_ID || '',
   discordClientSecret: process.env.DISCORD_CLIENT_SECRET || '',
@@ -94,7 +107,5 @@ export const config = {
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.8.2',
+  version: '1.9.0',
 };
-
-export const ALLOWED_INTERVALS = [5, 60, 120, 300, 900, 1800];

@@ -3610,6 +3610,43 @@ summary:focus-visible {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
+.interval-custom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.interval-custom-label {
+  flex: 0 0 auto;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.interval-field {
+  flex: 0 1 150px;
+}
+
+.interval-field input {
+  padding-right: 30px;
+}
+
+.interval-unit {
+  position: absolute;
+  right: 11px;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 9px;
+  pointer-events: none;
+}
+
+.field-hint.is-error {
+  color: #fca5a5;
+}
+
 .form-section {
   padding-top: 17px;
   border-top: 1px solid var(--border);
@@ -5914,8 +5951,52 @@ body {
   letter-spacing: 0.04em;
 }
 
+.feature-access {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+}
+
+.feature-access-btn {
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: color 0.18s, background 0.18s;
+}
+
+.feature-access-btn:hover {
+  color: var(--text-soft);
+}
+
+.feature-access-btn.is-active {
+  background: var(--surface-3);
+  color: var(--accent-bright);
+}
+
+.feature-access-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .feature-row:has(input:checked) .feature-switch-label {
   color: var(--accent-bright);
+}
+
+.template-toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 /* Message des webhooks */

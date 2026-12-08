@@ -9,6 +9,10 @@ test('the interface defaults to English', () => {
   assert.equal(t('Vue d’ensemble'), 'Overview');
   assert.equal(t('Image indisponible'), 'Image unavailable');
   assert.equal(t('Insérer le lien du site'), 'Insert site link');
+  assert.equal(t('Niveaux d’accès'), 'Access levels');
+  assert.equal(t('Libre'), 'Free');
+  assert.equal(t('Ce délai est réservé au compte administrateur.'), 'This delay is reserved for the administrator account.');
+  assert.equal(t('Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.'), 'Type a delay between 5 and 3600 seconds. Vinted may rate-limit requests.');
   assert.equal(
     t('Utilisez {site} pour afficher l’URL du site ou {site_cliquable} pour un lien cliquable dans ce message.'),
     'Use {site} to show the site URL or {site_cliquable} for a clickable link in this message.',

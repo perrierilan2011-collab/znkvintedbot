@@ -10,7 +10,7 @@
     />
     <title>ZNK COP — Vinted search</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308070a'/%3E%3Cpath d='M15 17h12v5H21v20h6v5H15V17Zm22 0h12v30H37v-5h6V22h-6v-5Z' fill='%23a78bfa'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/styles.css?v=1.8.2" />
+    <link rel="stylesheet" href="/styles.css?v=1.9.0" />
   </head>
   <body>
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -198,7 +198,7 @@
             </button>
           </div>
           <div class="sidebar-version">
-            <span>ZNK COP <span id="app-version">v1.8.2</span></span>
+            <span>ZNK COP <span id="app-version">v1.9.0</span></span>
             <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
           </div>
         </div>
@@ -313,7 +313,7 @@
                 </div>
               </div>
               <div class="form-field">
-                <label class="field-label">Fréquence de scan</label>
+                <label class="field-label" for="monitor-interval">Fréquence de scan</label>
                 <div class="segmented" id="interval-segmented" role="radiogroup" aria-label="Fréquence de scan">
                   <button type="button" data-interval="5" role="radio" aria-checked="true" title="Vérification toutes les 5 secondes">Instantané</button>
                   <button type="button" data-interval="60" role="radio" aria-checked="false">1 min</button>
@@ -322,7 +322,14 @@
                   <button type="button" data-interval="900" role="radio" aria-checked="false">15 min</button>
                   <button type="button" data-interval="1800" role="radio" aria-checked="false">30 min</button>
                 </div>
-                <p class="field-hint">Le mode instantané vérifie toutes les 5 secondes. Vinted peut limiter les requêtes.</p>
+                <div class="interval-custom">
+                  <label class="interval-custom-label" for="monitor-interval">Délai personnalisé</label>
+                  <div class="text-field interval-field">
+                    <input id="monitor-interval" name="intervalSeconds" type="number" min="5" max="3600" step="1" inputmode="numeric" value="5" />
+                    <span class="interval-unit">s</span>
+                  </div>
+                </div>
+                <p class="field-hint" id="interval-hint">Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.</p>
               </div>
             </div>
 
@@ -598,6 +605,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="/app.js?v=1.8.2"></script>
+    <script type="module" src="/app.js?v=1.9.0"></script>
   </body>
 </html>

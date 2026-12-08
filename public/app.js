@@ -4,6 +4,8 @@ import {
   AGE_FEATURE,
   ICON,
   INTERVAL_FEATURE,
+  MAX_INTERVAL_SECONDS,
+  MIN_INTERVAL_SECONDS,
   api,
   app,
   applyAuthMode,
@@ -12,9 +14,11 @@ import {
   confirmDialog,
   dialogIsOpen,
   esc,
+  featureLockText,
   formatPrice,
   guideDialog,
   hideBoot,
+  intervalFeatureKey,
   isEditableElement,
   main,
   monitorDialog,
@@ -467,9 +471,6 @@ function bindStaticEvents() {
       state.listingFilters[group] = values;
       void loadListings({ reset: true });
     }
-    if (event.target.matches('[data-feature-key]')) {
-      void toggleFeature(event.target);
-    }
   });
 
   document.addEventListener('input', (event) => {
@@ -509,7 +510,13 @@ function bindStaticEvents() {
         void loadAdminUsers({ search: state.adminSearch });
       }, 280);
     }
-    if (event.target.matches('[data-template-field]') || event.target.id === 'template-show-image' || event.target.id === 'template-color') {
+    if (
+      event.target.matches('[data-template-field]') ||
+      event.target.id === 'template-show-image' ||
+      event.target.id === 'template-show-button' ||
+      event.target.id === 'template-show-site-button' ||
+      event.target.id === 'template-color'
+    ) {
       if (event.target.matches('[data-template-field]')) {
         state.templateFocus = event.target.dataset.templateField;
       }
@@ -581,9 +588,38 @@ function bindStaticEvents() {
     const button = event.target.closest('[data-interval]');
     if (!button || button.disabled) return;
     state.selectedInterval = Number(button.dataset.interval);
+    const input = $('#monitor-interval');
+    if (input) input.value = String(state.selectedInterval);
     $$('#interval-segmented button').forEach((item) => {
       item.setAttribute('aria-checked', String(item === button));
     });
+    updateIntervalHint();
+  });
+
+  const intervalInput = $('#monitor-interval');
+  intervalInput?.addEventListener('input', () => {
+    const parsed = Number.parseInt(intervalInput.value, 10);
+    if (Number.isFinite(parsed)) {
+      state.selectedInterval = parsed;
+      $$('#interval-segmented button').forEach((item) => {
+        item.setAttribute('aria-checked', String(Number(item.dataset.interval) === parsed));
+      });
+    }
+    updateIntervalHint();
+  });
+  intervalInput?.addEventListener('blur', () => {
+    const parsed = Number.parseInt(intervalInput.value, 10);
+    if (!Number.isFinite(parsed)) {
+      intervalInput.value = String(state.selectedInterval || 300);
+    } else {
+      const clamped = Math.min(MAX_INTERVAL_SECONDS, Math.max(MIN_INTERVAL_SECONDS, parsed));
+      intervalInput.value = String(clamped);
+      state.selectedInterval = clamped;
+    }
+    $$('#interval-segmented button').forEach((item) => {
+      item.setAttribute('aria-checked', String(Number(item.dataset.interval) === state.selectedInterval));
+    });
+    updateIntervalHint();
   });
 
   $$('[data-close-dialog]').forEach((button) => {
@@ -700,6 +736,9 @@ async function handleAction(action, element) {
     case 'insert-site-link':
       state.templateFocus = 'content';
       insertTemplateVariable('{site}');
+      break;
+    case 'set-feature-level':
+      await setFeatureLevel(element);
       break;
     case 'reset-webhook-template':
       resetWebhookTemplate();
@@ -1050,23 +1089,40 @@ function syncLinkControls() {
   });
   const add = $('#add-monitor-link');
   const allowed = state.access?.multipleLinks !== false;
+  const multiLevel = state.access?.features?.multiple_links?.level;
   if (add) {
     add.disabled = !allowed;
-    add.title = allowed ? 'Ajouter un autre lien Vinted' : 'Les liens multiples sont réservés aux comptes VIP';
+    add.title = allowed ? 'Ajouter un autre lien Vinted' : `Liens multiples — ${featureLockText('multiple_links')}`;
   }
   const vip = $('#multi-link-vip');
-  if (vip) vip.hidden = allowed;
+  if (vip) {
+    vip.hidden = allowed;
+    vip.textContent = multiLevel === 'admin' ? 'ADMIN' : 'VIP';
+  }
   const hint = $('#multi-link-hint');
   if (hint) {
     hint.textContent = allowed
       ? 'Regroupez plusieurs liens, dressings ou marques dans une seule recherche.'
-      : 'Les liens supplémentaires sont réservés aux comptes VIP. Vous pouvez conserver les liens déjà configurés.';
+      : t(
+          multiLevel === 'admin'
+            ? 'Les liens supplémentaires sont réservés au compte administrateur. Vous pouvez conserver les liens déjà configurés.'
+            : 'Les liens supplémentaires sont réservés aux comptes VIP. Vous pouvez conserver les liens déjà configurés.',
+        );
   }
 }
 
 function addMonitorLink() {
   if (state.access?.multipleLinks === false) {
-    toast({ type: 'error', title: 'Fonctionnalité VIP', message: 'Les liens multiples sont réservés aux comptes VIP.' });
+    const level = state.access?.features?.multiple_links?.level;
+    toast({
+      type: 'error',
+      title: t('Fonctionnalité verrouillée'),
+      message: t(
+        level === 'admin'
+          ? 'Les liens multiples sont réservés au compte administrateur.'
+          : 'Les liens multiples sont réservés aux comptes VIP.',
+      ),
+    });
     return;
   }
   const values = getMonitorLinkValues();
@@ -1090,6 +1146,43 @@ function allowedIntervalFor(monitor = null) {
   if (monitor?.intervalSeconds) return monitor.intervalSeconds;
   const access = state.access?.intervals || {};
   return [5, 60, 120, 300, 900, 1800].find((value) => access[value] !== false) || 300;
+}
+
+function intervalInputValue() {
+  const raw = $('#monitor-interval')?.value?.trim();
+  if (!raw) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function updateIntervalHint() {
+  const hint = $('#interval-hint');
+  if (!hint) return;
+  const value = intervalInputValue();
+  const defaultHint = 'Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.';
+  if (value === null) {
+    hint.textContent = t(defaultHint);
+    hint.classList.remove('is-error');
+    return;
+  }
+  if (value < MIN_INTERVAL_SECONDS || value > MAX_INTERVAL_SECONDS) {
+    hint.textContent = t('Le délai doit être compris entre 5 et 3600 secondes.');
+    hint.classList.add('is-error');
+    return;
+  }
+  const key = intervalFeatureKey(value);
+  const feature = key ? state.access?.features?.[key] : null;
+  if (feature && feature.allowed === false) {
+    hint.textContent = t(
+      feature.level === 'admin'
+        ? 'Ce délai est réservé au compte administrateur.'
+        : 'Ce délai est réservé aux comptes VIP.',
+    );
+    hint.classList.add('is-error');
+    return;
+  }
+  hint.textContent = t(defaultHint);
+  hint.classList.remove('is-error');
 }
 
 function allowedAgeFor(monitor = null) {
@@ -1124,15 +1217,24 @@ function openMonitorDialog(monitor = null) {
   $('#clear-webhook-btn').hidden = !monitor?.webhookConfigured;
   $('#discord-channel-banner').hidden = !monitor?.discordConfigured;
   state.selectedInterval = allowedIntervalFor(monitor);
+  const intervalInput = $('#monitor-interval');
+  if (intervalInput) intervalInput.value = String(state.selectedInterval);
   $$('#interval-segmented button').forEach((button) => {
     const seconds = Number(button.dataset.interval);
     const key = INTERVAL_FEATURE[seconds];
-    const allowed = !key || state.access?.intervals?.[seconds] !== false;
+    const allowed = !key || state.access?.features?.[key]?.allowed !== false;
     button.setAttribute('aria-checked', String(seconds === state.selectedInterval));
     button.disabled = !allowed;
     button.classList.toggle('is-vip-locked', !allowed);
-    button.title = allowed ? '' : 'Fonctionnalité réservée aux comptes VIP';
+    button.title = allowed
+      ? ''
+      : t(
+          state.access?.features?.[key]?.level === 'admin'
+            ? 'Fonctionnalité réservée au compte administrateur'
+            : 'Fonctionnalité réservée aux comptes VIP',
+        );
   });
+  updateIntervalHint();
   const maxAge = $('#monitor-max-age');
   if (maxAge) {
     const value = String(allowedAgeFor(monitor));
@@ -1154,7 +1256,7 @@ function openMonitorDialog(monitor = null) {
   const filtersDetails = $('#filters-details');
   if (filtersDetails) {
     filtersDetails.classList.toggle('is-vip-locked', !filtersAllowed);
-    filtersDetails.title = filtersAllowed ? '' : 'Les filtres avancés sont réservés aux comptes VIP';
+    filtersDetails.title = filtersAllowed ? '' : `Les filtres avancés — ${featureLockText('filters')}`;
   }
   syncLinkControls();
 
@@ -1219,9 +1321,41 @@ async function submitMonitor(event) {
     return;
   }
   if (urls.length > 1 && state.access?.multipleLinks === false) {
-    setFormError('Les liens multiples sont réservés aux comptes VIP.');
+    const level = state.access?.features?.multiple_links?.level;
+    setFormError(
+      t(
+        level === 'admin'
+          ? 'Les liens multiples sont réservés au compte administrateur.'
+          : 'Les liens multiples sont réservés aux comptes VIP.',
+      ),
+    );
     return;
   }
+  const intervalSeconds = intervalInputValue();
+  if (
+    intervalSeconds === null ||
+    intervalSeconds < MIN_INTERVAL_SECONDS ||
+    intervalSeconds > MAX_INTERVAL_SECONDS
+  ) {
+    setFormError(t('Le délai doit être compris entre 5 et 3600 secondes.'));
+    $('#monitor-interval')?.focus();
+    return;
+  }
+  const intervalKey = intervalFeatureKey(intervalSeconds);
+  const intervalLocked = Boolean(intervalKey) && state.access?.features?.[intervalKey]?.allowed === false;
+  const intervalUnchanged = Boolean(editing) && Number(editing.intervalSeconds) === intervalSeconds;
+  if (intervalLocked && !intervalUnchanged) {
+    setFormError(
+      t(
+        state.access?.features?.[intervalKey]?.level === 'admin'
+          ? 'Ce délai est réservé au compte administrateur.'
+          : 'Ce délai est réservé aux comptes VIP.',
+      ),
+    );
+    $('#monitor-interval')?.focus();
+    return;
+  }
+  state.selectedInterval = intervalSeconds;
   let suggestion = 'Recherche Vinted';
   for (let index = 0; index < urls.length; index += 1) {
     const analysis = analyzeVintedUrl(urls[index]);
@@ -1336,36 +1470,49 @@ async function loadAdminUsers({ search = state.adminSearch, silent = false } = {
   }
 }
 
-async function toggleFeature(input) {
-  const key = input.dataset.featureKey;
-  if (!key) return;
-  const vipOnly = input.checked;
-  input.disabled = true;
+async function setFeatureLevel(button) {
+  const key = button.dataset.featureKey;
+  const level = button.dataset.level;
+  if (!key || !['free', 'vip', 'admin'].includes(level)) return;
+  const group = button.closest('.feature-access');
+  const buttons = group ? $$('.feature-access-btn', group) : [button];
+  buttons.forEach((item) => {
+    item.disabled = true;
+  });
   try {
     const data = await api('/api/admin/features', {
       method: 'PATCH',
-      body: { key, vipOnly },
+      body: { key, level },
     });
     state.admin.features = data.features;
-    const label = input.closest('.feature-switch')?.querySelector('.feature-switch-label');
-    if (label) label.textContent = vipOnly ? 'VIP' : 'LIBRE';
-    const count = state.admin.features.filter((feature) => feature.vipOnly).length;
+    buttons.forEach((item) => {
+      const active = item.dataset.level === level;
+      item.classList.toggle('is-active', active);
+      item.setAttribute('aria-pressed', String(active));
+    });
+    const vipCount = state.admin.features.filter((feature) => feature.level === 'vip').length;
+    const adminCount = state.admin.features.filter((feature) => feature.level === 'admin').length;
     const subtitle = $('.admin-side .panel-subtitle');
-    if (subtitle) {
-      subtitle.textContent = `${count} fonctionnalité${count > 1 ? 's' : ''} réservée${count > 1 ? 's' : ''} aux VIP`;
-    }
+    if (subtitle) subtitle.textContent = `${adminCount} admin · ${vipCount} VIP`;
+    const title =
+      level === 'admin'
+        ? 'Fonctionnalité réservée au compte admin'
+        : level === 'vip'
+          ? 'Fonctionnalité passée en VIP'
+          : 'Fonctionnalité ouverte à tous';
     toast({
       type: 'success',
-      title: vipOnly ? 'Fonctionnalité passée en VIP' : 'Fonctionnalité ouverte à tous',
+      title,
       message: state.admin.features.find((feature) => feature.key === key)?.label || key,
     });
   } catch (error) {
-    input.checked = !vipOnly;
     if (error.code !== 'AUTH_REQUIRED') {
       toast({ type: 'error', title: 'Réglage impossible', message: error.message });
     }
   } finally {
-    input.disabled = false;
+    buttons.forEach((item) => {
+      item.disabled = false;
+    });
   }
 }
 
@@ -1478,7 +1625,7 @@ function insertTemplateVariable(variable) {
 function resetWebhookTemplate() {
   const template = state.admin?.defaultWebhookTemplate;
   if (!template) return;
-  for (const field of ['content', 'author', 'title', 'description', 'footer', 'button']) {
+  for (const field of ['content', 'author', 'title', 'description', 'footer', 'button', 'siteButton']) {
     const input = $(`[data-template-field="${field}"]`);
     if (input) input.value = template[field] || '';
   }
@@ -1488,6 +1635,10 @@ function resetWebhookTemplate() {
   if (colorLabel) colorLabel.textContent = color?.value || '#8b5cf6';
   const showImage = $('#template-show-image');
   if (showImage) showImage.checked = template.showImage !== false;
+  const showButton = $('#template-show-button');
+  if (showButton) showButton.checked = template.showButton !== false;
+  const showSiteButton = $('#template-show-site-button');
+  if (showSiteButton) showSiteButton.checked = template.showSiteButton !== false;
   const error = $('#template-error');
   if (error) {
     error.textContent = '';

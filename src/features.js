@@ -133,6 +133,15 @@ export const FEATURES = Object.freeze(
 
 export const FEATURE_KEYS = new Set(FEATURES.map((feature) => feature.key));
 
+export const FEATURE_LEVELS = Object.freeze(['free', 'vip', 'admin']);
+
+export function normalizeFeatureLevel(value) {
+  if (value === true) return 'vip';
+  if (value === false || value === undefined || value === null) return 'free';
+  const level = String(value).toLowerCase();
+  return FEATURE_LEVELS.includes(level) ? level : 'free';
+}
+
 export const INTERVAL_FEATURES = Object.freeze({
   5: 'interval_5',
   60: 'interval_60',
@@ -157,44 +166,51 @@ export function featureMeta(key) {
 }
 
 export function featureForInterval(seconds) {
-  return INTERVAL_FEATURES[Number(seconds)] || null;
+  const value = Number(seconds);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const tier = [1800, 900, 300, 120, 60, 5].find((candidate) => value >= candidate) || 5;
+  return INTERVAL_FEATURES[tier] || null;
 }
 
 export function featureForAge(hours) {
   return AGE_FEATURES[String(Number(hours))] || null;
 }
 
-export function featureAllowed(actor, key, vipOnlyByKey = {}) {
+export function featureAllowed(actor, key, levelByKey = {}) {
   if (!key) return true;
-  if (!vipOnlyByKey[key]) return true;
+  const level = normalizeFeatureLevel(levelByKey[key]);
+  if (level === 'free') return true;
+  if (level === 'admin') return Boolean(actor?.isAdmin);
   return Boolean(actor?.isVip || actor?.isAdmin || !actor?.id);
 }
 
-export function featureAccess(actor, key, vipOnlyByKey = {}) {
+export function featureAccess(actor, key, levelByKey = {}) {
   const meta = featureMeta(key);
-  const vipOnly = Boolean(vipOnlyByKey[key]);
+  const level = normalizeFeatureLevel(levelByKey[key]);
   return {
     key,
     label: meta?.label || key,
     description: meta?.description || '',
     group: meta?.group || 'Autres',
-    vipOnly,
-    allowed: featureAllowed(actor, key, vipOnlyByKey),
+    level,
+    vipOnly: level === 'vip',
+    adminOnly: level === 'admin',
+    allowed: featureAllowed(actor, key, levelByKey),
   };
 }
 
-export function buildAccess(actor, vipOnlyByKey = {}) {
+export function buildAccess(actor, levelByKey = {}) {
   const features = {};
   for (const feature of FEATURES) {
-    features[feature.key] = featureAccess(actor, feature.key, vipOnlyByKey);
+    features[feature.key] = featureAccess(actor, feature.key, levelByKey);
   }
   const intervals = {};
   for (const [seconds, key] of Object.entries(INTERVAL_FEATURES)) {
-    intervals[seconds] = featureAllowed(actor, key, vipOnlyByKey);
+    intervals[seconds] = featureAllowed(actor, key, levelByKey);
   }
   const ages = { 0: true };
   for (const [hours, key] of Object.entries(AGE_FEATURES)) {
-    ages[hours] = featureAllowed(actor, key, vipOnlyByKey);
+    ages[hours] = featureAllowed(actor, key, levelByKey);
   }
   return {
     isAdmin: Boolean(actor?.isAdmin),
@@ -203,15 +219,18 @@ export function buildAccess(actor, vipOnlyByKey = {}) {
     features,
     intervals,
     ages,
-    multipleLinks: featureAllowed(actor, 'multiple_links', vipOnlyByKey),
-    filters: featureAllowed(actor, 'filters', vipOnlyByKey),
-    discordAlerts: featureAllowed(actor, 'discord_alerts', vipOnlyByKey),
-    manualScan: featureAllowed(actor, 'manual_scan', vipOnlyByKey),
-    webhookTest: featureAllowed(actor, 'webhook_test', vipOnlyByKey),
+    multipleLinks: featureAllowed(actor, 'multiple_links', levelByKey),
+    filters: featureAllowed(actor, 'filters', levelByKey),
+    discordAlerts: featureAllowed(actor, 'discord_alerts', levelByKey),
+    manualScan: featureAllowed(actor, 'manual_scan', levelByKey),
+    webhookTest: featureAllowed(actor, 'webhook_test', levelByKey),
   };
 }
 
-export function featureLockMessage(key) {
+export function featureLockMessage(key, level = 'vip') {
   const label = featureMeta(key)?.label || 'Cette fonctionnalité';
+  if (normalizeFeatureLevel(level) === 'admin') {
+    return `${label} est réservé au compte administrateur.`;
+  }
   return `${label} est réservé aux comptes VIP.`;
 }

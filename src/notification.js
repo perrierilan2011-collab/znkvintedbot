@@ -8,7 +8,7 @@ const MAX_ATTEMPTS = 3;
 export function buildItemMessage(job, template = DEFAULT_WEBHOOK_TEMPLATE) {
   const { rendered, embed } = templateToEmbed(template, job);
   const buttons = [];
-  if (rendered.button) {
+  if (rendered.showButton && rendered.button) {
     buttons.push({
       type: 2,
       style: 5,
@@ -16,7 +16,7 @@ export function buildItemMessage(job, template = DEFAULT_WEBHOOK_TEMPLATE) {
       url: job.url,
     });
   }
-  if (rendered.siteButton) {
+  if (rendered.showSiteButton && rendered.siteButton) {
     buttons.push({
       type: 2,
       style: 5,

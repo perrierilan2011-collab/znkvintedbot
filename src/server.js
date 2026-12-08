@@ -33,7 +33,7 @@ import {
   storeDiscordOAuth,
   verifyOAuthState,
 } from './auth.js';
-import { buildAccess, FEATURES, featureMeta } from './features.js';
+import { buildAccess, FEATURES, FEATURE_LEVELS, featureMeta } from './features.js';
 import { filtersToPublic, parsePriceToCents } from './lib/filters.js';
 import { startOfToday } from './lib/util.js';
 import { notifications } from './notification.js';
@@ -343,6 +343,16 @@ function accessPayload(actor) {
   return buildAccess(actor, db.getFeatureFlags());
 }
 
+function featureWithLevel(feature, flags) {
+  const level = FEATURE_LEVELS.includes(flags[feature.key]) ? flags[feature.key] : 'free';
+  return {
+    ...feature,
+    level,
+    vipOnly: level === 'vip',
+    adminOnly: level === 'admin',
+  };
+}
+
 function eventMonitorId(event) {
   if (event?.type === 'item:new') return event.payload?.monitor?.id || null;
   if (event?.type === 'scan:complete') return event.payload?.monitorId || null;
@@ -563,10 +573,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
         guild,
       },
       persistence: persistence.status(),
-      features: FEATURES.map((feature) => ({
-        ...feature,
-        vipOnly: Boolean(flags[feature.key]),
-      })),
+      features: FEATURES.map((feature) => featureWithLevel(feature, flags)),
       webhookTemplate: sanitizeWebhookTemplateLinks(db.getWebhookTemplate()),
       variables: WEBHOOK_VARIABLES,
       defaultWebhookTemplate: DEFAULT_WEBHOOK_TEMPLATE,
@@ -608,13 +615,17 @@ app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
 app.patch('/api/admin/features', requireAdmin, (req, res) => {
   const key = typeof req.body?.key === 'string' ? req.body.key : '';
   if (!featureMeta(key)) return res.status(400).json({ error: 'Fonctionnalité inconnue.' });
-  if (typeof req.body?.vipOnly !== 'boolean') {
-    return res.status(400).json({ error: 'Valeur VIP invalide.' });
+  let level = req.body?.level;
+  if (level === undefined && typeof req.body?.vipOnly === 'boolean') {
+    level = req.body.vipOnly ? 'vip' : 'free';
   }
-  db.setFeatureVipOnly(key, req.body.vipOnly);
+  if (!FEATURE_LEVELS.includes(level)) {
+    return res.status(400).json({ error: 'Niveau d’accès invalide.' });
+  }
+  db.setFeatureLevel(key, level);
   const flags = db.getFeatureFlags();
   res.json({
-    features: FEATURES.map((feature) => ({ ...feature, vipOnly: Boolean(flags[feature.key]) })),
+    features: FEATURES.map((feature) => featureWithLevel(feature, flags)),
   });
 });
 

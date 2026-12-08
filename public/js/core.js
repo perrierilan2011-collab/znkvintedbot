@@ -70,7 +70,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.8.2' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.9.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -234,6 +234,16 @@ export const INTERVAL_FEATURE = {
   1800: 'interval_1800',
 };
 
+export const MIN_INTERVAL_SECONDS = 5;
+export const MAX_INTERVAL_SECONDS = 3600;
+export const SCAN_INTERVAL_PRESETS = Object.freeze([5, 60, 120, 300, 900, 1800]);
+
+export function intervalFeatureKey(seconds) {
+  const value = Math.max(MIN_INTERVAL_SECONDS, Math.floor(Number(seconds) || MIN_INTERVAL_SECONDS));
+  const tier = [...SCAN_INTERVAL_PRESETS].reverse().find((preset) => value >= preset) || MIN_INTERVAL_SECONDS;
+  return INTERVAL_FEATURE[tier] || null;
+}
+
 export const AGE_FEATURE = {
   '-1': 'age_only_new',
   1: 'age_1h',
@@ -248,11 +258,19 @@ export function formatInterval(seconds) {
   const value = Number(seconds) || 0;
   if (value <= 5) return t('Instantané');
   if (value < 60) return `${value} s`;
-  return `${Math.round(value / 60)} min`;
+  if (value % 60 === 0) return `${value / 60} min`;
+  return `${Math.floor(value / 60)} min ${value % 60} s`;
 }
 
 export function featureAllowed(key) {
   return state.access?.features?.[key]?.allowed !== false;
+}
+
+export function featureLockText(key) {
+  const level = state.access?.features?.[key]?.level;
+  return level === 'admin'
+    ? t('Réservé au compte administrateur')
+    : t('Réservé aux comptes VIP');
 }
 
 export function nextScanLabel(iso, status) {

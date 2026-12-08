@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { FEATURES } from './features.js';
+import { FEATURES, normalizeFeatureLevel } from './features.js';
 import { DEFAULT_WEBHOOK_TEMPLATE } from './webhook-template.js';
 import { filtersFromDb } from './lib/filters.js';
 import { inferItemColor, inferItemType } from './lib/item-taxonomy.js';
@@ -90,6 +90,7 @@ export function initDatabase(dataDir) {
     CREATE TABLE IF NOT EXISTS feature_flags (
       key TEXT PRIMARY KEY,
       vip_only INTEGER NOT NULL DEFAULT 0,
+      admin_only INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     );
 
@@ -161,6 +162,7 @@ export function initDatabase(dataDir) {
   ensureColumn(database, 'items', 'category', 'TEXT');
   ensureColumn(database, 'items', 'color', 'TEXT');
   ensureColumn(database, 'activity', 'owner_id', 'TEXT');
+  ensureColumn(database, 'feature_flags', 'admin_only', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(database, 'users', 'oauth_access_token', 'TEXT');
   ensureColumn(database, 'users', 'oauth_refresh_token', 'TEXT');
   ensureColumn(database, 'users', 'oauth_token_expires_at', 'TEXT');
@@ -188,7 +190,7 @@ function seedDefaults(conn = database) {
   if (!conn) return;
   const now = nowIso();
   const insertFeature = conn.prepare(
-    'INSERT OR IGNORE INTO feature_flags (key, vip_only, updated_at) VALUES (?, ?, ?)',
+    'INSERT OR IGNORE INTO feature_flags (key, vip_only, admin_only, updated_at) VALUES (?, ?, 0, ?)',
   );
   for (const feature of FEATURES) {
     insertFeature.run(feature.key, feature.defaultVipOnly ? 1 : 0, now);
@@ -196,6 +198,22 @@ function seedDefaults(conn = database) {
   conn
     .prepare('INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)')
     .run('webhook_template', JSON.stringify(DEFAULT_WEBHOOK_TEMPLATE), now);
+  const storedTemplate = conn
+    .prepare("SELECT value FROM settings WHERE key = 'webhook_template'")
+    .get();
+  if (storedTemplate) {
+    try {
+      const parsed = JSON.parse(storedTemplate.value);
+      if (parsed && typeof parsed === 'object') {
+        const merged = { ...DEFAULT_WEBHOOK_TEMPLATE, ...parsed };
+        if (JSON.stringify(merged) !== storedTemplate.value) {
+          conn
+            .prepare("UPDATE settings SET value = ?, updated_at = ? WHERE key = 'webhook_template'")
+            .run(JSON.stringify(merged), now);
+        }
+      }
+    } catch {}
+  }
 }
 
 function touch() {
@@ -341,10 +359,12 @@ export const db = {
     const customSettings = conn
       .prepare("SELECT COUNT(*) AS count FROM settings WHERE key <> 'webhook_template' OR value <> ?")
       .get(JSON.stringify(DEFAULT_WEBHOOK_TEMPLATE)).count;
-    const features = conn.prepare('SELECT key, vip_only FROM feature_flags').all();
+    const features = conn.prepare('SELECT key, vip_only, admin_only FROM feature_flags').all();
     const customFeatures = features.some((row) => {
       const meta = FEATURES.find((feature) => feature.key === row.key);
-      return meta && Boolean(row.vip_only) !== Boolean(meta.defaultVipOnly);
+      if (!meta) return false;
+      const level = row.admin_only ? 'admin' : row.vip_only ? 'vip' : 'free';
+      return level !== (meta.defaultVipOnly ? 'vip' : 'free');
     });
     return (
       monitors > 0 ||
@@ -497,19 +517,26 @@ export const db = {
   },
 
   getFeatureFlags() {
-    const rows = getDb().prepare('SELECT key, vip_only FROM feature_flags').all();
+    const rows = getDb().prepare('SELECT key, vip_only, admin_only FROM feature_flags').all();
     const flags = {};
-    for (const feature of FEATURES) flags[feature.key] = false;
-    for (const row of rows) flags[row.key] = Boolean(row.vip_only);
+    for (const feature of FEATURES) flags[feature.key] = feature.defaultVipOnly ? 'vip' : 'free';
+    for (const row of rows) {
+      flags[row.key] = row.admin_only ? 'admin' : row.vip_only ? 'vip' : 'free';
+    }
     return flags;
   },
 
-  setFeatureVipOnly(key, vipOnly) {
+  setFeatureLevel(key, level) {
+    const normalized = normalizeFeatureLevel(level);
     const result = getDb()
-      .prepare('UPDATE feature_flags SET vip_only = ?, updated_at = ? WHERE key = ?')
-      .run(vipOnly ? 1 : 0, nowIso(), key);
+      .prepare('UPDATE feature_flags SET vip_only = ?, admin_only = ?, updated_at = ? WHERE key = ?')
+      .run(normalized === 'free' ? 0 : 1, normalized === 'admin' ? 1 : 0, nowIso(), key);
     if (result.changes) touch();
     return result.changes > 0;
+  },
+
+  setFeatureVipOnly(key, vipOnly) {
+    return db.setFeatureLevel(key, vipOnly ? 'vip' : 'free');
   },
 
   getSetting(key, fallback = null) {

@@ -172,7 +172,8 @@ function intervalLabel(seconds) {
   const value = Number(seconds) || 0;
   if (value <= 5) return 'Instantané';
   if (value < 60) return `${value} s`;
-  return `${Math.round(value / 60)} min`;
+  if (value % 60 === 0) return `${value / 60} min`;
+  return `${Math.floor(value / 60)} min ${value % 60} s`;
 }
 
 function statusEmbed(monitor) {

@@ -27,6 +27,7 @@ import {
   destinationLabel,
   esc,
   emptyState,
+  featureLockText,
   main,
   t,
 } from './core.js';
@@ -432,7 +433,7 @@ function listingsGrid() {
         : "Les prochaines annonces captées par vos recherches apparaîtront ici.",
       action: hasListingFilters()
         ? `<button class="btn btn-ghost" type="button" data-action="clear-listing-filters">${ICON('refresh')}<span>Réinitialiser</span></button>`
-        : `<button class="btn btn-quiet${state.access?.manualScan === false ? ' is-vip-locked' : ''}" type="button" data-action="scan-all" ${state.access?.manualScan === false ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner maintenant</span></button>`,
+        : `<button class="btn btn-quiet${state.access?.manualScan === false ? ' is-vip-locked' : ''}" type="button" data-action="scan-all" ${state.access?.manualScan === false ? `disabled title="${featureLockText('manual_scan')}"` : ''}>${ICON('scan')}<span>Scanner maintenant</span></button>`,
     });
   }
   return state.listingItems
@@ -640,7 +641,7 @@ function monitorCard(monitor) {
   const testUnavailable = !monitor.webhookConfigured && !monitor.discordConfigured;
   const testDisabled = testVipBlocked || testUnavailable;
   const testTitle = testVipBlocked
-    ? 'Le test des notifications est réservé aux comptes VIP'
+    ? `Le test des notifications — ${featureLockText('webhook_test')}`
     : testUnavailable
       ? 'Ajoutez un webhook ou un salon Discord pour tester'
       : 'Envoyer un message de test';
@@ -700,7 +701,7 @@ function monitorCard(monitor) {
       <div class="monitor-foot">
         ${
           canManage
-            ? `<button class="btn btn-quiet${scanBlocked ? ' is-vip-locked' : ''}" type="button" data-action="scan-monitor" data-id="${esc(monitor.id)}" ${scanBlocked ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner</span></button>
+            ? `<button class="btn btn-quiet${scanBlocked ? ' is-vip-locked' : ''}" type="button" data-action="scan-monitor" data-id="${esc(monitor.id)}" ${scanBlocked ? `disabled title="${featureLockText('manual_scan')}"` : ''}>${ICON('scan')}<span>Scanner</span></button>
               <button class="btn btn-ghost${testDisabled ? ' is-unavailable' : ''}" type="button" data-action="test-monitor" data-id="${esc(monitor.id)}" ${testDisabled ? `disabled title="${testTitle}"` : ''}>
                 ${ICON('send')}<span>Tester</span>
               </button>
@@ -962,6 +963,12 @@ export function renderAdminUsers() {
   root.innerHTML = state.adminUsers.map(adminUserRow).join('');
 }
 
+function featureLevel(feature) {
+  if (feature.level === 'admin' || feature.adminOnly) return 'admin';
+  if (feature.level === 'vip' || feature.vipOnly) return 'vip';
+  return 'free';
+}
+
 function featureGroupList(features = []) {
   const groups = new Map();
   for (const feature of features) {
@@ -974,23 +981,37 @@ function featureGroupList(features = []) {
         <div class="feature-group">
           <p class="feature-group-title">${esc(group)}</p>
           ${items
-            .map(
-              (feature) => `
-              <label class="feature-row">
+            .map((feature) => {
+              const level = featureLevel(feature);
+              const levels = [
+                ['free', 'Libre'],
+                ['vip', 'VIP'],
+                ['admin', 'Admin'],
+              ];
+              return `
+              <div class="feature-row">
                 <span class="feature-copy">
                   <strong>${esc(feature.label)}</strong>
                   <span>${esc(feature.description)}</span>
                 </span>
-                <span class="feature-switch">
-                  <span class="feature-switch-label">${feature.vipOnly ? 'VIP' : 'LIBRE'}</span>
-                  <span class="switch">
-                    <input type="checkbox" data-feature-key="${esc(feature.key)}" ${feature.vipOnly ? 'checked' : ''} />
-                    <span class="switch-track"><span></span></span>
-                  </span>
+                <span class="feature-access" role="group" aria-label="Niveau d’accès">
+                  ${levels
+                    .map(
+                      ([value, label]) => `
+                      <button
+                        class="feature-access-btn${value === level ? ' is-active' : ''}"
+                        type="button"
+                        data-action="set-feature-level"
+                        data-feature-key="${esc(feature.key)}"
+                        data-level="${value}"
+                        aria-pressed="${value === level}"
+                      >${label}</button>`,
+                    )
+                    .join('')}
                 </span>
-              </label>
-            `,
-            )
+              </div>
+            `;
+            })
             .join('')}
         </div>
       `,
@@ -1034,7 +1055,8 @@ export function renderAdminPage() {
   const template = admin.webhookTemplate || {};
   const defaultTemplate = admin.defaultWebhookTemplate || {};
   const features = admin.features || [];
-  const vipOnlyCount = features.filter((feature) => feature.vipOnly).length;
+  const vipOnlyCount = features.filter((feature) => featureLevel(feature) === 'vip').length;
+  const adminOnlyCount = features.filter((feature) => featureLevel(feature) === 'admin').length;
   const persistenceTone = persistence.configured ? (persistence.ready ? 'pill-green' : 'pill-red') : 'pill-amber';
   const persistenceLabel = persistence.configured
     ? persistence.ready
@@ -1081,8 +1103,8 @@ export function renderAdminPage() {
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2 class="panel-title">${ICON('crown')}Fonctionnalités VIP</h2>
-              <p class="panel-subtitle">${vipOnlyCount} fonctionnalité${vipOnlyCount > 1 ? 's' : ''} réservée${vipOnlyCount > 1 ? 's' : ''} aux VIP</p>
+              <h2 class="panel-title">${ICON('crown')}Niveaux d’accès</h2>
+              <p class="panel-subtitle">${formatNumber(adminOnlyCount)} admin · ${formatNumber(vipOnlyCount)} VIP</p>
             </div>
             <span class="pill pill-accent">${formatNumber(features.length)} RÉGLAGES</span>
           </div>
@@ -1166,7 +1188,7 @@ export function renderAdminPage() {
               </div>
             </div>
             <div class="form-field">
-              <label class="field-label" for="template-site-button">Bouton ZNK COP <span class="optional">(ouvre le site — laisser vide pour le masquer)</span></label>
+              <label class="field-label" for="template-site-button">Bouton ZNK COP <span class="optional">(ouvre le site)</span></label>
               <input id="template-site-button" data-template-field="siteButton" type="text" maxlength="80" value="${esc(template.siteButton ?? 'Ouvrir ZNK COP')}" />
             </div>
             <div class="template-options">
@@ -1174,12 +1196,25 @@ export function renderAdminPage() {
                 <span class="field-label">Couleur de l’embed</span>
                 <span class="color-field"><input id="template-color" data-template-field="color" type="color" value="${esc(template.color || '#8b5cf6')}" /><span>${esc(template.color || '#8b5cf6')}</span></span>
               </label>
-              <label class="switch template-image-switch">
-                <input type="checkbox" id="template-show-image" ${template.showImage !== false ? 'checked' : ''} />
-                <span class="switch-track"><span></span></span>
-                <span class="switch-label">Afficher la photo</span>
-              </label>
+              <div class="template-toggle-group">
+                <label class="switch template-image-switch">
+                  <input type="checkbox" id="template-show-image" ${template.showImage !== false ? 'checked' : ''} />
+                  <span class="switch-track"><span></span></span>
+                  <span class="switch-label">Afficher la photo</span>
+                </label>
+                <label class="switch template-image-switch">
+                  <input type="checkbox" id="template-show-button" ${template.showButton !== false ? 'checked' : ''} />
+                  <span class="switch-track"><span></span></span>
+                  <span class="switch-label">Bouton Vinted</span>
+                </label>
+                <label class="switch template-image-switch">
+                  <input type="checkbox" id="template-show-site-button" ${template.showSiteButton !== false ? 'checked' : ''} />
+                  <span class="switch-track"><span></span></span>
+                  <span class="switch-label">Bouton ZNK COP</span>
+                </label>
+              </div>
             </div>
+            <p class="field-hint">Les boutons sont ajoutés sous l’embed Discord. Les webhooks ne peuvent ouvrir que des liens ; les actions passent par les commandes du bot.</p>
             <div class="template-variables">
               <p class="field-label">Variables disponibles <span class="optional">— cliquez pour insérer</span></p>
               <div class="variable-chips">${variableChips(admin.variables || [])}</div>
@@ -1255,6 +1290,7 @@ export function renderAdminPage() {
 
 export function renderTemplatePreview(template = {}) {
   const siteUrl = state.admin?.siteUrl || 'https://znkvintedbot-production.up.railway.app';
+  const defaults = state.admin?.defaultWebhookTemplate || {};
   const sample = {
     titre: 'Nike Air Max 95 Essential',
     marque: 'Nike',
@@ -1287,8 +1323,8 @@ export function renderTemplatePreview(template = {}) {
   const title = replace(template.title || '{titre}');
   const description = dropEmpty(replace(template.description || ''));
   const footer = replace(template.footer || 'ZNK COP · Recherche Vinted');
-  const button = replace(template.button || "Voir l'annonce");
-  const siteButton = replace(template.siteButton ?? 'Ouvrir ZNK COP');
+  const button = replace(template.button || '').trim() || defaults.button || '';
+  const siteButton = replace(template.siteButton || '').trim() || defaults.siteButton || '';
   const linkify = (value) =>
     esc(value).replace(
       /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
@@ -1302,8 +1338,8 @@ export function renderTemplatePreview(template = {}) {
       <p>${linkify(description).replace(/\n/g, '<br />')}</p>
       ${template.showImage !== false ? '<div class="preview-image-placeholder">Photo de l’annonce</div>' : ''}
       <div class="preview-buttons">
-        ${button ? `<span class="preview-button">${esc(button)} ${ICON('arrow-up-right')}</span>` : ''}
-        ${siteButton ? `<span class="preview-button preview-button-site">${esc(siteButton)} ${ICON('arrow-up-right')}</span>` : ''}
+        ${template.showButton !== false && button ? `<span class="preview-button">${esc(button)} ${ICON('arrow-up-right')}</span>` : ''}
+        ${template.showSiteButton !== false && siteButton ? `<span class="preview-button preview-button-site">${esc(siteButton)} ${ICON('arrow-up-right')}</span>` : ''}
       </div>
       ${footer ? `<span class="preview-footer">${esc(footer)}</span>` : ''}
     </div>
@@ -1318,14 +1354,21 @@ function updateTemplatePreview() {
 
 export function serializeTemplateForm() {
   const get = (field) => $(`[data-template-field="${field}"]`)?.value ?? '';
+  const defaults = state.admin?.defaultWebhookTemplate || {};
+  const showButton = $('#template-show-button')?.checked !== false;
+  const showSiteButton = $('#template-show-site-button')?.checked !== false;
+  const button = get('button');
+  const siteButton = get('siteButton');
   return {
     content: get('content'),
     author: get('author'),
     title: get('title'),
     description: get('description'),
     footer: get('footer'),
-    button: get('button'),
-    siteButton: get('siteButton'),
+    button: button.trim() ? button : showButton ? defaults.button || "Voir l'annonce" : '',
+    siteButton: siteButton.trim() ? siteButton : showSiteButton ? defaults.siteButton || 'Ouvrir ZNK COP' : '',
+    showButton,
+    showSiteButton,
     color: $('#template-color')?.value || '#8b5cf6',
     showImage: $('#template-show-image')?.checked !== false,
   };
@@ -1416,7 +1459,7 @@ export function updateChrome() {
     const scanBlocked = state.access?.manualScan === false;
     globalScan.disabled = active === 0 || scanBlocked;
     globalScan.title = scanBlocked
-      ? 'Le scan manuel est réservé aux comptes VIP'
+      ? featureLockText('manual_scan')
       : active
         ? 'Lancer un scan sur toutes les recherches'
         : 'Aucune recherche active';

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { config, ALLOWED_INTERVALS } from './config.js';
+import { config, SCAN_INTERVAL_PRESETS } from './config.js';
 import { db, nowIso } from './db.js';
 import {
   featureAllowed,
@@ -27,7 +27,7 @@ export class ValidationError extends Error {
 function ensureFeature(actor, key, flags) {
   if (!key) return;
   if (featureAllowed(actor, key, flags)) return;
-  throw new ValidationError(featureLockMessage(key), 403);
+  throw new ValidationError(featureLockMessage(key, flags[key]), 403);
 }
 
 function canManageMonitor(actor, monitor) {
@@ -101,8 +101,10 @@ function nextScanTime(intervalSeconds, { jitter = true } = {}) {
 function normalizeInterval(value, fallback) {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed)) return fallback;
-  if (!ALLOWED_INTERVALS.includes(parsed)) {
-    throw new ValidationError('Choisissez une fréquence de scan valide.');
+  if (parsed < config.minScanIntervalSeconds || parsed > config.maxScanIntervalSeconds) {
+    throw new ValidationError(
+      `Le délai doit être compris entre ${config.minScanIntervalSeconds} et ${config.maxScanIntervalSeconds} secondes.`,
+    );
   }
   return parsed;
 }
@@ -340,7 +342,7 @@ export class MonitorEngine {
     if (input.intervalSeconds !== undefined) {
       ensureFeature(actor, featureForInterval(intervalSeconds), flags);
     } else if (!featureAllowed(actor, featureForInterval(intervalSeconds), flags)) {
-      const fallback = ALLOWED_INTERVALS.find((seconds) =>
+      const fallback = SCAN_INTERVAL_PRESETS.find((seconds) =>
         featureAllowed(actor, featureForInterval(seconds), flags),
       );
       if (!fallback) throw new ValidationError('Aucune fréquence de scan n’est disponible pour ce compte.', 403);

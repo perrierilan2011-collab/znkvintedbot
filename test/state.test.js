@@ -90,10 +90,13 @@ test('accounts, VIP status, feature flags and webhook template persist in SQLite
     assert.equal(db.listUsers({ search: 'searcher' }).length, 1);
     assert.equal(db.listUsers({ search: 'aucun' }).length, 0);
 
-    assert.equal(db.getFeatureFlags().interval_5, true);
-    assert.equal(db.getFeatureFlags().interval_300, false);
+    assert.equal(db.getFeatureFlags().interval_5, 'vip');
+    assert.equal(db.getFeatureFlags().interval_300, 'free');
     db.setFeatureVipOnly('interval_5', false);
-    assert.equal(db.getFeatureFlags().interval_5, false);
+    assert.equal(db.getFeatureFlags().interval_5, 'free');
+    db.setFeatureLevel('interval_300', 'admin');
+    assert.equal(db.getFeatureFlags().interval_300, 'admin');
+    db.setFeatureLevel('interval_300', 'free');
 
     assert.equal(db.getWebhookTemplate().title, '{titre}');
     db.setWebhookTemplate({ ...db.getWebhookTemplate(), title: '🔥 {titre}', color: '#112233' });
@@ -193,7 +196,7 @@ test('state snapshot round-trips accounts, links, flags and settings', () => {
     assert.equal(db.getUser('12345678901234567').is_admin, 1);
     assert.equal(db.getUserOAuth('12345678901234567').oauth_access_token, 'encrypted-access');
     assert.equal(db.getUserOAuth('12345678901234567').oauth_scopes, 'identify guilds.join');
-    assert.equal(db.getFeatureFlags().interval_300, true);
+    assert.equal(db.getFeatureFlags().interval_300, 'vip');
     assert.equal(db.getWebhookTemplate().content, 'Notification {titre}');
     assert.equal(db.hasLocalState(), true);
   } finally {
