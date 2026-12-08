@@ -31,7 +31,7 @@ import {
   t,
 } from './core.js';
 
-function pageActions({ primary = 'Nouvelle surveillance', secondary = '' } = {}) {
+function pageActions({ primary = 'Nouvelle recherche', secondary = '' } = {}) {
   return `
     <div class="page-actions">
       ${secondary}
@@ -78,7 +78,7 @@ function activityIcon(type) {
 
 function renderActivity(activity = []) {
   if (!activity.length) {
-    return `<div class="activity-empty">L'activité du radar apparaîtra ici dès la première analyse.</div>`;
+    return `<div class="activity-empty">L'activité des recherches apparaîtra ici dès la première analyse.</div>`;
   }
   return `
     <div class="activity-list">
@@ -159,7 +159,7 @@ function activityPanel(activity = []) {
       <div class="panel-head">
         <div>
           <h2 class="panel-title">${ICON('activity')}Activité</h2>
-          <p class="panel-subtitle">Les derniers mouvements du radar</p>
+          <p class="panel-subtitle">Les derniers mouvements des recherches</p>
         </div>
         <span class="live-dot"></span>
       </div>
@@ -174,10 +174,10 @@ function sourceStrip(monitors = []) {
     <section class="panel source-strip">
       <div class="panel-head">
         <div>
-          <h2 class="panel-title">${ICON('radar')}Sources en veille</h2>
-          <p class="panel-subtitle">${monitors.length} ${plural(monitors.length, 'surveillance')} dans votre radar</p>
+          <h2 class="panel-title">${ICON('radar')}Recherches actives</h2>
+          <p class="panel-subtitle">${monitors.length} ${plural(monitors.length, 'recherche')} suivie${monitors.length > 1 ? 's' : ''}</p>
         </div>
-        <a class="panel-link" href="/surveillances" data-nav="monitors">Gérer ${ICON('arrow-right')}</a>
+        <a class="panel-link" href="/recherches" data-nav="monitors">Gérer ${ICON('arrow-right')}</a>
       </div>
       <div class="source-mini-list">
         ${monitors
@@ -185,7 +185,7 @@ function sourceStrip(monitors = []) {
           .map((monitor) => {
             const meta = monitorStatus(monitor);
             return `
-              <a class="source-mini" href="/surveillances" data-nav="monitors" title="${esc(monitor.name)}">
+              <a class="source-mini" href="/recherches" data-nav="monitors" title="${esc(monitor.name)}">
                 <span class="source-mini-glyph">${ICON('radar')}</span>
                 <span class="source-mini-copy">
                   <strong data-i18n-skip>${esc(monitor.name)}</strong>
@@ -214,8 +214,8 @@ export function renderOverviewPage() {
   const latest = items.slice(0, 6);
 
   const detailTotal = pending
-    ? `${ICON('clock')} ${formatNumber(pending)} alerte${pending > 1 ? 's' : ''} en attente`
-    : `${ICON('layers')} ${formatNumber(stats.totalMonitors)} ${plural(stats.totalMonitors, 'source')}`;
+    ? `${ICON('clock')} ${formatNumber(pending)} notification${pending > 1 ? 's' : ''} en attente`
+    : `${ICON('layers')} ${formatNumber(stats.totalMonitors)} ${plural(stats.totalMonitors, 'recherche')}`;
   const detailToday = stats.todayItems
     ? `<span class="positive">+${formatNumber(stats.todayItems)}</span> depuis minuit`
     : `${ICON('clock')} en attente de la prochaine trouvaille`;
@@ -223,9 +223,9 @@ export function renderOverviewPage() {
     ? `<span style="color:var(--red)">${formatNumber(stats.failedDeliveries)} échec${stats.failedDeliveries > 1 ? 's' : ''}</span> · ${formatNumber(stats.sentTotal)} au total`
     : pending
       ? `${ICON('clock')} ${formatNumber(pending)} en file d'envoi`
-      : `${formatNumber(stats.sentTotal)} ${plural(stats.sentTotal, 'alerte')} depuis le lancement`;
-  const detailSources = errors
-    ? `<span style="color:var(--amber)">${formatNumber(errors)} ${plural(errors, 'source')} à vérifier</span>`
+      : `${formatNumber(stats.sentTotal)} ${plural(stats.sentTotal, 'notification')} depuis le lancement`;
+  const detailRecherches = errors
+    ? `<span style="color:var(--amber)">${formatNumber(errors)} ${plural(errors, 'recherche')} à vérifier</span>`
     : stats.discordConfigured
       ? `${stats.discordReady ? 'Bot Discord connecté' : 'Bot Discord hors ligne'}`
       : `${formatNumber(monitors.filter((monitor) => monitor.webhookConfigured).length)} webhook${monitors.filter((monitor) => monitor.webhookConfigured).length > 1 ? 's' : ''} actif${monitors.filter((monitor) => monitor.webhookConfigured).length > 1 ? 's' : ''}`;
@@ -234,11 +234,11 @@ export function renderOverviewPage() {
     <div class="page-head">
       <div>
         <div class="eyebrow"><span class="eyebrow-line"></span>Vue d'ensemble <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>Le radar, en un coup d'œil.</h1>
+        <h1>Vos recherches, en un coup d'œil.</h1>
         <p>${
           monitors.length
-            ? `${formatNumber(active)} ${plural(active, 'source')} active${active > 1 ? 's' : ''} scrute${active > 1 ? 'nt' : ''} Vinted en continu. Chaque nouveauté atterrit ici, puis dans votre Discord.`
-            : "Votre radar est prêt. Ajoutez une URL Vinted pour commencer à capter les nouvelles annonces."
+            ? `${formatNumber(active)} ${plural(active, 'recherche')} active${active > 1 ? 's' : ''} analyse${active > 1 ? 'nt' : ''} Vinted en continu. Chaque nouveauté atterrit ici, puis dans votre Discord.`
+            : "Vos recherches sont prêtes. Ajoutez une URL Vinted pour commencer à capter les nouvelles annonces."
         }</p>
       </div>
       ${pageActions()}
@@ -259,17 +259,17 @@ export function renderOverviewPage() {
         accent: true,
       })}
       ${kpiCard({
-        label: 'Alertes envoyées',
+        label: 'Notifications envoyées',
         value: stats.sentToday,
         icon: 'send',
         detail: detailAlerts,
       })}
       ${kpiCard({
-        label: 'Sources actives',
+        label: 'Recherches actives',
         value: stats.activeMonitors,
         unit: `/ ${formatNumber(stats.totalMonitors)}`,
         icon: 'radar',
-        detail: detailSources,
+        detail: detailRecherches,
       })}
     </div>
 
@@ -289,11 +289,11 @@ export function renderOverviewPage() {
               : `<div class="empty-overview">
                   ${emptyState({
                     icon: monitors.length ? 'radar' : 'scan',
-                    title: monitors.length ? 'Le radar est silencieux.' : 'Votre première source vous attend.',
+                    title: monitors.length ? 'Aucune annonce pour le moment.' : 'Votre première recherche vous attend.',
                     copy: monitors.length
                       ? "La synchronisation initiale est peut-être encore en cours. Les prochaines annonces apparaîtront ici en direct."
                       : "Collez l'URL d'une recherche, d'un dressing ou d'une marque Vinted. Les nouveautés seront captées automatiquement.",
-                    action: `<button class="btn btn-primary" type="button" data-action="add-monitor">${ICON('plus')}<span>Ajouter une source</span></button>`,
+                    action: `<button class="btn btn-primary" type="button" data-action="add-monitor">${ICON('plus')}<span>Ajouter une recherche</span></button>`,
                     secondary: monitors.length
                       ? `<a class="btn btn-ghost" href="/annonces" data-nav="listings">Voir les annonces</a>`
                       : '',
@@ -315,7 +315,7 @@ function renderInitialLoader() {
   main.innerHTML = `
     <div class="initial-loader">
       <span class="loader-ring"></span>
-      <p>Chargement du radar…</p>
+      <p>Chargement des recherches…</p>
     </div>
   `;
 }
@@ -419,9 +419,9 @@ function listingsGrid() {
     if (!state.overview?.monitors?.length) {
       return emptyState({
         icon: 'scan',
-        title: 'Votre radar est silencieux.',
+        title: 'Vos recherches sont silencieuses.',
         copy: "Ajoutez une première URL Vinted pour commencer à capter les nouvelles annonces.",
-        action: `<button class="btn btn-primary" type="button" data-action="add-monitor">${ICON('plus')}<span>Ajouter une source</span></button>`,
+        action: `<button class="btn btn-primary" type="button" data-action="add-monitor">${ICON('plus')}<span>Ajouter une recherche</span></button>`,
       });
     }
     return emptyState({
@@ -429,7 +429,7 @@ function listingsGrid() {
       title: 'Aucune annonce ici.',
       copy: hasListingFilters()
         ? 'Aucun résultat pour ces filtres. Essayez d’élargir le prix, la marque ou l’état, ou réinitialisez les filtres.'
-        : "Les prochaines annonces captées par vos surveillances apparaîtront ici.",
+        : "Les prochaines annonces captées par vos recherches apparaîtront ici.",
       action: hasListingFilters()
         ? `<button class="btn btn-ghost" type="button" data-action="clear-listing-filters">${ICON('refresh')}<span>Réinitialiser</span></button>`
         : `<button class="btn btn-quiet${state.access?.manualScan === false ? ' is-vip-locked' : ''}" type="button" data-action="scan-all" ${state.access?.manualScan === false ? 'disabled title="Le scan manuel est réservé aux comptes VIP"' : ''}>${ICON('scan')}<span>Scanner maintenant</span></button>`,
@@ -558,8 +558,8 @@ export function renderListingsPage() {
     <div class="page-head">
       <div>
         <div class="eyebrow"><span class="eyebrow-line"></span>Flux d'annonces <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>Les trouvailles du radar.</h1>
-        <p>Toutes les annonces captées par vos surveillances, au même endroit. Cliquez sur une annonce pour l'ouvrir sur Vinted.</p>
+        <h1>Les trouvailles de vos recherches.</h1>
+        <p>Toutes les annonces captées par vos recherches, au même endroit. Cliquez sur une annonce pour l'ouvrir sur Vinted.</p>
       </div>
       ${pageActions()}
     </div>
@@ -571,8 +571,8 @@ export function renderListingsPage() {
         </div>
         <div class="filter-divider"></div>
         <div class="filter-select">
-          <select id="listing-monitor-filter" aria-label="Filtrer par surveillance">
-            <option value="">Toutes les sources</option>
+          <select id="listing-monitor-filter" aria-label="Filtrer par recherche">
+            <option value="">Toutes les recherches</option>
             ${monitors
               .map(
                 (monitor) =>
@@ -640,7 +640,7 @@ function monitorCard(monitor) {
   const testUnavailable = !monitor.webhookConfigured && !monitor.discordConfigured;
   const testDisabled = testVipBlocked || testUnavailable;
   const testTitle = testVipBlocked
-    ? 'Le test des alertes est réservé aux comptes VIP'
+    ? 'Le test des notifications est réservé aux comptes VIP'
     : testUnavailable
       ? 'Ajoutez un webhook ou un salon Discord pour tester'
       : 'Envoyer un message de test';
@@ -666,7 +666,7 @@ function monitorCard(monitor) {
               ? `<button class="icon-btn mini" type="button" data-action="toggle-monitor" data-id="${esc(monitor.id)}" aria-label="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}" title="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}">
                   ${ICON(monitor.enabled ? 'pause' : 'play')}
                 </button>
-                <button class="icon-btn mini" type="button" data-action="delete-monitor" data-id="${esc(monitor.id)}" aria-label="Supprimer la surveillance" title="Supprimer">
+                <button class="icon-btn mini" type="button" data-action="delete-monitor" data-id="${esc(monitor.id)}" aria-label="Supprimer la recherche" title="Supprimer">
                   ${ICON('trash')}
                 </button>`
               : ''
@@ -706,7 +706,7 @@ function monitorCard(monitor) {
               </button>
               <span class="monitor-foot-spacer"></span>
               <button class="btn btn-ghost" type="button" data-action="edit-monitor" data-id="${esc(monitor.id)}">${ICON('edit')}<span>Modifier</span></button>`
-            : `<span class="monitor-public-note">${ICON('eye')}<span>Surveillance publique — lecture seule</span></span>`
+            : `<span class="monitor-public-note">${ICON('eye')}<span>Recherche publique — lecture seule</span></span>`
         }
       </div>
     </article>
@@ -723,9 +723,9 @@ export function renderMonitorsPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>Surveillances <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>Vos sources, sous contrôle.</h1>
-        <p>Recherches, dressings, marques : chaque source est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.</p>
+        <div class="eyebrow"><span class="eyebrow-line"></span>Recherches <span class="meta-separator"></span> ${eyebrowDate()}</div>
+        <h1>Vos recherches, sous contrôle.</h1>
+        <p>Recherches, dressings, marques : chaque recherche est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.</p>
       </div>
       ${pageActions()}
     </div>
@@ -738,7 +738,7 @@ export function renderMonitorsPage() {
             <span class="summary-divider"></span>
             <span class="summary-item">${ICON('alert')}<strong>${formatNumber(errors)}</strong> ${t(errors === 1 ? 'erreur' : 'erreurs')}</span>
             <span class="summary-divider"></span>
-            <span class="summary-item">${ICON('send')}<strong>${formatNumber(pending)}</strong> ${t(pending === 1 ? 'alerte' : 'alertes')} ${t('en file')}</span>
+            <span class="summary-item">${ICON('send')}<strong>${formatNumber(pending)}</strong> ${t(pending === 1 ? 'notification' : 'notifications')} ${t('en file')}</span>
             <span class="summary-spacer"></span>
             <span class="summary-hint">Dernière analyse ${esc(relativeTime(state.overview?.stats?.lastSuccess))}</span>
           </div>
@@ -746,16 +746,16 @@ export function renderMonitorsPage() {
             ${monitors.map(monitorCard).join('')}
             <button class="add-source-card" type="button" data-action="add-monitor">
               <span class="add-source-plus">${ICON('plus')}</span>
-              <strong>Ajouter une source</strong>
+              <strong>Ajouter une recherche</strong>
               <span>Recherche, dressing ou marque Vinted</span>
             </button>
           </div>`
         : `<section class="panel">
             ${emptyState({
               icon: 'radar',
-              title: 'Votre radar attend sa première source.',
+              title: 'Ajoutez votre première recherche.',
               copy: "Ajoutez une URL de recherche, de dressing ou de marque Vinted. Le premier scan établit la référence, puis chaque nouveauté est captée en continu.",
-              action: `<button class="btn btn-primary" type="button" data-action="add-monitor">${ICON('plus')}<span>Ajouter une source</span></button>`,
+              action: `<button class="btn btn-primary" type="button" data-action="add-monitor">${ICON('plus')}<span>Ajouter une recherche</span></button>`,
               secondary: `<button class="btn btn-ghost" type="button" data-action="open-guide">${ICON('help')}<span>Voir le guide</span></button>`,
             })}
           </section>`
@@ -781,9 +781,9 @@ function renderDeliveries() {
   if (!state.deliveries.length) {
     return emptyState({
       icon: 'bell',
-      title: 'Aucune alerte envoyée.',
-      copy: "Les alertes Discord apparaîtront ici dès qu'une nouvelle annonce sera captée. La synchronisation initiale ne déclenche volontairement aucune alerte.",
-      action: `<button class="btn btn-quiet" type="button" data-action="add-monitor">${ICON('plus')}<span>Ajouter une surveillance</span></button>`,
+      title: 'Aucune notification envoyée.',
+      copy: "Les notifications Discord apparaîtront ici dès qu'une nouvelle annonce sera captée. La synchronisation initiale ne déclenche volontairement aucune notification.",
+      action: `<button class="btn btn-quiet" type="button" data-action="add-monitor">${ICON('plus')}<span>Ajouter une recherche</span></button>`,
     });
   }
 
@@ -798,7 +798,7 @@ function renderDeliveries() {
             </div>
             <div class="delivery-copy">
               <strong data-i18n-skip>${esc(delivery.itemTitle || 'Annonce supprimée')}</strong>
-              <span>${esc(delivery.monitorName || 'Surveillance')} · ${esc(delivery.destinationType === 'webhook' ? 'Webhook Discord' : 'Salon Discord')}${delivery.priceCents !== null ? ` · ${formatPrice(delivery.priceCents, delivery.currency)}` : ''}</span>
+              <span>${esc(delivery.monitorName || 'Recherche')} · ${esc(delivery.destinationType === 'webhook' ? 'Webhook Discord' : 'Salon Discord')}${delivery.priceCents !== null ? ` · ${formatPrice(delivery.priceCents, delivery.currency)}` : ''}</span>
             </div>
             <div class="delivery-status">
               ${deliveryStatus(delivery)}
@@ -822,16 +822,16 @@ export function renderAlertsPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>Alertes <span class="meta-separator"></span> ${eyebrowDate()}</div>
+        <div class="eyebrow"><span class="eyebrow-line"></span>Notifications <span class="meta-separator"></span> ${eyebrowDate()}</div>
         <h1>Chaque trouvaille, au bon endroit.</h1>
         <p>Quand une annonce apparaît, ZNK COP l'envoie sur Discord avec sa photo, son prix et un lien direct — sans jamais noyer le salon.</p>
       </div>
-      ${pageActions({ primary: 'Nouvelle surveillance' })}
+      ${pageActions({ primary: 'Nouvelle recherche' })}
     </div>
     <div class="alerts-grid">
       <aside class="alerts-side">
         <section class="alert-info-card">
-          <h3>Une alerte, pas un spam.</h3>
+          <h3>Une notification, pas un spam.</h3>
           <p>Le premier scan est silencieux. Ensuite, chaque nouvelle annonce déclenche un message unique. Les doublons sont automatiquement écartés.</p>
           <button class="btn btn-quiet btn-sm" type="button" data-action="open-guide">${ICON('help')}<span>Configurer un webhook</span></button>
           <div class="bot-status-row">
@@ -844,7 +844,7 @@ export function renderAlertsPage() {
           <div class="panel-head">
             <div>
               <h2 class="panel-title">${ICON('send')}Destinations</h2>
-              <p class="panel-subtitle">${destinations.length} ${plural(destinations.length, 'source')} reliée${destinations.length > 1 ? 's' : ''} à Discord</p>
+              <p class="panel-subtitle">${destinations.length} ${plural(destinations.length, 'recherche')} reliée${destinations.length > 1 ? 's' : ''} à Discord</p>
             </div>
             <span class="pill ${destinations.length ? 'pill-accent' : ''}">DISCORD</span>
           </div>
@@ -870,15 +870,15 @@ export function renderAlertsPage() {
                     )
                     .join('')}
                 </div>`
-              : `<div class="activity-empty">Ajoutez une surveillance pour configurer une destination.</div>`
+              : `<div class="activity-empty">Ajoutez une recherche pour configurer une destination.</div>`
           }
         </section>
 
         ${
           errors.length
             ? `<section class="alert-info-card">
-                <h3>${ICON('alert')} ${errors.length} ${plural(errors.length, 'source')} en erreur</h3>
-                <p>${esc(errors.map((monitor) => monitor.name).join(', '))} — Vinted a peut-être limité la requête. Le radar réessaiera automatiquement.</p>
+                <h3>${ICON('alert')} ${errors.length} ${plural(errors.length, 'recherche')} en erreur</h3>
+                <p>${esc(errors.map((monitor) => monitor.name).join(', '))} — Vinted a peut-être limité la requête. La recherche réessaiera automatiquement.</p>
               </section>`
             : ''
         }
@@ -887,8 +887,8 @@ export function renderAlertsPage() {
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 class="panel-title">${ICON('bell')}Journal des alertes</h2>
-            <p class="panel-subtitle">Les ${Math.min(state.deliveries.length, 40)} dernières alertes traitées</p>
+            <h2 class="panel-title">${ICON('bell')}Journal des notifications</h2>
+            <p class="panel-subtitle">Les ${Math.min(state.deliveries.length, 40)} dernières notifications traitées</p>
           </div>
           <span class="pill ${stats?.failedDeliveries ? 'pill-red' : 'pill-green'}">${stats?.failedDeliveries ? `${stats.failedDeliveries} ÉCHEC${stats.failedDeliveries > 1 ? 'S' : ''}` : 'OPÉRATIONNEL'}</span>
         </div>
@@ -935,7 +935,7 @@ function adminUserRow(user) {
         <span data-i18n-skip>@${esc(user.username || user.id)} <span class="meta-separator"></span> ${esc(user.id)}</span>
       </div>
       <div class="admin-user-meta">
-        <span><strong>${formatNumber(user.monitorCount)}</strong> ${user.monitorCount > 1 ? (getLanguage() === 'en' ? 'monitors' : 'surveillances') : (getLanguage() === 'en' ? 'monitor' : 'surveillance')}</span>
+        <span><strong>${formatNumber(user.monitorCount)}</strong> ${user.monitorCount > 1 ? (getLanguage() === 'en' ? 'searches' : 'recherches') : (getLanguage() === 'en' ? 'search' : 'recherche')}</span>
         <span title="${esc(formatDateTime(user.createdAt))}">${getLanguage() === 'en' ? 'Joined' : 'Inscrit'} ${esc(relativeTime(user.createdAt))}</span>
       </div>
       <button class="btn ${user.isVip ? 'btn-ghost' : 'btn-primary'} btn-sm admin-vip-btn" type="button" data-action="toggle-vip" data-id="${esc(user.id)}" data-vip="${user.isVip ? 'true' : 'false'}">
@@ -1013,7 +1013,7 @@ export function renderAdminPage() {
       icon: 'lock',
       title: 'Accès administrateur requis.',
       copy: 'Ce panel est réservé au compte Discord défini dans ADMIN_DISCORD.',
-      action: `<a class="btn btn-primary" href="/" data-nav="overview">${ICON('arrow-right')}<span>Retour au radar</span></a>`,
+      action: `<a class="btn btn-primary" href="/" data-nav="overview">${ICON('arrow-right')}<span>Retour aux recherches</span></a>`,
     })}</section>`;
     return;
   }
@@ -1057,9 +1057,9 @@ export function renderAdminPage() {
 
     <div class="kpi-grid admin-kpi-grid">
       ${kpiCard({ label: 'Comptes Discord', value: stats.users, icon: 'users', detail: `${formatNumber(stats.admins)} admin${stats.admins > 1 ? 's' : ''} · ${formatNumber(stats.vipUsers)} VIP` })}
-      ${kpiCard({ label: 'Surveillances', value: stats.activeMonitors, unit: `/ ${formatNumber(stats.totalMonitors)}`, icon: 'radar', detail: `${formatNumber(stats.links)} lien${stats.links > 1 ? 's' : ''} suivi${stats.links > 1 ? 's' : ''}` })}
+      ${kpiCard({ label: 'Recherches', value: stats.activeMonitors, unit: `/ ${formatNumber(stats.totalMonitors)}`, icon: 'radar', detail: `${formatNumber(stats.links)} lien${stats.links > 1 ? 's' : ''} suivi${stats.links > 1 ? 's' : ''}` })}
       ${kpiCard({ label: 'Annonces', value: stats.totalItems, icon: 'tag', detail: `+${formatNumber(stats.todayItems)} depuis minuit`, accent: true })}
-      ${kpiCard({ label: 'Alertes envoyées', value: stats.sentTotal, icon: 'send', detail: `${formatNumber(stats.pendingDeliveries)} en file · ${formatNumber(stats.failedDeliveries)} échec${stats.failedDeliveries > 1 ? 's' : ''}` })}
+      ${kpiCard({ label: 'Notifications envoyées', value: stats.sentTotal, icon: 'send', detail: `${formatNumber(stats.pendingDeliveries)} en file · ${formatNumber(stats.failedDeliveries)} échec${stats.failedDeliveries > 1 ? 's' : ''}` })}
     </div>
 
     <div class="admin-grid">
@@ -1092,7 +1092,7 @@ export function renderAdminPage() {
         <section class="panel admin-public-panel">
           <div class="panel-head">
             <div>
-              <h2 class="panel-title">${ICON('eye')}Surveillances publiques</h2>
+              <h2 class="panel-title">${ICON('eye')}Recherches publiques</h2>
               <p class="panel-subtitle">Visibles par tous les membres connectés</p>
             </div>
             <span class="pill pill-accent">${formatNumber((state.overview?.monitors || []).filter((monitor) => monitor.isPublic).length)} PUBLIQUES</span>
@@ -1118,7 +1118,7 @@ export function renderAdminPage() {
                     )
                     .join('')}
                 </div>`
-              : `<div class="activity-empty">Aucune surveillance à publier pour le moment.</div>`
+              : `<div class="activity-empty">Aucune recherche à publier pour le moment.</div>`
           }
         </section>
       </aside>
@@ -1127,15 +1127,19 @@ export function renderAdminPage() {
         <div class="panel-head">
           <div>
             <h2 class="panel-title">${ICON('message')}Message des webhooks</h2>
-            <p class="panel-subtitle">Personnalisez chaque alerte avec des variables entre accolades.</p>
+            <p class="panel-subtitle">Personnalisez chaque notification avec des variables entre accolades.</p>
           </div>
           <span class="pill pill-accent">GLOBAL</span>
         </div>
         <form id="webhook-template-form" class="admin-template-form" novalidate>
           <div class="template-fields">
             <div class="form-field">
-              <label class="field-label" for="template-content">Texte au-dessus de l’embed <span class="optional">(facultatif)</span></label>
+              <div class="field-label-row">
+                <label class="field-label" for="template-content">Texte au-dessus de l’embed <span class="optional">(facultatif)</span></label>
+                <button class="text-button" type="button" data-action="insert-site-link">Insérer le lien du site</button>
+              </div>
               <textarea id="template-content" data-template-field="content" rows="2" maxlength="500" placeholder="🔥 Nouvelle annonce">${esc(template.content || '')}</textarea>
+              <p class="field-hint">Utilisez {site} pour afficher l’URL du site ou {site_cliquable} pour un lien cliquable dans ce message.</p>
             </div>
             <div class="form-grid-2">
               <div class="form-field">
@@ -1197,7 +1201,7 @@ export function renderAdminPage() {
             </div>
             <div class="template-vars-note">
               ${ICON('sparkles')}
-              <p>Chaque alerte utilise ce modèle. Les variables vides sont retirées automatiquement des lignes de détail.</p>
+              <p>Chaque notification utilise ce modèle. Les variables vides sont retirées automatiquement des lignes de détail.</p>
             </div>
           </aside>
         </form>
@@ -1230,7 +1234,7 @@ export function renderAdminPage() {
           <div class="admin-server-card">
             <span class="admin-server-label">Base locale</span>
             <strong>${formatBytes(stats.databaseBytes)}</strong>
-            <span>${formatNumber(stats.links)} liens · ${formatNumber(stats.totalMonitors)} surveillances</span>
+            <span>${formatNumber(stats.links)} liens · ${formatNumber(stats.totalMonitors)} recherches</span>
           </div>
           <div class="admin-server-card">
             <span class="admin-server-label">Processus</span>
@@ -1264,6 +1268,7 @@ export function renderTemplatePreview(template = {}) {
     site: siteUrl,
     site_cliquable: `[Ouvrir ZNK COP](${siteUrl})`,
     image: '',
+    recherche: 'Nike — taille M',
     surveillance: 'Nike — taille M',
     domaine: 'www.vinted.fr',
     id: '123456',
@@ -1278,10 +1283,10 @@ export function renderTemplatePreview(template = {}) {
       .join('\n')
       .trim();
   const content = replace(template.content || '').trim();
-  const author = replace(template.author || 'Nouvelle annonce · {surveillance}');
+  const author = replace(template.author || 'Nouvelle annonce · {recherche}');
   const title = replace(template.title || '{titre}');
   const description = dropEmpty(replace(template.description || ''));
-  const footer = replace(template.footer || 'ZNK COP · Radar Vinted');
+  const footer = replace(template.footer || 'ZNK COP · Recherche Vinted');
   const button = replace(template.button || "Voir l'annonce");
   const siteButton = replace(template.siteButton ?? 'Ouvrir ZNK COP');
   const linkify = (value) =>
@@ -1336,7 +1341,7 @@ export function renderRoute() {
   if (route.key === 'overview') renderOverviewPage();
   else if (route.key === 'listings') renderListingsPage();
   else if (route.key === 'monitors') renderMonitorsPage();
-  else if (route.key === 'alertes') renderAlertsPage();
+  else if (route.key === 'notifications') renderAlertsPage();
   else if (route.key === 'admin') renderAdminPage();
   updateChrome();
   main.setAttribute('aria-busy', 'false');
@@ -1362,7 +1367,7 @@ export function updateChrome() {
       (target === 'overview' && route.key === 'overview') ||
         (target === 'listings' && route.key === 'listings') ||
         (target === 'monitors' && route.key === 'monitors') ||
-        (target === 'alerts' && route.key === 'alertes') ||
+        (target === 'alerts' && route.key === 'notifications') ||
         (target === 'admin' && route.key === 'admin'),
     );
   });
@@ -1387,18 +1392,18 @@ export function updateChrome() {
     if (errors > 0) {
       systemDot.classList.add('is-warning');
       systemLabel.textContent = 'Attention requise';
-      systemCopy.textContent = `${errors} ${plural(errors, 'source')} en erreur. Le radar réessaiera automatiquement.`;
+      systemCopy.textContent = `${errors} ${plural(errors, 'recherche')} en erreur. La recherche réessaiera automatiquement.`;
     } else if (active > 0) {
-      systemLabel.textContent = 'Radar opérationnel';
-      systemCopy.textContent = `${active} ${plural(active, 'source')} surveille${active > 1 ? 'nt' : ''} Vinted en continu.`;
+      systemLabel.textContent = 'Recherche opérationnelle';
+      systemCopy.textContent = `${active} ${plural(active, 'recherche')} analyse${active > 1 ? 'nt' : ''} Vinted en continu.`;
     } else if (monitors.length) {
       systemDot.classList.add('is-idle');
-      systemLabel.textContent = 'Radar en pause';
-      systemCopy.textContent = 'Reprenez une surveillance pour relancer la détection.';
+      systemLabel.textContent = 'Recherche en pause';
+      systemCopy.textContent = 'Reprenez une recherche pour relancer la détection.';
     } else {
       systemDot.classList.add('is-idle');
-      systemLabel.textContent = 'Radar en veille';
-      systemCopy.textContent = 'Ajoutez une première source pour commencer.';
+      systemLabel.textContent = 'Aucune recherche active';
+      systemCopy.textContent = 'Ajoutez une première recherche pour commencer.';
     }
     if (systemPulse) systemPulse.hidden = active === 0;
   }
@@ -1413,8 +1418,8 @@ export function updateChrome() {
     globalScan.title = scanBlocked
       ? 'Le scan manuel est réservé aux comptes VIP'
       : active
-        ? 'Lancer un scan sur toutes les sources'
-        : 'Aucune source active';
+        ? 'Lancer un scan sur toutes les recherches'
+        : 'Aucune recherche active';
     globalScan.classList.toggle('is-vip-locked', scanBlocked);
   }
 

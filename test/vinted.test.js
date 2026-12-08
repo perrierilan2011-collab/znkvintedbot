@@ -59,7 +59,7 @@ test('normalizeVintedUrl rejects item pages, reserved pages and other hosts', ()
     () => normalizeVintedUrl('https://www.vinted.fr/items/123-nike'),
     /pointe vers une annonce/i,
   );
-  assert.throws(() => normalizeVintedUrl('https://www.vinted.fr/login'), /ne peut pas être surveillée/i);
+  assert.throws(() => normalizeVintedUrl('https://www.vinted.fr/login'), /ne peut pas être suivie/i);
   assert.throws(() => normalizeVintedUrl('https://www.vinted.fr/'), /page d'accueil/i);
   assert.throws(() => normalizeVintedUrl('https://example.com/catalog?search_text=nike'), /lien Vinted/i);
   assert.throws(() => normalizeVintedUrl('not a url'), /pas valide/i);

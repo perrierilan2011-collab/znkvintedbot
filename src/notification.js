@@ -42,11 +42,11 @@ export function buildTestMessage(monitorName = 'test') {
     embeds: [
       {
         author: { name: `Test de connexion · ${truncate(monitorName, 100)}` },
-        title: 'Votre radar est prêt.',
+        title: 'Votre recherche est prête.',
         description:
-          'Ce message confirme que ZNK COP peut envoyer les nouvelles annonces dans ce salon.\nLes prochaines alertes arriveront automatiquement.',
+          'Ce message confirme que ZNK COP peut envoyer les nouvelles annonces dans ce salon.\nLes prochaines notifications arriveront automatiquement.',
         color: BRAND_COLOR,
-        footer: { text: 'ZNK COP · Radar Vinted' },
+        footer: { text: 'ZNK COP · Recherche Vinted' },
         timestamp: new Date().toISOString(),
       },
     ],

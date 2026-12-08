@@ -3,12 +3,12 @@ const SUPPORTED = new Set(['en', 'fr']);
 
 const FR_TO_EN = {
   // Boot / auth
-  'Initialisation du radar': 'Initialising radar',
+  'Initialisation de ZNK COP': 'Initialising ZNK COP',
   "Accès privé": 'Private access',
   'Le bon article.': 'The right item.',
   'Avant tout le monde.': 'Before everyone else.',
-  'Connectez votre compte Discord pour retrouver votre radar Vinted et vos alertes.':
-    'Connect your Discord account to get back to your Vinted radar and alerts.',
+  'Connectez votre compte Discord pour retrouver vos recherches Vinted et vos notifications.':
+    'Connect your Discord account to get back to your Vinted searches and notifications.',
   'Continuer avec Discord': 'Continue with Discord',
   'La connexion autorise un administrateur à vous ajouter au serveur Discord officiel.':
     'Signing in lets an administrator add you to the official Discord server.',
@@ -21,13 +21,13 @@ const FR_TO_EN = {
   'Votre mot de passe': 'Your password',
   'Afficher le mot de passe': 'Show password',
   'Masquer le mot de passe': 'Hide password',
-  'Entrer dans le radar': 'Enter the radar',
-  'Accès réservé. Sessions chiffrées, surveillances privées.':
-    'Restricted access. Encrypted sessions, private monitors.',
+  'Entrer dans la recherche': 'Enter ZNK COP',
+  'Accès réservé. Sessions chiffrées, recherches privées.':
+    'Restricted access. Encrypted sessions, private searches.',
   'DERNIÈRE TROUVAILLE': 'LATEST FIND',
   'Veste Nike — 18,00 €': 'Nike jacket — €18.00',
   'il y a 12 secondes': '12 seconds ago',
-  '3 sources scannées': '3 sources scanned',
+  '3 recherches scannées': '3 searches scanned',
   'Chaque nouvelle annonce arrive ici.': 'Every new listing lands here.',
   'Puis directement sur votre Discord.': 'Then straight to your Discord.',
   'Connexion impossible': 'Unable to sign in',
@@ -42,20 +42,20 @@ const FR_TO_EN = {
   'Votre session a expiré. Reconnectez-vous.': 'Your session expired. Sign in again.',
 
   // Shell
-  'Espace de veille': 'Watch space',
+  'Espace de recherche': 'Search space',
   Pilotage: 'Control',
   "Vue d'ensemble": 'Overview',
   Annonces: 'Listings',
-  Surveillances: 'Monitors',
-  Alertes: 'Alerts',
+  Recherches: 'Searches',
+  Notifications: 'Notifications',
   'Panel admin': 'Admin panel',
   Ressources: 'Resources',
   'Guide de démarrage': 'Getting started',
-  'Radar en veille': 'Radar idle',
-  'Radar opérationnel': 'Radar running',
-  'Radar en pause': 'Radar paused',
+  'Aucune recherche active': 'Search idle',
+  'Recherche opérationnelle': 'Search running',
+  'Recherche en pause': 'Search paused',
   'Attention requise': 'Attention needed',
-  'Ajoutez une première source pour commencer.': 'Add your first source to get started.',
+  'Ajoutez une première recherche pour commencer.': 'Add your first search to get started.',
   'Dernier scan': 'Last scan',
   Administrateur: 'Administrator',
   'Administrateur · VIP': 'Administrator · VIP',
@@ -68,15 +68,15 @@ const FR_TO_EN = {
   Reconnexion: 'Reconnecting',
   Scanner: 'Scan',
   'Ouvrir le guide': 'Open the guide',
-  'ZNK COP — radar Vinted indépendant': 'ZNK COP — independent Vinted radar',
-  'Surveillance en continu': 'Continuous monitoring',
-  'Chargement du radar, un instant…': 'Loading the radar, one moment…',
-  'Chargement du radar…': 'Loading the radar…',
+  'ZNK COP — recherche Vinted indépendante': 'ZNK COP — independent Vinted search',
+  'Analyse en continu': 'Continuous scanning',
+  'Chargement des recherches, un instant…': 'Loading searches, one moment…',
+  'Chargement des recherches…': 'Loading searches…',
   'Chargement du panel admin…': 'Loading the admin panel…',
 
   // Routes / status
   'Annonces captées': 'Captured listings',
-  'Alertes Discord': 'Discord alerts',
+  'Notifications Discord': 'Discord notifications',
   'Panel administrateur': 'Administrator panel',
   Actif: 'Active',
   'En pause': 'Paused',
@@ -122,25 +122,25 @@ const FR_TO_EN = {
 
   // Overview
   "Vue d'ensemble": 'Overview',
-  'Le radar, en un coup d’œil.': 'Your radar at a glance.',
-  "Le radar, en un coup d'œil.": 'Your radar at a glance.',
-  'Votre radar est prêt. Ajoutez une URL Vinted pour commencer à capter les nouvelles annonces.':
-    'Your radar is ready. Add a Vinted URL to start catching new listings.',
+  'Vos recherches, en un coup d’œil.': 'Your searches at a glance.',
+  "Vos recherches, en un coup d'œil.": 'Your searches at a glance.',
+  'Vos recherches sont prêtes. Ajoutez une URL Vinted pour commencer à capter les nouvelles annonces.':
+    'Your searches are ready. Add a Vinted URL to start catching new listings.',
   'Annonces suivies': 'Tracked listings',
   "Nouvelles aujourd'hui": 'New today',
-  'Alertes envoyées': 'Alerts sent',
-  'Sources actives': 'Active sources',
+  'Notifications envoyées': 'Notifications sent',
+  'Recherches actives': 'Active searches',
   'Dernières trouvailles': 'Latest finds',
   'Les annonces les plus récemment captées': 'The most recently captured listings',
   'Tout voir': 'View all',
-  'Le radar est silencieux.': 'The radar is quiet.',
-  'Votre radar est silencieux.': 'Your radar is quiet.',
-  'Votre première source vous attend.': 'Your first source is waiting.',
+  'Aucune annonce pour le moment.': 'No listings yet.',
+  'Vos recherches sont silencieuses.': 'Your searches are quiet.',
+  'Votre première recherche vous attend.': 'Your first search is waiting.',
   'La synchronisation initiale est peut-être encore en cours. Les prochaines annonces apparaîtront ici en direct.':
     'The initial sync may still be running. New listings will appear here live.',
   "Collez l'URL d'une recherche, d'un dressing ou d'une marque Vinted. Les nouveautés seront captées automatiquement.":
     'Paste a Vinted search, closet or brand URL. New listings will be captured automatically.',
-  'Ajouter une source': 'Add a source',
+  'Ajouter une recherche': 'Add a search',
   'Voir les annonces': 'View listings',
   'Volume capté': 'Captured volume',
   'Annonces découvertes sur 7 jours': 'Listings discovered over 7 days',
@@ -148,23 +148,23 @@ const FR_TO_EN = {
   'Détection continue': 'Continuous detection',
   'au pic': 'at peak',
   Activité: 'Activity',
-  'Les derniers mouvements du radar': 'The latest radar activity',
-  "L'activité du radar apparaîtra ici dès la première analyse.":
-    'Radar activity will appear here after the first scan.',
-  'Sources en veille': 'Watched sources',
-  'dans votre radar': 'in your radar',
+  'Les derniers mouvements des recherches': 'The latest search activity',
+  "L'activité des recherches apparaîtra ici dès la première analyse.":
+    'Search activity will appear here after the first scan.',
+  'Recherches actives': 'Active searches',
+  'dans vos recherches': 'in your searches',
   Gérer: 'Manage',
-  'Aucune source active': 'No active sources',
-  'Ajoutez ou reprenez une surveillance.': 'Add or resume a monitor.',
+  'Aucune recherche active': 'No active searches',
+  'Ajoutez ou reprenez une recherche.': 'Add or resume a search.',
 
   // Listings
   "Flux d'annonces": 'Listing feed',
-  'Les trouvailles du radar.': 'The radar finds.',
-  "Toutes les annonces captées par vos surveillances, au même endroit. Cliquez sur une annonce pour l'ouvrir sur Vinted.":
-    'Every listing captured by your monitors, all in one place. Click a listing to open it on Vinted.',
+  'Les trouvailles de vos recherches.': 'What your searches find.',
+  "Toutes les annonces captées par vos recherches, au même endroit. Cliquez sur une annonce pour l'ouvrir sur Vinted.":
+    'Every listing captured by your searches, all in one place. Click a listing to open it on Vinted.',
   'Rechercher un titre, une marque, une taille…': 'Search a title, brand or size…',
-  'Filtrer par surveillance': 'Filter by monitor',
-  'Toutes les sources': 'All sources',
+  'Filtrer par recherche': 'Filter by search',
+  'Toutes les recherches': 'All searches',
   'Trier les annonces': 'Sort listings',
   'Plus récentes': 'Newest first',
   'Prix croissant': 'Price: low to high',
@@ -196,20 +196,20 @@ const FR_TO_EN = {
     'No results for these filters. Try widening the price, brand or condition, or reset the filters.',
   "Aucun résultat pour ces filtres. Essayez d'élargir le prix, la marque ou l'état, ou réinitialisez les filtres.":
     'No results for these filters. Try widening the price, brand or condition, or reset the filters.',
-  'Les prochaines annonces captées par vos surveillances apparaîtront ici.':
-    'New listings captured by your monitors will appear here.',
+  'Les prochaines annonces captées par vos recherches apparaîtront ici.':
+    'New listings captured by your searches will appear here.',
   'Aucune annonce ici.': 'No listings here.',
   'Annonces indisponibles': 'Listings unavailable',
   'Flux actualisé': 'Feed refreshed',
   'Nouvelle annonce captée': 'New listing captured',
-  'Elles viennent d’arriver dans votre radar.': 'They just landed in your radar.',
-  "Elles viennent d'arriver dans votre radar.": 'They just landed in your radar.',
+  'Elles viennent d’arriver dans vos recherches.': 'They just landed in your searches.',
+  "Elles viennent d'arriver dans vos recherches.": 'They just landed in your searches.',
   'Image indisponible': 'Image unavailable',
   Nouveau: 'New',
   Ouvrir: 'Open',
   'Voir sur Vinted': 'View on Vinted',
   'Annonce Vinted': 'Vinted listing',
-  Surveillance: 'Monitor',
+  Recherche: 'Search',
   'Annonce supprimée': 'Listing removed',
   'Webhook Discord': 'Discord webhook',
   'Salon Discord': 'Discord channel',
@@ -217,16 +217,16 @@ const FR_TO_EN = {
   'Aucun webhook configuré': 'No webhook configured',
   'configuré': 'configured',
 
-  // Monitors
-  'Vos sources, sous contrôle.': 'Your sources, under control.',
-  'Recherches, dressings, marques : chaque source est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.':
-    'Searches, closets, brands: every source is scanned at its own pace. New listings are remembered, then pushed to Discord.',
-  'Votre radar attend sa première source.': 'Your radar is waiting for its first source.',
+  // Searches
+  'Vos recherches, sous contrôle.': 'Your searches, under control.',
+  'Recherches, dressings, marques : chaque recherche est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.':
+    'Searches, closets, brands: every search is scanned at its own pace. New listings are remembered, then pushed to Discord.',
+  'Ajoutez votre première recherche.': 'Add your first search.',
   "Ajoutez une URL de recherche, de dressing ou de marque Vinted. Le premier scan établit la référence, puis chaque nouveauté est captée en continu.":
     'Add a Vinted search, closet or brand URL. The first scan sets the baseline, then every new listing is captured continuously.',
   'Recherche, dressing ou marque Vinted': 'Vinted search, closet or brand',
-  'Ajouter une surveillance': 'Add a monitor',
-  'Nouvelle surveillance': 'New monitor',
+  'Ajouter une recherche': 'Add a search',
+  'Nouvelle recherche': 'New search',
   'Voir le guide': 'View the guide',
   'Dernière analyse': 'Last scan',
   'en file': 'queued',
@@ -240,8 +240,8 @@ const FR_TO_EN = {
   Modifier: 'Edit',
   Scanner: 'Scan',
   Supprimer: 'Delete',
-  'Supprimer la surveillance': 'Delete monitor',
-  'Surveillance publique — lecture seule': 'Public monitor — read only',
+  'Supprimer la recherche': 'Delete search',
+  'Recherche publique — lecture seule': 'Public search — read only',
   Public: 'Public',
   'Âge max': 'Max age',
   'Nouvelles uniquement': 'New only',
@@ -249,24 +249,24 @@ const FR_TO_EN = {
     'Only new listings are sent to Discord',
   'Les annonces plus anciennes ne sont pas envoyées sur Discord':
     'Older listings are not sent to Discord',
-  'Le test des alertes est réservé aux comptes VIP':
-    'Alert testing is reserved for VIP accounts',
+  'Le test des notifications est réservé aux comptes VIP':
+    'Notification testing is reserved for VIP accounts',
   'Le scan manuel est réservé aux comptes VIP': 'Manual scanning is reserved for VIP accounts',
   'Ajoutez un webhook ou un salon Discord pour tester':
     'Add a webhook or Discord channel to test',
   'Envoyer un message de test': 'Send a test message',
   'via /znk': 'via /znk',
-  'Surveillance publique': 'Public monitor',
+  'Recherche publique': 'Public search',
   'Visible par tous les membres connectés. Seuls l’administrateur et le propriétaire peuvent la modifier, la mettre en pause ou la supprimer.':
     'Visible to every signed-in member. Only the administrator and the owner can edit, pause or delete it.',
   "Visible par tous les membres connectés. Seuls l'administrateur et le propriétaire peuvent la modifier, la mettre en pause ou la supprimer.":
     'Visible to every signed-in member. Only the administrator and the owner can edit, pause or delete it.',
 
-  // Alerts
+  // Notifications
   'Chaque trouvaille, au bon endroit.': 'Every find, in the right place.',
   "Quand une annonce apparaît, ZNK COP l'envoie sur Discord avec sa photo, son prix et un lien direct — sans jamais noyer le salon.":
     'When a listing appears, ZNK COP sends it to Discord with its photo, price and a direct link — without flooding the channel.',
-  'Une alerte, pas un spam.': 'An alert, not spam.',
+  'Une notification, pas un spam.': 'A notification, not spam.',
   'Le premier scan est silencieux. Ensuite, chaque nouvelle annonce déclenche un message unique. Les doublons sont automatiquement écartés.':
     'The first scan is silent. After that, each new listing triggers a single message. Duplicates are skipped automatically.',
   'Configurer un webhook': 'Set up a webhook',
@@ -274,24 +274,24 @@ const FR_TO_EN = {
   'reliée': 'connected',
   'reliées': 'connected',
   'à Discord': 'to Discord',
-  'Ajoutez une surveillance pour configurer une destination.':
-    'Add a monitor to configure a destination.',
+  'Ajoutez une recherche pour configurer une destination.':
+    'Add a search to configure a destination.',
   Configurer: 'Configure',
-  'Journal des alertes': 'Alert log',
-  'dernières alertes traitées': 'latest alerts processed',
+  'Journal des notifications': 'Notification log',
+  'dernières notifications traitées': 'latest notifications processed',
   'OPÉRATIONNEL': 'OPERATIONAL',
   'ÉCHEC': 'FAILED',
   'ÉCHECS': 'FAILED',
-  'Aucune alerte envoyée.': 'No alerts sent.',
-  "Les alertes Discord apparaîtront ici dès qu'une nouvelle annonce sera captée. La synchronisation initiale ne déclenche volontairement aucune alerte.":
-    'Discord alerts will appear here as soon as a new listing is captured. The initial sync intentionally sends no alerts.',
-  'Ajouter une surveillance': 'Add a monitor',
+  'Aucune notification envoyée.': 'No notifications sent.',
+  "Les notifications Discord apparaîtront ici dès qu'une nouvelle annonce sera captée. La synchronisation initiale ne déclenche volontairement aucune notification.":
+    'Discord notifications will appear here as soon as a new listing is captured. The initial sync intentionally sends no notifications.',
+  'Ajouter une recherche': 'Add a search',
   Envoyée: 'Sent',
   Échec: 'Failed',
   Envoi: 'Sending',
   'En file': 'Queued',
   Réessayer: 'Retry',
-  'Alerte remise en file': 'Alert queued again',
+  'Notification remise en file': 'Notification queued again',
   'Journal indisponible': 'Log unavailable',
   'Nouvel essai impossible': 'Retry failed',
 
@@ -302,11 +302,11 @@ const FR_TO_EN = {
     'Discord accounts, VIP status, features and webhook message. Everything is managed here.',
   'Comptes Discord': 'Discord accounts',
   'Fonctionnalités VIP': 'VIP features',
-  'Surveillances publiques': 'Public monitors',
+  'Recherches publiques': 'Public searches',
   'Visibles par tous les membres connectés': 'Visible to every signed-in member',
   PubliqUES: 'PUBLIC',
   PUBLIQUES: 'PUBLIC',
-  'Aucune surveillance à publier pour le moment.': 'No monitors to publish yet.',
+  'Aucune recherche à publier pour le moment.': 'No searches to publish yet.',
   Comptes: 'Accounts',
   'compte': 'account',
   'comptes': 'accounts',
@@ -318,8 +318,8 @@ const FR_TO_EN = {
   'Aucun compte Discord enregistré pour le moment.': 'No Discord account registered yet.',
   'Comptes indisponibles': 'Accounts unavailable',
   'Message des webhooks': 'Webhook message',
-  'Personnalisez chaque alerte avec des variables entre accolades.':
-    'Customise every alert with variables in braces.',
+  'Personnalisez chaque notification avec des variables entre accolades.':
+    'Customise every notification with variables in braces.',
   GLOBAL: 'GLOBAL',
   'Texte au-dessus de l’embed': 'Text above the embed',
   "(facultatif)": '(optional)',
@@ -335,6 +335,9 @@ const FR_TO_EN = {
   'Afficher la photo': 'Show photo',
   'Variables disponibles': 'Available variables',
   '— cliquez pour insérer': '— click to insert',
+  'Insérer le lien du site': 'Insert site link',
+  'Utilisez {site} pour afficher l’URL du site ou {site_cliquable} pour un lien cliquable dans ce message.':
+    'Use {site} to show the site URL or {site_cliquable} for a clickable link in this message.',
   'Astuce :': 'Tip:',
   'ouvre l’annonce Vinted,': 'opens the Vinted listing,',
   'ouvre ZNK COP.': 'opens ZNK COP.',
@@ -345,14 +348,14 @@ const FR_TO_EN = {
   'Enregistrez pour appliquer le message par défaut.':
     'Save to apply the default message.',
   'Message des webhooks enregistré': 'Webhook message saved',
-  'Les prochaines alertes utiliseront ce modèle.':
-    'Upcoming alerts will use this template.',
+  'Les prochaines notifications utiliseront ce modèle.':
+    'Upcoming notifications will use this template.',
   'Enregistrement impossible': 'Save failed',
   'Enregistrement…': 'Saving…',
   'Enregistrer les modifications': 'Save changes',
   Aperçu: 'Preview',
-  'Chaque alerte utilise ce modèle. Les variables vides sont retirées automatiquement des lignes de détail.':
-    'Every alert uses this template. Empty variables are removed from detail lines automatically.',
+  'Chaque notification utilise ce modèle. Les variables vides sont retirées automatiquement des lignes de détail.':
+    'Every notification uses this template. Empty variables are removed from detail lines automatically.',
   'Serveur & Discord': 'Server & Discord',
   'État technique en temps réel': 'Live technical status',
   'BOT CONNECTÉ': 'BOT CONNECTED',
@@ -374,7 +377,7 @@ const FR_TO_EN = {
   'boosts': 'boosts',
   'salons': 'channels',
   'liens': 'links',
-  'surveillances': 'monitors',
+  'recherches': 'searches',
   'SUPABASE ACTIF': 'SUPABASE ACTIVE',
   'SUPABASE EN ERREUR': 'SUPABASE ERROR',
   'LOCAL UNIQUEMENT': 'LOCAL ONLY',
@@ -386,7 +389,7 @@ const FR_TO_EN = {
   'Panel admin indisponible': 'Admin panel unavailable',
   'Le panel admin est réservé à l’administrateur.': 'The admin panel is restricted to the administrator.',
   "Le panel admin est réservé à l'administrateur.": 'The admin panel is restricted to the administrator.',
-  'Retour au radar': 'Back to the radar',
+  'Retour aux recherches': 'Back to your searches',
   'Accès administrateur requis.': 'Administrator access required.',
   'Ce panel est réservé au compte Discord défini dans ADMIN_DISCORD.':
     'This panel is restricted to the Discord account set in ADMIN_DISCORD.',
@@ -409,8 +412,8 @@ const FR_TO_EN = {
   VIP: 'VIP',
   ADMIN: 'ADMIN',
   'Panel admin indisponible': 'Admin panel unavailable',
-  'Impossible de charger le radar.': 'Unable to load the radar.',
-  "Le radar n'a pas pu démarrer.": 'The radar could not start.',
+  'Impossible de charger les recherches.': 'Unable to load searches.',
+  "Les recherches n'ont pas pu démarrer.": 'The searches could not start.',
   'Erreur inconnue.': 'Unknown error.',
   'Réessayer': 'Try again',
 
@@ -428,41 +431,41 @@ const FR_TO_EN = {
   'Accès administrateur sans compte Discord.':
     'Administrator access without a Discord account.',
   'Fermer cette session ?': 'Close this session?',
-  'Vous devrez ressaisir votre mot de passe pour retrouver le radar.':
-    'You will need to enter your password again to get back to the radar.',
+  'Vous devrez vous reconnecter avec Discord pour revenir sur ZNK COP.':
+    'You will need to sign in with Discord again to return to ZNK COP.',
 
   // Guide
   'Trois étapes. Zéro friction.': 'Three steps. Zero friction.',
-  'Un radar prêt à traquer les bonnes affaires pendant que vous vaquez à vos occupations.':
-    'A radar ready to hunt bargains while you get on with your day.',
+  'Un espace prêt à traquer les bonnes affaires pendant que vous vaquez à vos occupations.':
+    'A space ready to hunt bargains while you get on with your day.',
   'Copiez une URL de recherche, de dressing ou de marque':
     'Copy a search, closet or brand URL',
   "Sur Vinted, lancez votre recherche puis copiez l'URL de la barre d'adresse. Un dressing et une page de marque fonctionnent aussi.":
     'On Vinted, run your search then copy the address bar URL. A closet and a brand page work too.',
   'Copier l’exemple': 'Copy the example',
   'Créez votre webhook Discord': 'Create your Discord webhook',
-  'Dans Discord : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook. Copiez l’URL du webhook, puis collez-la dans la surveillance.':
-    'In Discord: Channel settings → Integrations → Webhooks → New webhook. Copy the webhook URL, then paste it into the monitor.',
-  'Laissez le radar travailler': 'Let the radar do the work',
+  'Dans Discord : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook. Copiez l’URL du webhook, puis collez-la dans la recherche.':
+    'In Discord: Channel settings → Integrations → Webhooks → New webhook. Copy the webhook URL, then paste it into the search settings.',
+  'Laissez ZNK COP travailler': 'Let ZNK COP do the work',
   'La première analyse crée la référence. Ensuite, chaque nouvelle annonce est affichée ici et envoyée sur Discord avec sa photo, son prix et un bouton direct.':
     'The first scan sets the baseline. After that, every new listing is shown here and sent to Discord with its photo, price and a direct button.',
   'Conseil : privilégiez la recherche “Nouveautés” (tri par plus récent) pour détecter les annonces au plus vite.':
     'Tip: use the “Newest” search (sorted by most recent) to spot listings as early as possible.',
   'Aide Discord': 'Discord help',
 
-  // Monitor form
-  'Nouvelle source': 'New source',
-  "Collez un lien Vinted. Le radar s'occupe du reste.":
-    'Paste a Vinted link. The radar handles the rest.',
-  'Liens Vinted à surveiller': 'Vinted links to monitor',
+  // Search form
+  'Nouvelle recherche': 'New search',
+  "Collez un lien Vinted. ZNK COP s'occupe du reste.":
+    'Paste a Vinted link. The search handles the rest.',
+  'Liens Vinted à analyser': 'Vinted links to search',
   'Retirer ce lien': 'Remove this link',
   'Ajouter un autre lien': 'Add another link',
   'Ajouter un autre lien Vinted': 'Add another Vinted link',
-  'Regroupez plusieurs recherches dans une seule surveillance. Les liens supplémentaires sont réservés aux comptes VIP.':
-    'Group several searches in one monitor. Extra links are reserved for VIP accounts.',
-  'Regroupez plusieurs recherches, dressings ou marques dans une seule surveillance.':
-    'Group several searches, closets or brands in one monitor.',
-  'Nom de la surveillance': 'Monitor name',
+  'Regroupez plusieurs liens dans une seule recherche. Les liens supplémentaires sont réservés aux comptes VIP.':
+    'Group several links in one search. Extra links are reserved for VIP accounts.',
+  'Regroupez plusieurs liens, dressings ou marques dans une seule recherche.':
+    'Group several links, closets or brands in one search.',
+  'Nom de la recherche': 'Search name',
   'Ex. Nike — taille M': 'e.g. Nike — size M',
   'Fréquence de scan': 'Scan frequency',
   'Vérification toutes les 5 secondes': 'Check every 5 seconds',
@@ -482,14 +485,14 @@ const FR_TO_EN = {
     '“New listings only” sends every listing as soon as it is detected. Other filters cap the maximum age; older listings remain visible in the dashboard.',
   "« Seulement les nouvelles » envoie chaque annonce dès sa détection. Les autres filtres limitent l'âge maximum ; les annonces trop anciennes restent visibles dans le dashboard.":
     '“New listings only” sends every listing as soon as it is detected. Other filters cap the maximum age; older listings remain visible in the dashboard.',
-  'Alertes Discord': 'Discord alerts',
+  'Notifications Discord': 'Discord notifications',
   'Chaque nouvelle annonce peut partir automatiquement sur Discord.':
     'Every new listing can be sent to Discord automatically.',
   Actives: 'Enabled',
   'Salon Discord déjà connecté': 'Discord channel already connected',
-  'Cette source a été créée via': 'This source was created via',
-  'Les alertes partent dans le salon configuré.':
-    'Alerts go to the configured channel.',
+  'Cette recherche a été créée via': 'This search was created via',
+  'Les notifications partent dans le salon configuré.':
+    'Notifications go to the configured channel.',
   'Webhook Discord': 'Discord webhook',
   '(conseillé)': '(recommended)',
   Retirer: 'Remove',
@@ -504,7 +507,7 @@ const FR_TO_EN = {
     'A webhook is already configured. Leave empty to keep it, or paste a new URL to replace it.',
   'Aujourd’hui': 'Today',
   "Aujourd'hui": 'Today',
-  'Nouvelle annonce · votre surveillance': 'New listing · your monitor',
+  'Nouvelle annonce · votre recherche': 'New listing · your search',
   'Le titre de l’annonce apparaîtra ici': 'The listing title will appear here',
   "Le titre de l'annonce apparaîtra ici": 'The listing title will appear here',
   'Marque · Taille · État': 'Brand · Size · Condition',
@@ -528,36 +531,36 @@ const FR_TO_EN = {
   "Les annonces correspondant à ces types sont ignorées : elles n'apparaissent ni sur le site ni dans les webhooks. Exemple : un lien Nike avec « Chaussures » et « Bas » exclus ne garde que les hauts et accessoires.":
     'Listings matching these types are ignored: they appear neither on the site nor in webhooks. Example: a Nike link excluding “Shoes” and “Bottoms” keeps only tops and accessories.',
   'Le scan initial': 'The initial scan',
-  'Les annonces déjà en ligne servent de point de départ. Vous ne recevez pas 90 alertes d’un coup.':
-    'Listings already online become the starting point. You do not get 90 alerts at once.',
+  'Les annonces déjà en ligne servent de point de départ. Vous ne recevez pas 90 notifications d’un coup.':
+    'Listings already online become the starting point. You do not get 90 notifications at once.',
   'Ensuite, en continu': 'Then, continuously',
   'À chaque nouveau dépôt, l’annonce apparaît ici et votre webhook Discord est prévenu.':
     'Each time a listing is posted, it appears here and your Discord webhook is notified.',
   'Sans doublons': 'No duplicates',
-  'Chaque annonce est mémorisée par son identifiant Vinted. Aucune alerte en double.':
-    'Every listing is remembered by its Vinted ID. No duplicate alerts.',
+  'Chaque annonce est mémorisée par son identifiant Vinted. Aucune notification en double.':
+    'Every listing is remembered by its Vinted ID. No duplicate notifications.',
   'Comment récupérer une URL Vinted ?': 'How do I get a Vinted URL?',
   Annuler: 'Cancel',
-  'Lancer la surveillance': 'Start monitoring',
-  'Modifier la surveillance': 'Edit monitor',
-  'Réglages de la source': 'Source settings',
-  'Ajustez la fréquence, les alertes ou les filtres de cette surveillance.':
-    'Adjust the frequency, alerts or filters for this monitor.',
+  'Lancer la recherche': 'Start searching',
+  'Modifier la recherche': 'Edit search',
+  'Réglages de la recherche': 'Search settings',
+  'Ajustez la fréquence, les notifications ou les filtres de cette recherche.':
+    'Adjust the frequency, notifications or filters for this search.',
   'Création…': 'Creating…',
-  'Surveillance créée': 'Monitor created',
-  'Analyse initiale lancée. Les prochaines annonces déclencheront vos alertes.':
-    'Initial scan started. Upcoming listings will trigger your alerts.',
-  'Surveillance mise à jour': 'Monitor updated',
-  'Surveillance supprimée': 'Monitor deleted',
-  'Surveillance en pause': 'Monitor paused',
-  'Surveillance reprise': 'Monitor resumed',
-  'Surveillance rendue publique': 'Monitor made public',
-  'Surveillance redevenue privée': 'Monitor made private',
-  'Supprimer cette surveillance ?': 'Delete this monitor?',
+  'Recherche créée': 'Search created',
+  'Analyse initiale lancée. Les prochaines annonces déclencheront vos notifications.':
+    'Initial scan started. Upcoming listings will trigger your notifications.',
+  'Recherche mise à jour': 'Search updated',
+  'Recherche supprimée': 'Search deleted',
+  'Recherche en pause': 'Search paused',
+  'Recherche reprise': 'Search resumed',
+  'Recherche rendue publique': 'Search made public',
+  'Recherche redevenue privée': 'Search made private',
+  'Supprimer cette recherche ?': 'Delete this search?',
   'Supprimer définitivement': 'Delete permanently',
   'Confirmation': 'Confirmation',
-  'Cette action est définitive. Les annonces déjà captées seront retirées du radar.':
-    'This action is permanent. Listings already captured will be removed from the radar.',
+  'Cette action est définitive. Les annonces déjà captées seront retirées des recherches.':
+    'This action is permanent. Listings already captured will be removed from your searches.',
   'Scan lancé': 'Scan started',
   'Scan impossible': 'Scan failed',
   'Les nouvelles annonces apparaîtront dès que possible.':
@@ -591,8 +594,8 @@ const FR_TO_EN = {
     'This link points to a listing. Use a search or closet URL.',
   "Utilisez une recherche, un dressing ou une marque — pas la page d'accueil.":
     'Use a search, closet or brand — not the home page.',
-  'Cette page Vinted ne peut pas être surveillée.': 'This Vinted page cannot be monitored.',
-  'Surveillance Vinted': 'Vinted monitor',
+  'Cette page Vinted ne peut pas être suivie.': 'This Vinted page cannot be followed.',
+  'Recherche Vinted': 'Vinted search',
   'Page Vinted': 'Vinted page',
   'Recherche Vinted reconnue': 'Vinted search recognised',
   'Catalogue Vinted reconnu': 'Vinted catalogue recognised',
@@ -612,10 +615,10 @@ const FR_TO_EN = {
   'Aucun lien Vinted': 'No Vinted link',
 
   // Server / API messages
-  'Surveillance introuvable.': 'Monitor not found.',
+  'Recherche introuvable.': 'Search not found.',
   'Annonce introuvable.': 'Listing not found.',
-  'Alerte introuvable.': 'Alert not found.',
-  'Alerte introuvable ou déjà en cours.': 'Alert not found or already in progress.',
+  'Notification introuvable.': 'Notification not found.',
+  'Notification introuvable ou déjà en cours.': 'Notification not found or already in progress.',
   'Compte introuvable.': 'Account not found.',
   'Le statut VIP est invalide.': 'The VIP status is invalid.',
   'Fonctionnalité inconnue.': 'Unknown feature.',
@@ -623,27 +626,27 @@ const FR_TO_EN = {
   'Le salon Discord est invalide.': 'The Discord channel is invalid.',
   'Le webhook doit être une URL de webhook Discord valide.':
     'The webhook must be a valid Discord webhook URL.',
-  'Seul un administrateur peut rendre une surveillance publique.':
-    'Only an administrator can make a monitor public.',
-  'Aucune source active': 'No active sources',
-  'Ajoutez ou reprenez une surveillance.': 'Add or resume a monitor.',
+  'Seul un administrateur peut rendre une recherche publique.':
+    'Only an administrator can make a search public.',
+  'Aucune recherche active': 'No active searches',
+  'Ajoutez ou reprenez une recherche.': 'Add or resume a search.',
   'Aucune fréquence de scan n’est disponible pour ce compte.':
     'No scan frequency is available for this account.',
-  'Cette URL est déjà surveillée.': 'This URL is already monitored.',
+  'Cette URL est déjà suivie.': 'This URL is already followed.',
   'La requête a échoué': 'The request failed',
   'Connexion impossible. Vérifiez votre réseau puis réessayez.':
     'Connection failed. Check your network and try again.',
 
   // Server and parser errors shown in the dashboard
-  'Cette surveillance appartient à un autre compte.':
-    'This monitor belongs to another account.',
+  'Cette recherche appartient à un autre compte.':
+    'This search belongs to another account.',
   'Choisissez une fréquence de scan valide.': 'Choose a valid scan frequency.',
   "L'âge maximum doit être un nombre d'heures positif.":
     'The maximum age must be a positive number of hours.',
   "L’âge maximum doit être un nombre d’heures positif.":
     'The maximum age must be a positive number of hours.',
-  'Ajoutez un webhook Discord à cette surveillance pour tester les alertes.':
-    'Add a Discord webhook to this monitor to test alerts.',
+  'Ajoutez un webhook Discord à cette recherche pour tester les notifications.':
+    'Add a Discord webhook to this search to test notifications.',
   "Aucun lien Vinted n'a pu être analysé.": 'No Vinted link could be scanned.',
   "Aucun lien Vinted n’a pu être analysé.": 'No Vinted link could be scanned.',
   'Accès réservé à l’administrateur.': 'Administrator access required.',
@@ -659,8 +662,8 @@ const FR_TO_EN = {
   'La requête est trop volumineuse.': 'The request is too large.',
   'Trop de tentatives. Réessayez dans quelques minutes.':
     'Too many attempts. Try again in a few minutes.',
-  'Utilisez la connexion Discord pour accéder au radar.':
-    'Use Discord sign-in to access the radar.',
+  'Utilisez la connexion Discord pour accéder à ZNK COP.':
+    'Use Discord sign-in to access ZNK COP.',
   'Seules les URL Vinted sont acceptées.': 'Only Vinted URLs are accepted.',
   'Réponse API incomplète.': 'Incomplete API response.',
   "Réponse API sans liste d’annonces.": 'API response without a listing list.',
@@ -678,8 +681,8 @@ const FR_TO_EN = {
     'This Vinted page could not be found. Check the URL.',
   "Cette page Vinted est introuvable. Vérifiez l'URL.":
     'This Vinted page could not be found. Check the URL.',
-  'Cette page Vinted ne peut pas être surveillée. Utilisez une recherche, un dressing ou une marque.':
-    'This Vinted page cannot be monitored. Use a search, closet or brand.',
+  'Cette page Vinted ne peut pas être suivie. Utilisez une recherche, un dressing ou une marque.':
+    'This Vinted page cannot be followed. Use a search, closet or brand.',
   'La page Vinted est trop volumineuse pour être analysée.':
     'The Vinted page is too large to scan.',
   'Aucune annonce détectée sur cette page. Vérifiez que le lien pointe bien vers une recherche, un dressing ou une marque Vinted.':
@@ -688,14 +691,14 @@ const FR_TO_EN = {
     'This link points to a listing. Use a search, closet or brand URL instead.',
   "Ce lien pointe vers une annonce. Utilisez plutôt l’URL d’une recherche, d’un dressing ou d’une marque.":
     'This link points to a listing. Use a search, closet or brand URL instead.',
-  'Vinted a affiché une vérification de sécurité. La surveillance réessaiera automatiquement.':
-    'Vinted showed a security check. The monitor will retry automatically.',
-  'Vinted a refusé la requête. La surveillance réessaiera automatiquement.':
-    'Vinted rejected the request. The monitor will retry automatically.',
-  "Vinted n'a pas fourni de session. La surveillance réessaiera automatiquement.":
-    'Vinted did not provide a session. The monitor will retry automatically.',
-  "Vinted n’a pas fourni de session. La surveillance réessaiera automatiquement.":
-    'Vinted did not provide a session. The monitor will retry automatically.',
+  'Vinted a affiché une vérification de sécurité. La recherche réessaiera automatiquement.':
+    'Vinted showed a security check. The search will retry automatically.',
+  'Vinted a refusé la requête. La recherche réessaiera automatiquement.':
+    'Vinted rejected the request. The search will retry automatically.',
+  "Vinted n'a pas fourni de session. La recherche réessaiera automatiquement.":
+    'Vinted did not provide a session. The search will retry automatically.',
+  "Vinted n’a pas fourni de session. La recherche réessaiera automatiquement.":
+    'Vinted did not provide a session. The search will retry automatically.',
   'aucun résultat': 'no results',
   'pas encore publié': 'not published yet',
 
@@ -709,8 +712,8 @@ const FR_TO_EN = {
   'enfant, lot, défaut': 'kids, lot, flaws',
   'Ajoutez une première URL Vinted pour commencer à capter les nouvelles annonces.':
     'Add your first Vinted URL to start capturing new listings.',
-  'Reprenez une surveillance pour relancer la détection.':
-    'Resume a monitor to restart detection.',
+  'Reprenez une recherche pour relancer la détection.':
+    'Resume a search to restart detection.',
   'Scanner maintenant': 'Scan now',
   'Photo de l’annonce': 'Listing photo',
   'Annonces captées sur les sept derniers jours': 'Listings captured over the last seven days',
@@ -730,8 +733,8 @@ const FR_TO_EN = {
   'en pause': 'paused',
   erreur: 'error',
   erreurs: 'errors',
-  alerte: 'alert',
-  alertes: 'alerts',
+  notification: 'notification',
+  notifications: 'notifications',
   'en file': 'queued',
   'Taille unique': 'One size',
   'Size Taille unique': 'One size',
@@ -781,9 +784,9 @@ const FR_TO_EN = {
   'Ignore les annonces de plus de 7 jours.': 'Ignores listings older than 7 days.',
   'Âge maximum 30 jours': 'Maximum age 30 days',
   'Ignore les annonces de plus de 30 jours.': 'Ignores listings older than 30 days.',
-  'Plusieurs liens par surveillance': 'Multiple links per monitor',
-  'Permet de regrouper plusieurs recherches, dressings ou marques dans une seule surveillance.':
-    'Lets you group several searches, closets or brands in a single monitor.',
+  'Plusieurs liens par recherche': 'Multiple links per search',
+  'Permet de regrouper plusieurs liens, dressings ou marques dans une seule recherche.':
+    'Lets you group several links, closets or brands in a single search.',
   'Filtres mots-clés et prix': 'Keyword and price filters',
   'Affiner les annonces avec des mots-clés inclus/exclus et un prix minimum/maximum.':
     'Refine listings with included/excluded keywords and a minimum/maximum price.',
@@ -792,16 +795,16 @@ const FR_TO_EN = {
   'Scan manuel': 'Manual scan',
   'Lancer un scan immédiat depuis le dashboard ou Discord.':
     'Run an immediate scan from the dashboard or Discord.',
-  'Test des alertes': 'Alert testing',
+  'Test des notifications': 'Notification testing',
   'Envoyer un message de test vers un webhook ou un salon Discord.':
     'Send a test message to a webhook or Discord channel.',
 };
 
 const PATTERNS = [
-  // Monitor activity from the server
-  [/^Surveillance « (.+) » créée$/, (m, name) => `Monitor “${name}” created`],
-  [/^Surveillance « (.+) » mise à jour$/, (m, name) => `Monitor “${name}” updated`],
-  [/^Surveillance « (.+) » supprimée$/, (m, name) => `Monitor “${name}” deleted`],
+  // Search activity from the server
+  [/^Recherche « (.+) » créée$/, (m, name) => `Search “${name}” created`],
+  [/^Recherche « (.+) » mise à jour$/, (m, name) => `Search “${name}” updated`],
+  [/^Recherche « (.+) » supprimée$/, (m, name) => `Search “${name}” deleted`],
   [
     /^Indexation initiale de « (.+) » — (\d+) annonces?$/,
     (m, name, count) => `Initial indexing of “${name}” — ${count} ${Number(count) === 1 ? 'listing' : 'listings'}`,
@@ -811,8 +814,8 @@ const PATTERNS = [
     (m, name, count) => `Initial indexing of “${name}” — ${count} listings`,
   ],
   [
-    /^Surveillance « (.+) » prête, aucune annonce pour le moment$/,
-    (m, name) => `Monitor “${name}” ready, no listings yet`,
+    /^Recherche « (.+) » prête, aucune annonce pour le moment$/,
+    (m, name) => `Search “${name}” ready, no listings yet`,
   ],
   [
     /^(\d+) nouvelle(?:s)? annonce(?:s)? sur « (.+) »$/,
@@ -839,9 +842,8 @@ const PATTERNS = [
 
   // Counts and plurals
   [/^([\d\s.,]+) annonces?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'listing' : 'listings'}`],
-  [/^([\d\s.,]+) surveillances?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'monitor' : 'monitors'}`],
-  [/^([\d\s.,]+) sources?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'source' : 'sources'}`],
-  [/^([\d\s.,]+) alertes?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'alert' : 'alerts'}`],
+  [/^([\d\s.,]+) recherches?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'search' : 'searches'}`],
+  [/^([\d\s.,]+) notifications?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'notification' : 'notifications'}`],
   [/^([\d\s.,]+) liens?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'link' : 'links'}`],
   [/^([\d\s.,]+) comptes?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'account' : 'accounts'}`],
   [/^([\d\s.,]+) échecs?$/i, (m, count) => `${count} ${count.trim() === '1' ? 'failure' : 'failures'}`],
@@ -855,29 +857,33 @@ const PATTERNS = [
   ],
   [/^([\d\s.,]+) en file d'envoi$/i, (m, count) => `${count} queued`],
   [/^([\d\s.,]+) en attente$/i, (m, count) => `${count} pending`],
+  [
+    /^([\d\s.,]+) notifications? en attente$/i,
+    (m, count) => `${count} ${count.trim() === '1' ? 'notification' : 'notifications'} pending`,
+  ],
   [/^([\d\s.,]+) en file$/i, (m, count) => `${count} queued`],
   [/^\+([\d\s.,]+) depuis minuit$/i, (m, count) => `+${count} since midnight`],
   [/^Âge max (.+)$/, (m, value) => `Max age ${translateCore(value)}`],
   [/^([\d\s.,]+) au total$/, (m, count) => `${count} total`],
   [
-    /^([\d\s.,]+) sources? à vérifier$/,
-    (m, count) => `${count} ${count.trim() === '1' ? 'source' : 'sources'} to check`,
+    /^([\d\s.,]+) recherches? à vérifier$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'search' : 'searches'} to check`,
   ],
   [
     /^([\d\s.,]+) webhooks? actifs?$/,
     (m, count) => `${count} active ${count.trim() === '1' ? 'webhook' : 'webhooks'}`,
   ],
   [
-    /^([\d\s.,]+) surveillances? dans votre radar$/,
-    (m, count) => `${count} ${count.trim() === '1' ? 'monitor' : 'monitors'} in your radar`,
+    /^([\d\s.,]+) recherches? suivie(?:s)?$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'search' : 'searches'} followed`,
   ],
   [
-    /^([\d\s.,]+) sources? reliées? à Discord$/,
-    (m, count) => `${count} ${count.trim() === '1' ? 'source' : 'sources'} connected to Discord`,
+    /^([\d\s.,]+) recherches? reliées? à Discord$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'search' : 'searches'} connected to Discord`,
   ],
   [
-    /^([\d\s.,]+) sources? en erreur$/,
-    (m, count) => `${count} ${count.trim() === '1' ? 'source' : 'sources'} in error`,
+    /^([\d\s.,]+) recherches? en erreur$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'search' : 'searches'} in error`,
   ],
   [/^([\d\s.,]+) RÉGLAGES$/, (m, count) => `${count} SETTINGS`],
   [/^([\d\s.,]+) PUBLIQUES$/, (m, count) => `${count} PUBLIC`],
@@ -891,12 +897,12 @@ const PATTERNS = [
   ],
   [/^Lien (\d+) : (.+)$/, (m, index, message) => `Link ${index}: ${translateCore(message)}`],
   [
-    /^« (.+) » et ses annonces seront retirées du radar\. Cette action est définitive\.$/,
-    (m, name) => `“${name}” and its listings will be removed from the radar. This action is permanent.`,
+    /^« (.+) » et ses annonces seront retirées des recherches\. Cette action est définitive\.$/,
+    (m, name) => `“${name}” and its listings will be removed from your searches. This action is permanent.`,
   ],
   [
-    /^(.+) — Vinted a peut-être limité la requête\. Le radar réessaiera automatiquement\.$/,
-    (m, names) => `${names} — Vinted may have rate-limited the request. The radar will retry automatically.`,
+    /^(.+) — Vinted a peut-être limité la requête\. La recherche réessaiera automatiquement\.$/,
+    (m, names) => `${names} — Vinted may have rate-limited the request. The search will retry automatically.`,
   ],
   [
     /^TOUT EST LÀ · (.+)$/,
@@ -907,33 +913,33 @@ const PATTERNS = [
     (m, count) => `${count} new ${Number(count) === 1 ? 'listing' : 'listings'} caught — show`,
   ],
   [
-    /^Les (\d+) dernières alertes traitées$/,
-    (m, count) => `The latest ${count} alerts processed`,
+    /^Les (\d+) dernières notifications traitées$/,
+    (m, count) => `The latest ${count} notifications processed`,
   ],
   [
-    /^([\d\s.,]+) sources? actives? scrute(?:nt)? Vinted en continu\. Chaque nouveauté atterrit ici, puis dans votre Discord\.$/,
+    /^([\d\s.,]+) recherches? actives? analyse(?:nt)? Vinted en continu\. Chaque nouveauté atterrit ici, puis dans votre Discord\.$/,
     (m, count) =>
-      `${count} active ${count.trim() === '1' ? 'source is' : 'sources are'} scanning Vinted continuously. Every new listing lands here, then in your Discord.`,
+      `${count} active ${count.trim() === '1' ? 'search is' : 'searches are'} scanning Vinted continuously. Every new listing lands here, then in your Discord.`,
   ],
   [
-    /^([\d\s.,]+) sources? surveille(?:nt)? Vinted en continu\.$/,
-    (m, count) => `${count} ${count.trim() === '1' ? 'source is' : 'sources are'} monitoring Vinted continuously.`,
+    /^([\d\s.,]+) recherches? analyse(?:nt)? Vinted en continu\.$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'search is' : 'searches are'} scanning Vinted continuously.`,
   ],
   [
-    /^([\d\s.,]+) sources? en erreur\. Le radar réessaiera automatiquement\.$/,
-    (m, count) => `${count} ${count.trim() === '1' ? 'source is' : 'sources are'} in error. The radar will retry automatically.`,
+    /^([\d\s.,]+) recherches? en erreur\. La recherche réessaiera automatiquement\.$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'search is' : 'searches are'} in error. The search will retry automatically.`,
   ],
   [
-    /^([\d\s.,]+) surveillances? en cours d'analyse\.$/,
-    (m, count) => `${count} ${count.trim() === '1' ? 'monitor is' : 'monitors are'} being scanned.`,
+    /^([\d\s.,]+) recherches? en cours d'analyse\.$/,
+    (m, count) => `${count} ${count.trim() === '1' ? 'search is' : 'searches are'} being scanned.`,
   ],
   [
     /^([\d\s.,]+) membres · ([\d\s.,]+) boosts? · ([\d\s.,]+) salons$/,
     (m, members, boosts, channels) => `${members} members · ${boosts} boosts · ${channels} channels`,
   ],
   [
-    /^([\d\s.,]+) liens? · ([\d\s.,]+) surveillances$/,
-    (m, links, monitors) => `${links} links · ${monitors} monitors`,
+    /^([\d\s.,]+) liens? · ([\d\s.,]+) recherches$/,
+    (m, links, searches) => `${links} links · ${searches} searches`,
   ],
   [
     /^([\d\s.,]+) admin(?:s)? · ([\d\s.,]+) VIP$/,
@@ -949,8 +955,8 @@ const PATTERNS = [
   ],
 
   [
-    /^([\d\s.,]+) alertes? depuis le lancement$/i,
-    (m, count) => `${count} ${count.trim() === '1' ? 'alert' : 'alerts'} since launch`,
+    /^([\d\s.,]+) notifications? depuis le lancement$/i,
+    (m, count) => `${count} ${count.trim() === '1' ? 'notification' : 'notifications'} since launch`,
   ],
   [
     /^([\d\s.,]+) en file d'envoi$/i,
@@ -1037,11 +1043,11 @@ export function locale() {
 }
 
 function translateCore(text) {
-  const source = String(text ?? '').replace(/\s+/g, ' ').trim();
-  const exact = NORMALIZED_DICTIONARY.get(normalizeKey(source));
+  const search = String(text ?? '').replace(/\s+/g, ' ').trim();
+  const exact = NORMALIZED_DICTIONARY.get(normalizeKey(search));
   if (exact !== undefined) return exact;
   for (const [pattern, replacement] of PATTERNS) {
-    const match = pattern.exec(source);
+    const match = pattern.exec(search);
     if (match) {
       try {
         return replacement(...match);
@@ -1178,8 +1184,8 @@ function updateDocumentMeta() {
   description.setAttribute(
     'content',
     language === 'en'
-      ? 'ZNK COP — your Vinted radar. Monitor your searches and get every new listing on Discord.'
-      : 'ZNK COP — votre radar Vinted. Surveillez vos recherches et recevez chaque nouvelle annonce sur Discord.',
+      ? 'ZNK COP — your Vinted searches. Get every new listing on Discord.'
+      : 'ZNK COP — vos recherches Vinted. Recevez chaque nouvelle annonce sur Discord.',
   );
 }
 

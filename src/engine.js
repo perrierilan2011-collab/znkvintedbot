@@ -36,9 +36,9 @@ function canManageMonitor(actor, monitor) {
 }
 
 function assertCanManage(actor, monitor) {
-  if (!monitor) throw new ValidationError('Surveillance introuvable.', 404);
+  if (!monitor) throw new ValidationError('Recherche introuvable.', 404);
   if (!canManageMonitor(actor, monitor)) {
-    throw new ValidationError('Cette surveillance appartient à un autre compte.', 403);
+    throw new ValidationError('Cette recherche appartient à un autre compte.', 403);
   }
 }
 
@@ -79,7 +79,7 @@ function normalizeLinks(input) {
   }
   if (!normalized.length) throw new ValidationError('Ajoutez au moins un lien Vinted.');
   if (normalized.length > config.maxMonitorLinks) {
-    throw new ValidationError(`Une surveillance ne peut pas dépasser ${config.maxMonitorLinks} liens.`);
+    throw new ValidationError(`Une recherche ne peut pas dépasser ${config.maxMonitorLinks} liens.`);
   }
   return normalized;
 }
@@ -226,7 +226,7 @@ export function toPublicItem(row) {
     isNew: !row.is_baseline && Date.now() - new Date(row.discovered_at).getTime() < TWENTY_FOUR_HOURS,
     monitor: {
       id: row.monitor_id,
-      name: row.monitor_name || row.monitor?.name || 'Surveillance',
+      name: row.monitor_name || row.monitor?.name || 'Recherche',
       domain: row.monitor_domain || row.domain,
       isPublic: Boolean(row.monitor_is_public ?? row.monitor?.isPublic),
     },
@@ -330,7 +330,7 @@ export class MonitorEngine {
 
     for (const link of links) {
       if (db.findMonitorByUrl(link.normalizedUrl)) {
-        throw new ValidationError('Cette URL est déjà surveillée.', 409);
+        throw new ValidationError('Cette URL est déjà suivie.', 409);
       }
     }
     if (links.length > 1) ensureFeature(actor, 'multiple_links', flags);
@@ -393,7 +393,7 @@ export class MonitorEngine {
       source,
     });
 
-    db.addActivity('monitor_created', `Surveillance « ${monitor.name} » créée`, monitor);
+    db.addActivity('monitor_created', `Recherche « ${monitor.name} » créée`, monitor);
     this.emit('monitor:created', toPublicMonitor(monitor, this));
     this.trigger(monitor.id, { actor });
     return monitor;
@@ -420,7 +420,7 @@ export class MonitorEngine {
     if (input.enabled !== undefined) patch.enabled = Boolean(input.enabled);
     if (input.isPublic !== undefined) {
       if (!actor?.isAdmin) {
-        throw new ValidationError('Seul un administrateur peut rendre une surveillance publique.', 403);
+        throw new ValidationError('Seul un administrateur peut rendre une recherche publique.', 403);
       }
       patch.isPublic = Boolean(input.isPublic);
     }
@@ -468,7 +468,7 @@ export class MonitorEngine {
         }
         for (const link of nextLinks) {
           const duplicate = db.findMonitorByUrl(link.normalizedUrl);
-          if (duplicate && duplicate.id !== id) throw new ValidationError('Cette URL est déjà surveillée.', 409);
+          if (duplicate && duplicate.id !== id) throw new ValidationError('Cette URL est déjà suivie.', 409);
         }
         patch.initialSyncDone = false;
         patch.lastError = null;
@@ -504,7 +504,7 @@ export class MonitorEngine {
     if (linksChanged && nextLinks) {
       updated = db.replaceMonitorLinks(id, nextLinks);
     }
-    db.addActivity('monitor_updated', `Surveillance « ${updated.name} » mise à jour`, updated);
+    db.addActivity('monitor_updated', `Recherche « ${updated.name} » mise à jour`, updated);
     this.emit('monitor:updated', toPublicMonitor(updated, this));
     if (patch.enabled === true && !monitor.enabled) this.trigger(id, { actor });
     if (linksChanged) this.trigger(id, { actor });
@@ -515,7 +515,7 @@ export class MonitorEngine {
     const monitor = db.getMonitor(id);
     assertCanManage(actor, monitor);
     db.deleteMonitor(id);
-    db.addActivity('monitor_deleted', `Surveillance « ${monitor.name} » supprimée`, monitor);
+    db.addActivity('monitor_deleted', `Recherche « ${monitor.name} » supprimée`, monitor);
     this.emit('monitor:deleted', { id });
     return monitor;
   }
@@ -688,7 +688,7 @@ export class MonitorEngine {
             'baseline',
             matchingItems.length
               ? `Indexation initiale de « ${fresh.name} » — ${matchingItems.length} annonce${matchingItems.length > 1 ? 's' : ''}`
-              : `Surveillance « ${fresh.name} » prête, aucune annonce pour le moment`,
+              : `Recherche « ${fresh.name} » prête, aucune annonce pour le moment`,
             fresh,
           );
         } else if (inserted.length) {
@@ -756,7 +756,7 @@ export class MonitorEngine {
       await notifications.testChannel(monitor.discord_channel_id, monitor.name);
       return { type: 'discord' };
     }
-    throw new ValidationError('Ajoutez un webhook Discord à cette surveillance pour tester les alertes.');
+    throw new ValidationError('Ajoutez un webhook Discord à cette recherche pour tester les notifications.');
   }
 }
 

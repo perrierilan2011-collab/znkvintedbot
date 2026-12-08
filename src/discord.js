@@ -48,14 +48,14 @@ export function commandDefinitions() {
   return [
     new SlashCommandBuilder()
       .setName('znk')
-      .setDescription('Radar Vinted ZNK COP')
+      .setDescription('Recherche Vinted ZNK COP')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
       .addSubcommand((sub) =>
         sub
           .setName('add')
-          .setDescription('Surveiller une recherche ou un dressing Vinted')
+          .setDescription('Analyser une recherche ou un dressing Vinted')
           .addStringOption((option) =>
-            option.setName('url').setDescription('Lien Vinted à surveiller').setRequired(true).setMaxLength(1000),
+            option.setName('url').setDescription('Lien Vinted à analyser').setRequired(true).setMaxLength(1000),
           )
           .addStringOption((option) =>
             option
@@ -67,7 +67,7 @@ export function commandDefinitions() {
           .addStringOption((option) =>
             option
               .setName('webhook')
-              .setDescription('Webhook Discord (facultatif, sinon alerte dans ce salon)')
+              .setDescription('Webhook Discord (facultatif, sinon notification dans ce salon)')
               .setRequired(false)
               .setMaxLength(500),
           )
@@ -88,7 +88,7 @@ export function commandDefinitions() {
           .addIntegerOption((option) =>
             option
               .setName('age')
-              .setDescription('Âge maximum de l’annonce pour alerter')
+              .setDescription('Âge maximum de l’annonce pour envoyer une notification')
               .setRequired(false)
               .addChoices(
                 { name: 'Seulement les nouvelles', value: -1 },
@@ -101,18 +101,18 @@ export function commandDefinitions() {
               ),
           )
           .addStringOption((option) =>
-            option.setName('nom').setDescription('Nom de la surveillance').setRequired(false).setMaxLength(80),
+            option.setName('nom').setDescription('Nom de la recherche').setRequired(false).setMaxLength(80),
           ),
       )
-      .addSubcommand((sub) => sub.setName('feeds').setDescription('Voir les surveillances actives'))
+      .addSubcommand((sub) => sub.setName('feeds').setDescription('Voir les recherches actives'))
       .addSubcommand((sub) =>
         sub
           .setName('remove')
-          .setDescription('Supprimer une surveillance')
+          .setDescription('Supprimer une recherche')
           .addStringOption((option) =>
             option
               .setName('url')
-              .setDescription('URL de la surveillance')
+              .setDescription('URL de la recherche')
               .setRequired(true)
               .setAutocomplete(true)
               .setMaxLength(1000),
@@ -126,13 +126,13 @@ export function commandDefinitions() {
           .addStringOption((option) =>
             option
               .setName('url')
-              .setDescription('Surveillance à scanner (toutes si vide)')
+              .setDescription('Recherche à scanner (toutes si vide)')
               .setRequired(false)
               .setAutocomplete(true)
               .setMaxLength(1000),
           ),
       )
-      .addSubcommand((sub) => sub.setName('status').setDescription('État du radar et statistiques')),
+      .addSubcommand((sub) => sub.setName('status').setDescription('État des recherches et statistiques')),
     new SlashCommandBuilder()
       .setName('add')
       .setDescription('Ajouter les comptes ZNK COP autorisés à ce serveur')
@@ -179,7 +179,7 @@ function statusEmbed(monitor) {
   const destination = monitor.webhookConfigured
     ? `Webhook Discord ${monitor.webhookHint}`
     : monitor.discordConfigured
-      ? 'Alerte dans le salon Discord'
+      ? 'Notification dans le salon Discord'
       : 'Dashboard uniquement';
   const age =
     monitor.maxAgeHours === -1
@@ -211,7 +211,7 @@ function serverErrorEmbed(message) {
     .setColor(0xfb7185)
     .setTitle('Action impossible')
     .setDescription(truncate(message, 1900))
-    .setFooter({ text: 'ZNK COP · Radar Vinted' });
+    .setFooter({ text: 'ZNK COP · Recherche Vinted' });
 }
 
 function delay(ms) {
@@ -403,15 +403,15 @@ async function handleAdd(interaction, actor) {
     const publicMonitor = toPublicMonitor(monitor, engine);
     const embed = new EmbedBuilder()
       .setColor(COLOR)
-      .setAuthor({ name: 'Surveillance créée' })
+      .setAuthor({ name: 'Recherche créée' })
       .setTitle(truncate(monitor.name, 240))
       .setDescription(
-        'Le premier scan démarre maintenant. Les annonces déjà en ligne servent de référence : seules les prochaines déclencheront une alerte.',
+        'Le premier scan démarre maintenant. Les annonces déjà en ligne servent de référence : seules les prochaines déclencheront une notification.',
       )
       .addFields(
         { name: 'Fréquence', value: intervalLabel(monitor.interval_seconds), inline: true },
         {
-          name: 'Alertes',
+          name: 'Notifications',
           value: webhook ? 'Webhook Discord' : 'Ce salon Discord',
           inline: true,
         },
@@ -435,7 +435,7 @@ async function handleAdd(interaction, actor) {
           ),
         },
       )
-      .setFooter({ text: 'ZNK COP · Radar Vinted' })
+      .setFooter({ text: 'ZNK COP · Recherche Vinted' })
       .setTimestamp();
     if (publicMonitor.filters.include.length || publicMonitor.filters.maxPrice) {
       const bits = [];
@@ -455,14 +455,14 @@ async function handleFeeds(interaction, actor) {
   const publicMonitors = monitors.map((monitor) => toPublicMonitor(monitor, engine));
   const embed = new EmbedBuilder()
     .setColor(COLOR)
-    .setAuthor({ name: 'Surveillances Vinted' })
-    .setTitle(`${publicMonitors.length} source${publicMonitors.length > 1 ? 's' : ''} configurée${publicMonitors.length > 1 ? 's' : ''}`)
+    .setAuthor({ name: 'Recherches Vinted' })
+    .setTitle(`${publicMonitors.length} recherche${publicMonitors.length > 1 ? 's' : ''} configurée${publicMonitors.length > 1 ? 's' : ''}`)
     .setDescription(
       publicMonitors.length
         ? 'Gérez vos fréquences, filtres et webhooks depuis le dashboard.'
-        : 'Aucune surveillance pour le moment. Utilisez `/znk add` pour en créer une.',
+        : 'Aucune recherche pour le moment. Utilisez `/znk add` pour en créer une.',
     )
-    .setFooter({ text: 'ZNK COP · Radar Vinted' });
+    .setFooter({ text: 'ZNK COP · Recherche Vinted' });
 
   for (const monitor of publicMonitors.slice(0, 8)) {
     embed.addFields(statusEmbed(monitor));
@@ -486,14 +486,14 @@ async function handleRemove(interaction, actor) {
     }
   }
   if (!monitor || (actor?.id && !actor.isAdmin && monitor.owner_id !== actor.id)) {
-    return interaction.editReply({ embeds: [serverErrorEmbed('Aucune surveillance ne correspond à cette URL.')] });
+    return interaction.editReply({ embeds: [serverErrorEmbed('Aucune recherche ne correspond à cette URL.')] });
   }
   engine.deleteMonitor(monitor.id, { actor });
   const embed = new EmbedBuilder()
     .setColor(COLOR)
-    .setTitle('Surveillance supprimée')
+    .setTitle('Recherche supprimée')
     .setDescription(`« ${truncate(monitor.name, 200)} » ne sera plus analysée.`)
-    .setFooter({ text: 'ZNK COP · Radar Vinted' });
+    .setFooter({ text: 'ZNK COP · Recherche Vinted' });
   return interaction.editReply({ embeds: [embed] });
 }
 
@@ -507,7 +507,7 @@ async function handleLatest(interaction, actor) {
           .setColor(COLOR)
           .setTitle('Aucune annonce pour le moment')
           .setDescription('Les premières annonces apparaîtront ici après le scan initial.')
-          .setFooter({ text: 'ZNK COP · Radar Vinted' }),
+          .setFooter({ text: 'ZNK COP · Recherche Vinted' }),
       ],
       components: [dashboardRow()],
     });
@@ -549,7 +549,7 @@ async function handleScan(interaction, actor) {
       }
     }
     if (!monitor || (ownerId && monitor.owner_id !== ownerId)) {
-      return interaction.editReply({ embeds: [serverErrorEmbed('Aucune surveillance ne correspond à cette URL.')] });
+      return interaction.editReply({ embeds: [serverErrorEmbed('Aucune recherche ne correspond à cette URL.')] });
     }
     engine.trigger(monitor.id, { actor });
   } else {
@@ -557,7 +557,7 @@ async function handleScan(interaction, actor) {
       .listMonitors()
       .filter((row) => row.enabled && (!ownerId || row.owner_id === ownerId));
     for (const row of monitors) engine.trigger(row.id, { actor });
-    monitor = { name: `${monitors.length} surveillance${monitors.length > 1 ? 's' : ''}` };
+    monitor = { name: `${monitors.length} recherche${monitors.length > 1 ? 's' : ''}` };
   }
   return interaction.editReply({
     embeds: [
@@ -565,7 +565,7 @@ async function handleScan(interaction, actor) {
         .setColor(COLOR)
         .setTitle('Scan lancé')
         .setDescription(`Analyse en cours pour **${truncate(monitor.name, 200)}**.`)
-        .setFooter({ text: 'ZNK COP · Radar Vinted' }),
+        .setFooter({ text: 'ZNK COP · Recherche Vinted' }),
     ],
   });
 }
@@ -579,13 +579,13 @@ async function handleStatus(interaction, actor) {
   const botState = activeBotClient?.isReady() ? 'Connecté' : 'Hors ligne';
   const embed = new EmbedBuilder()
     .setColor(COLOR)
-    .setAuthor({ name: 'État du radar' })
+    .setAuthor({ name: 'État des recherches' })
     .setTitle('ZNK COP')
     .addFields(
       { name: 'Annonces suivies', value: String(stats.totalItems), inline: true },
       { name: 'Nouvelles (24 h)', value: String(stats.todayItems), inline: true },
-      { name: 'Sources actives', value: `${stats.activeMonitors} / ${stats.totalMonitors}`, inline: true },
-      { name: 'Alertes envoyées', value: String(stats.sentTotal), inline: true },
+      { name: 'Recherches actives', value: `${stats.activeMonitors} / ${stats.totalMonitors}`, inline: true },
+      { name: 'Notifications envoyées', value: String(stats.sentTotal), inline: true },
       { name: 'En attente', value: String(stats.pendingDeliveries), inline: true },
       { name: 'Bot', value: botState, inline: true },
     )

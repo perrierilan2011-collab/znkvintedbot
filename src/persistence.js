@@ -92,7 +92,7 @@ class PersistenceService {
           this.restoreInfo = {
             source: 'supabase',
             remoteUpdatedAt: row.updated_at || null,
-            message: 'Surveillances et comptes restaurés depuis Supabase.',
+            message: 'Recherches et comptes restaurés depuis Supabase.',
           };
           this.restoredAt = new Date().toISOString();
           this.lastSavedRevision = db.revision;

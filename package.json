@@ -1,9 +1,9 @@
 {
   "name": "znk-cop",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
-  "description": "ZNK COP — radar Vinted et alertes Discord",
+  "description": "ZNK COP — recherches Vinted et notifications Discord",
   "engines": {
     "node": "24.x"
   },

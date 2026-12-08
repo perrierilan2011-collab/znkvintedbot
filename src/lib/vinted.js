@@ -132,7 +132,7 @@ export function normalizeVintedUrl(input, { addNewest = true } = {}) {
         "Ce lien pointe vers une annonce. Utilisez plutôt l'URL d'une recherche, d'un dressing ou d'une marque.",
       );
     }
-    throw new Error("Cette page Vinted ne peut pas être surveillée. Utilisez une recherche, un dressing ou une marque.");
+    throw new Error("Cette page Vinted ne peut pas être suivie. Utilisez une recherche, un dressing ou une marque.");
   }
 
   if (path === '/') {
@@ -196,7 +196,7 @@ function suggestName(url) {
   }
 
   if (url.pathname === '/catalog') return 'Catalogue Vinted';
-  return 'Surveillance Vinted';
+  return 'Recherche Vinted';
 }
 
 function languageForHost(hostname) {
@@ -307,7 +307,7 @@ async function fetchVintedPage(url, { timeoutMs = 30000 } = {}) {
     throw new Error("Cette page Vinted est introuvable. Vérifiez l'URL.");
   }
   if (response.status === 403) {
-    throw new Error('Vinted a refusé la requête. La surveillance réessaiera automatiquement.');
+    throw new Error('Vinted a refusé la requête. La recherche réessaiera automatiquement.');
   }
   if (!response.ok) {
     throw new Error(`Vinted est indisponible (erreur ${response.status}).`);
@@ -341,7 +341,7 @@ async function ensureVintedSession(hostname, { force = false } = {}) {
   sessionBootstrappedAt.set(host, Date.now());
   const refreshed = cookieJar.get(host);
   if (!refreshed?.get('access_token_web')) {
-    throw new Error("Vinted n'a pas fourni de session. La surveillance réessaiera automatiquement.");
+    throw new Error("Vinted n'a pas fourni de session. La recherche réessaiera automatiquement.");
   }
 }
 
@@ -731,7 +731,7 @@ export function parseVintedPage(html, pageUrl = 'https://www.vinted.fr/catalog')
     lower.includes('access denied');
 
   if (blocked && !items.length) {
-    throw new Error('Vinted a affiché une vérification de sécurité. La surveillance réessaiera automatiquement.');
+    throw new Error('Vinted a affiché une vérification de sécurité. La recherche réessaiera automatiquement.');
   }
 
   if (!items.length) {

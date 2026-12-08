@@ -1,29 +1,29 @@
-# ZNK COP — Radar Vinted & alertes Discord
+# ZNK COP — Recherches Vinted & notifications Discord
 
-ZNK COP surveille en continu des recherches, dressings et pages de marque Vinted. Chaque nouvelle annonce est indexée dans un dashboard sombre, puis envoyée automatiquement sur Discord avec sa photo, son prix et un lien direct.
+ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. Chaque nouvelle annonce est indexée dans un dashboard sombre, puis envoyée automatiquement sur Discord avec sa photo, son prix et un lien direct.
 
 > Projet indépendant, sans affiliation avec Vinted. Utilisez des fréquences raisonnables pour respecter le service.
 
 ## Fonctionnalités
 
-- **Surveillances illimitées** : URL de recherche, dressing (`/member/...`) ou marque (`/brand/...`), avec plusieurs liens Vinted par surveillance.
+- **Recherches illimitées** : URL de recherche, dressing (`/member/...`) ou marque (`/brand/...`), avec plusieurs liens Vinted par recherche.
 - **Scan continu** : mode instantané (5 secondes) ou fréquence de 1 à 30 minutes, avec mise en pause, scan manuel et réessai automatique.
-- **Détection sans doublons** : chaque annonce est mémorisée par son identifiant Vinted, y compris lorsqu'elle apparaît sur plusieurs liens d'une même surveillance.
-- **Scan initial silencieux** : les annonces déjà en ligne servent de référence et ne déclenchent aucune alerte.
+- **Détection sans doublons** : chaque annonce est mémorisée par son identifiant Vinted, y compris lorsqu'elle apparaît sur plusieurs liens d'une même recherche.
+- **Scan initial silencieux** : les annonces déjà en ligne servent de référence et ne déclenchent aucune notification.
 - **Seulement les nouvelles** : chaque annonce détectée après le scan initial est envoyée immédiatement. Un âge maximum (1 h, 6 h, 24 h, 3 j, 7 j ou 30 j) peut aussi être imposé ; les annonces trop anciennes restent visibles dans le dashboard mais ne sont pas envoyées sur Discord.
-- **Alertes Discord** : webhook par surveillance, avec aperçu photo, marque, taille, état, prix et boutons « Voir l'annonce » et « Ouvrir ZNK COP ».
+- **Notifications Discord** : webhook par recherche, avec aperçu photo, marque, taille, état, prix et boutons « Voir l'annonce » et « Ouvrir ZNK COP ».
 - **Message personnalisable** : l'administrateur modifie le contenu, l'auteur, le titre, la description, le pied de page, les deux boutons, la couleur et la photo depuis `/admin`, avec des variables entre accolades.
-- **Comptes Discord** : connexion OAuth2 (`identify` + `guilds.join`). Chaque compte ne voit et ne gère que ses propres surveillances ; l'administrateur voit tout.
+- **Comptes Discord** : connexion OAuth2 (`identify` + `guilds.join`). Chaque compte ne voit et ne gère que ses propres recherches ; l'administrateur voit tout.
 - **Ajout automatique au serveur** : chaque connexion Discord ajoute le compte au serveur `DISCORD_GUILD_ID`. La commande `/add` reste disponible pour rattraper les comptes existants.
 - **VIP et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, activation du VIP par fonctionnalité, état Discord et Supabase.
-- **Persistance Supabase** : les comptes, surveillances, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
-- **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et alertes dans un salon.
-- **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des sources, journal des envois, statistiques 7 jours, activité en temps réel (SSE).
-- **Filtres du radar façon Vinted** : catégorie, état, marque, taille, couleur et prix, en multi-sélection avec compteurs et recherche dans les listes. Les facettes sont alimentées par les annonces réellement captées ; la recherche libre, le filtre par source et le tri restent disponibles.
-- **Types d'objets exclus par surveillance** : bannissez des types (chaussures, bas, sacs…) pour un lien donné. Les annonces correspondantes sont écartées avant l'enregistrement : elles n'apparaissent ni sur le site ni dans les webhooks.
-- **Surveillances publiques** : l'administrateur peut publier une surveillance pour tous les membres connectés. Elle reste en lecture seule pour les autres comptes et seul son propriétaire ou l'administrateur peut la modifier.
-- **Filtres par source** : mots-clés inclus/exclus et fourchette de prix.
-- **Interface bilingue** : anglais par défaut, bascule FR/EN avec préférence mémorisée dans le navigateur.
+- **Persistance Supabase** : les comptes, recherches, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
+- **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et notifications dans un salon.
+- **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des recherches, journal des envois, statistiques 7 jours, activité en temps réel (SSE).
+- **Filtres façon Vinted** : catégorie, état, marque, taille, couleur et prix, en multi-sélection avec compteurs et recherche dans les listes. Les facettes sont alimentées par les annonces réellement captées ; la recherche libre, le filtre par recherche et le tri restent disponibles.
+- **Types d'objets exclus par recherche** : bannissez des types (chaussures, bas, sacs…) pour un lien donné. Les annonces correspondantes sont écartées avant l'enregistrement : elles n'apparaissent ni sur le site ni dans les webhooks.
+- **Recherches publiques** : l'administrateur peut publier une recherche pour tous les membres connectés. Elle reste en lecture seule pour les autres comptes et seul son propriétaire ou l'administrateur peut la modifier.
+- **Filtres par recherche** : mots-clés inclus/exclus et fourchette de prix.
+- **Interface bilingue** : anglais par défaut, bascule FR/EN avec préférence mémorisée dans le navigateur. Les pages `/recherches` et `/notifications` remplacent les anciennes routes `/surveillances` et `/alertes`, qui redirigent automatiquement.
 - **Sécurité** : sessions signées, OAuth Discord, en-tête anti-CSRF, limitation de débit, webhooks masqués dans l'API, CSP stricte, clé Supabase exclusivement côté serveur.
 
 ## Stack
@@ -70,13 +70,13 @@ npm test      # tests du parseur, des filtres, des comptes et de la persistance
 | `NODE_ENV` | Non | `production` en ligne. |
 | `SCAN_CONCURRENCY` | Non | Scans simultanés (1 à 5, défaut 2). |
 | `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (5 à 3600, défaut 5). |
-| `MAX_MONITOR_LINKS` | Non | Nombre maximal de liens par surveillance (défaut 10). |
+| `MAX_MONITOR_LINKS` | Non | Nombre maximal de liens par recherche (défaut 10). |
 | `DISCORD_TOKEN` | Non | Active le bot Discord et l'ajout automatique au serveur. |
 | `DISCORD_GUILD_ID` | Recommandé | Serveur cible : enregistrement des commandes et ajout automatique des comptes après connexion. S'il est absent, le premier serveur du bot est utilisé. |
 | `VINTED_COOKIE` | Non | Cookie Vinted si une session est nécessaire. |
 | `VINTED_USER_AGENT` | Non | User-Agent HTTP personnalisé. |
 
-Les webhooks Discord se configurent **par surveillance**, directement dans le dashboard : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook.
+Les webhooks Discord se configurent **par recherche**, directement dans le dashboard : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook.
 
 ## Comptes Discord, VIP et panel admin
 
@@ -86,7 +86,7 @@ Les webhooks Discord se configurent **par surveillance**, directement dans le da
    (en local : `http://localhost:3000/api/auth/discord/callback`).
 3. Renseignez `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI`, `ADMIN_DISCORD`, ainsi que `DISCORD_TOKEN` et `DISCORD_GUILD_ID` pour l'ajout automatique au serveur.
 4. Redémarrez ZNK COP et connectez-vous avec **Continuer avec Discord**.
-5. Le premier compte administrateur revendique automatiquement les surveillances historiques sans propriétaire.
+5. Le premier compte administrateur revendique automatiquement les recherches historiques sans propriétaire.
 
 La connexion demande les portées `identify` et `guilds.join`. À chaque connexion, ZNK COP ajoute automatiquement le compte au serveur défini par `DISCORD_GUILD_ID` (le bot doit y être présent avec la permission **Créer une invitation**). Si `DISCORD_GUILD_ID` est absent, le premier serveur du bot est utilisé : vérifiez que le bot n'est présent que dans le serveur officiel. Discord ignore silencieusement les membres déjà présents. Les comptes créés avant cette version doivent se reconnecter une fois pour accorder la nouvelle portée. Les jetons OAuth sont stockés chiffrés ; gardez `SESSION_SECRET` stable pour qu'ils restent lisibles après un redémarrage. La commande `/add` reste disponible pour rattraper les comptes existants.
 
@@ -98,9 +98,9 @@ ADMIN_DISCORD=123456789012345678,@monpseudo
 
 Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statistiques du serveur, tous les comptes Discord, une recherche par pseudo ou ID, et un bouton **Passer VIP / Retirer VIP**. Il permet aussi d'activer ou de désactiver le VIP pour chaque fonctionnalité.
 
-Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Un administrateur ou un VIP ignore ces verrous ; les comptes standards peuvent conserver une surveillance existante mais ne peuvent pas choisir une fréquence verrouillée.
+Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Un administrateur ou un VIP ignore ces verrous ; les comptes standards peuvent conserver une recherche existante mais ne peuvent pas choisir une fréquence verrouillée.
 
-Les surveillances sont rattachées à leur propriétaire. Un compte standard ne voit que ses surveillances, ses annonces et son activité. L'administrateur voit l'ensemble du serveur.
+Les recherches sont rattachées à leur propriétaire. Un compte standard ne voit que ses recherches, ses annonces et son activité. L'administrateur voit l'ensemble du serveur.
 
 ## Persistance Supabase
 
@@ -131,7 +131,7 @@ Sans volume ni Supabase, la base SQLite est perdue à chaque redéploiement. Le 
 1. Dans la même application Discord, ajoutez un bot et copiez son token dans `DISCORD_TOKEN`.
 2. Invitez le bot avec les scopes `bot` + `applications.commands` et les permissions « Envoyer des messages » et « Créer une invitation ».
 3. Renseignez `DISCORD_GUILD_ID` pour enregistrer immédiatement les commandes et ajouter automatiquement chaque compte à ce serveur après sa connexion.
-4. Les commandes `/znk` créent des surveillances au nom du compte Discord qui les utilise. L'option `liens` accepte des liens supplémentaires séparés par des virgules (VIP).
+4. Les commandes `/znk` créent des recherches au nom du compte Discord qui les utilise. L'option `liens` accepte des liens supplémentaires séparés par des virgules (VIP).
 
 ### Ajouter les comptes au serveur avec `/add`
 
@@ -143,19 +143,21 @@ L'ajout est désormais automatique à chaque connexion vers `DISCORD_GUILD_ID`. 
 
 Discord ignore les membres déjà présents. Les comptes qui ont révoqué l'application, dont le jeton a expiré sans refresh valide, ou qui n'ont pas accordé `guilds.join` sont comptés comme « autorisation expirée » : ils doivent se reconnecter à ZNK COP. Le bot doit être présent dans le serveur cible et y posséder la permission « Créer une invitation ».
 
-> `/add` est une commande globale distincte de `/znk add`, qui sert à créer une surveillance Vinted. Discord limite les ajouts en masse : privilégie des lots de 100 à 200 comptes et vérifie que les utilisateurs ont bien consenti à rejoindre le serveur.
+> `/add` est une commande globale distincte de `/znk add`, qui sert à créer une recherche Vinted. Discord limite les ajouts en masse : privilégie des lots de 100 à 200 comptes et vérifie que les utilisateurs ont bien consenti à rejoindre le serveur.
 
-## Alertes et modèle de webhook
+## Notifications et modèle de webhook
 
 Le message envoyé sur Discord est construit à partir du modèle global défini dans `/admin`. Variables disponibles entre accolades :
 
-`{titre}`, `{marque}`, `{taille}`, `{etat}`, `{prix}`, `{prix_total}`, `{devise}`, `{lien}`, `{lien_cliquable}`, `{site}`, `{site_cliquable}`, `{image}`, `{surveillance}`, `{domaine}`, `{id}`, `{date}`.
+`{titre}`, `{marque}`, `{taille}`, `{etat}`, `{prix}`, `{prix_total}`, `{devise}`, `{lien}`, `{lien_cliquable}`, `{site}`, `{site_cliquable}`, `{image}`, `{recherche}`, `{domaine}`, `{id}`, `{date}`.
 
-`{lien_cliquable}` devient un lien Discord cliquable « Voir l’annonce » dans le texte ou la description. `{site_cliquable}` devient « Ouvrir ZNK COP » et pointe vers `PUBLIC_URL`, tout comme le second bouton de l’alerte. `{site}` affiche l’URL brute du site. Le bouton principal et le titre de l’embed ouvrent l’annonce Vinted.
+`{lien_cliquable}` devient un lien Discord cliquable « Voir l’annonce » dans le texte ou la description. `{site_cliquable}` devient « Ouvrir ZNK COP » et pointe vers `PUBLIC_URL`, tout comme le second bouton de la notification. `{site}` affiche l’URL brute du site. Le bouton principal et le titre de l’embed ouvrent l’annonce Vinted.
+
+Dans l’éditeur `/admin`, le bouton **Insérer le lien du site** ajoute `{site}` au texte au-dessus de l’embed. Vous pouvez aussi utiliser `{site_cliquable}` pour obtenir directement un lien Markdown.
 
 Le bouton « Ouvrir ZNK COP » est activé par défaut. Laissez son libellé vide dans `/admin` pour le masquer et ne garder que le bouton Vinted.
 
-Le champ « texte au-dessus de l'embed » est facultatif. Les lignes de détail dont la variable est vide (par exemple « Protection comprise · ») sont retirées automatiquement. Le modèle est validé côté serveur : une variable inconnue est refusée avec un message explicite.
+Le champ « texte au-dessus de l'embed » est facultatif. Les lignes de détail dont la variable est vide (par exemple « Protection comprise · ») sont retirées automatiquement. Le modèle est validé côté serveur : une variable inconnue est refusée avec un message explicite. Les anciens modèles qui utilisent encore `{surveillance}` restent compatibles : la variable est traitée comme un alias de `{recherche}`.
 
 ## API interne
 
@@ -168,28 +170,28 @@ Toutes les routes `/api/*` sont protégées par Discord OAuth. Les mutations exi
 | `GET` | `/api/auth/discord` | Redirection vers Discord OAuth2. |
 | `GET` | `/api/auth/discord/callback` | Retour OAuth, création de session et ajout automatique au serveur. |
 | `POST` | `/api/auth/logout` | Déconnexion. |
-| `GET` | `/api/overview` | Statistiques, droits, sources, annonces, activité, graphique. |
-| `GET` | `/api/monitors` | Liste des surveillances accessibles. |
-| `POST` | `/api/monitors` | Créer une surveillance (`urls` ou `links` pour plusieurs liens). |
+| `GET` | `/api/overview` | Statistiques, droits, recherches, annonces, activité, graphique. |
+| `GET` | `/api/monitors` | Liste des recherches accessibles. |
+| `POST` | `/api/monitors` | Créer une recherche (`urls` ou `links` pour plusieurs liens). |
 | `PATCH` | `/api/monitors/:id` | Modifier, mettre en pause ou changer les liens et filtres. |
-| `DELETE` | `/api/monitors/:id` | Supprimer une surveillance et ses annonces. |
+| `DELETE` | `/api/monitors/:id` | Supprimer une recherche et ses annonces. |
 | `POST` | `/api/monitors/:id/scan` | Lancer un scan immédiat. |
 | `POST` | `/api/monitors/:id/test` | Envoyer un message de test au webhook/salon. |
-| `GET` | `/api/items` | Pagination, recherche, tri, filtres par source, prix, état, marque et taille. |
-| `GET` | `/api/deliveries` | Journal des alertes. |
+| `GET` | `/api/items` | Pagination, recherche, tri, filtres par recherche, prix, état, marque et taille. |
+| `GET` | `/api/deliveries` | Journal des notifications. |
 | `POST` | `/api/deliveries/:id/retry` | Réessayer un envoi échoué. |
 | `GET` | `/api/admin/overview` | Statistiques serveur, fonctionnalités, modèle, persistance (admin). |
 | `GET` | `/api/admin/users` | Comptes Discord et recherche (admin). |
 | `PATCH` | `/api/admin/users/:id` | Passer ou retirer le VIP (admin). |
 | `PATCH` | `/api/admin/features` | Basculer une fonctionnalité en VIP-only (admin). |
-| `GET`/`PUT` | `/api/admin/webhook-template` | Lire ou enregistrer le modèle des alertes (admin). |
+| `GET`/`PUT` | `/api/admin/webhook-template` | Lire ou enregistrer le modèle des notifications (admin). |
 | `GET` | `/api/events` | Flux SSE temps réel. |
 
 ## Notes techniques
 
-- Le scan interroge le service de recherche public de Vinted (`svc-catalogue`) et le dressing (`/api/v2/wardrobe`), avec repli automatique sur le HTML si l'API refuse la requête. Les résultats de recherche Vinted sont mis en cache environ deux minutes ; le scan varie donc légèrement la requête à chaque passage pour contourner ce cache. Une vérification de sécurité ou une limitation de Vinted place la source en erreur et déclenche un réessai avec backoff.
-- Une surveillance à plusieurs liens est scannée lien par lien (deux requêtes simultanées au maximum). Les annonces sont fusionnées, dédupliquées par identifiant Vinted et comparées à la référence de chaque lien. Si un lien échoue, les autres continuent et l'incident apparaît dans l'activité.
-- Vinted met lui-même 15 à 30 secondes à indexer une nouvelle annonce dans ses résultats. Aucun outil ne peut la voir avant. Le mode instantané vérifie toutes les 5 secondes et envoie l'alerte dès qu'elle apparaît : le délai réel est donc d'environ 20 à 35 secondes après la publication, principalement dû à Vinted.
+- Le scan interroge le service de recherche public de Vinted (`svc-catalogue`) et le dressing (`/api/v2/wardrobe`), avec repli automatique sur le HTML si l'API refuse la requête. Les résultats de recherche Vinted sont mis en cache environ deux minutes ; le scan varie donc légèrement la requête à chaque passage pour contourner ce cache. Une vérification de sécurité ou une limitation de Vinted place la recherche en erreur et déclenche un réessai avec backoff.
+- Une recherche à plusieurs liens est scannée lien par lien (deux requêtes simultanées au maximum). Les annonces sont fusionnées, dédupliquées par identifiant Vinted et comparées à la référence de chaque lien. Si un lien échoue, les autres continuent et l'incident apparaît dans l'activité.
+- Vinted met lui-même 15 à 30 secondes à indexer une nouvelle annonce dans ses résultats. Aucun outil ne peut la voir avant. Le mode instantané vérifie toutes les 5 secondes et envoie la notification dès qu'elle apparaît : le délai réel est donc d'environ 20 à 35 secondes après la publication, principalement dû à Vinted.
 - « Seulement les nouvelles » compare chaque scan à l'annonce connue la plus récente de chaque lien : seules les annonces apparues au-dessus sont envoyées, ce qui évite de reprendre d'anciennes annonces qui entrent dans la première page. Les annonces sponsorisées sont ignorées et, pour les dressings, l'horodatage de la photo avec une fenêtre de fraîcheur de 20 minutes écarte les anciennes annonces. Les filtres d'âge numériques lisent l'âge affiché sur la page de l'annonce ; pour les dressings, l'horodatage exact de l'API est utilisé.
 - Les images sont servies par le CDN Vinted (`vinted.net`) et les avatars par le CDN Discord, avec validation d'hôte ; les liens s'ouvrent sur Vinted dans un nouvel onglet.
 - Les données locales sont conservées 90 jours pour les annonces, livraisons et activités anciennes. L'instantané Supabase contient l'état complet au moment de la sauvegarde.
@@ -203,7 +205,7 @@ src/
   token-crypto.js      chiffrement AES-256-GCM des jetons OAuth
   features.js          catalogue VIP et calcul des droits
   persistence.js       sauvegarde/restauration Supabase
-  webhook-template.js  variables, validation et rendu des alertes
+  webhook-template.js  variables, validation et rendu des notifications
   engine.js            planificateur, scans multi-liens, détection
   db.js                schéma SQLite et requêtes
   notification.js      file d'envoi Discord et embeds

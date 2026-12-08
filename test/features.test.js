@@ -39,7 +39,7 @@ test('feature catalogue maps intervals and ages', () => {
   assert.equal(featureForInterval(42), null);
   assert.equal(featureForAge(-1), 'age_only_new');
   assert.equal(featureForAge(24), 'age_24h');
-  assert.equal(featureMeta('multiple_links').group, 'Surveillances');
+  assert.equal(featureMeta('multiple_links').group, 'Recherches');
 });
 
 test('standard accounts only get free features', () => {

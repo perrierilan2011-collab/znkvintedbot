@@ -98,8 +98,8 @@ test('admin matching accepts Discord IDs and @handles', () => {
 test('public profiles and avatars use the Discord CDN safely', () => {
   const user = {
     id: '123456789012345678',
-    username: 'radar',
-    global_name: 'Radar',
+    username: 'searcher',
+    global_name: 'Searcher',
     avatar: 'abc123',
     discriminator: '0',
     is_admin: 0,
@@ -109,7 +109,7 @@ test('public profiles and avatars use the Discord CDN safely', () => {
     last_login_at: '2026-01-02T00:00:00.000Z',
   };
   const profile = publicUser(user);
-  assert.equal(profile.globalName, 'Radar');
+  assert.equal(profile.globalName, 'Searcher');
   assert.equal(profile.isVip, true);
   assert.equal(profile.avatarUrl, 'https://cdn.discordapp.com/avatars/123456789012345678/abc123.png?size=128');
   assert.match(avatarUrl({ id: '123456789012345678' }), /^https:\/\/cdn\.discordapp\.com\/embed\/avatars\/\d\.png$/);

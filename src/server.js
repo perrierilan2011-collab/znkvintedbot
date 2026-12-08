@@ -422,7 +422,7 @@ app.delete('/api/monitors/:id', (req, res) => {
 app.post('/api/monitors/:id/scan', (req, res) => {
   const monitor = db.getMonitor(req.params.id);
   if (!monitor || !canManageMonitor(req.actor, monitor)) {
-    return res.status(404).json({ error: 'Surveillance introuvable.' });
+    return res.status(404).json({ error: 'Recherche introuvable.' });
   }
   if (!accessPayload(req.actor).manualScan) {
     return res.status(403).json({ error: 'Le scan manuel est réservé aux comptes VIP.' });
@@ -456,7 +456,7 @@ app.post('/api/monitors/:id/test', async (req, res) => {
   try {
     const monitor = db.getMonitor(req.params.id);
     if (!monitor || !canManageMonitor(req.actor, monitor)) {
-      return res.status(404).json({ error: 'Surveillance introuvable.' });
+      return res.status(404).json({ error: 'Recherche introuvable.' });
     }
     const result = await engine.testNotification(req.params.id, { actor: req.actor });
     res.json({ ok: true, destination: result.type });
@@ -535,9 +535,9 @@ app.get('/api/deliveries', (req, res) => {
 app.post('/api/deliveries/:id/retry', (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
   const delivery = db.getDeliveries(500, scopeOwnerId(req.actor)).find((row) => row.id === id);
-  if (!delivery) return res.status(404).json({ error: 'Alerte introuvable.' });
+  if (!delivery) return res.status(404).json({ error: 'Notification introuvable.' });
   const changed = db.retryDelivery(id);
-  if (!changed) return res.status(404).json({ error: 'Alerte introuvable ou déjà en cours.' });
+  if (!changed) return res.status(404).json({ error: 'Notification introuvable ou déjà en cours.' });
   res.json({ ok: true });
 });
 

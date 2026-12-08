@@ -109,10 +109,10 @@ function analyzeVintedUrl(input) {
     };
   }
   if (['/login', '/signup', '/help', '/settings', '/inbox', '/wallet'].some((path) => url.pathname.startsWith(path))) {
-    return { valid: false, message: "Cette page Vinted ne peut pas être surveillée." };
+    return { valid: false, message: "Cette page Vinted ne peut pas être suivie." };
   }
 
-  let suggestion = 'Surveillance Vinted';
+  let suggestion = 'Recherche Vinted';
   let kind = 'Page Vinted';
   if (url.pathname.startsWith('/catalog')) {
     const search = url.searchParams.get('search_text');
@@ -175,7 +175,7 @@ function startTimers() {
 
   state.pollTimer = setInterval(() => {
     if (document.hidden) return;
-    void backgroundRefresh({ render: true, deliveries: state.route === '/alertes' });
+    void backgroundRefresh({ render: true, deliveries: state.route === '/notifications' });
   }, 45_000);
 }
 
@@ -209,7 +209,7 @@ async function init() {
       main.innerHTML = `
         <div class="empty-state">
           <div class="empty-icon">${ICON('alert')}</div>
-          <h3>Impossible de charger le radar.</h3>
+          <h3>Impossible de charger les recherches.</h3>
           <p>${esc(error.message)}</p>
           <button class="btn btn-primary" type="button" data-action="retry-app">Réessayer</button>
         </div>
@@ -241,7 +241,7 @@ async function startApp() {
   hideBoot();
 
   if (state.route === '/annonces') await loadListings({ reset: true });
-  if (state.route === '/alertes') await loadDeliveries({ skeleton: true });
+  if (state.route === '/notifications') await loadDeliveries({ skeleton: true });
   if (state.route === '/admin') await loadAdmin();
 
   connectStream();
@@ -253,7 +253,7 @@ function renderFatal(error) {
   main.innerHTML = `
     <div class="empty-state">
       <div class="empty-icon">${ICON('alert')}</div>
-      <h3>Le radar n'a pas pu démarrer.</h3>
+      <h3>Les recherches n'ont pas pu démarrer.</h3>
       <p>${esc(error.message || 'Erreur inconnue.')}</p>
       <button class="btn btn-primary" type="button" data-action="retry-app">Réessayer</button>
     </div>
@@ -294,10 +294,10 @@ async function backgroundRefresh({ render = false, deliveries = false } = {}) {
   if (document.hidden) return;
   try {
     await loadOverviewData();
-    if (render && !dialogIsOpen() && !isEditableElement() && ['/', '/surveillances'].includes(state.route)) {
+    if (render && !dialogIsOpen() && !isEditableElement() && ['/', '/recherches'].includes(state.route)) {
       renderRoute();
     }
-    if (deliveries && !dialogIsOpen() && state.route === '/alertes') {
+    if (deliveries && !dialogIsOpen() && state.route === '/notifications') {
       await loadDeliveries({ skeleton: false, silent: true });
     }
   } catch (error) {
@@ -367,17 +367,17 @@ async function loadListings({ reset = false, page = null } = {}) {
 async function loadDeliveries({ skeleton = true, silent = false } = {}) {
   const requestId = ++deliveryRequest;
   state.deliveriesLoading = skeleton;
-  if (skeleton && state.route === '/alertes') renderRoute();
+  if (skeleton && state.route === '/notifications') renderRoute();
   try {
     const data = await api('/api/deliveries?limit=40');
     if (requestId !== deliveryRequest) return;
     state.deliveries = data.deliveries || [];
     state.deliveriesLoading = false;
-    if (state.route === '/alertes') renderRoute();
+    if (state.route === '/notifications') renderRoute();
   } catch (error) {
     if (requestId !== deliveryRequest) return;
     state.deliveriesLoading = false;
-    if (state.route === '/alertes') renderRoute();
+    if (state.route === '/notifications') renderRoute();
     if (!silent && error.code !== 'AUTH_REQUIRED') {
       toast({ type: 'error', title: 'Journal indisponible', message: error.message });
     }
@@ -386,7 +386,7 @@ async function loadDeliveries({ skeleton = true, silent = false } = {}) {
 
 function navigate(path, { replace = false } = {}) {
   const clean = path.replace(/\/+$/, '') || '/';
-  if (!['/', '/annonces', '/surveillances', '/alertes', '/admin'].includes(clean)) return;
+  if (!['/', '/annonces', '/recherches', '/notifications', '/admin'].includes(clean)) return;
   if (clean === '/admin' && !state.auth.user?.isAdmin && !state.access?.isAdmin) {
     toast({ type: 'error', title: 'Accès refusé', message: 'Le panel admin est réservé à l’administrateur.' });
     return;
@@ -394,7 +394,7 @@ function navigate(path, { replace = false } = {}) {
   if (clean === state.route) {
     closeMobileMenu();
     if (clean === '/annonces') void loadListings({ reset: true });
-    if (clean === '/alertes') void loadDeliveries({ skeleton: true });
+    if (clean === '/notifications') void loadDeliveries({ skeleton: true });
     if (clean === '/admin') void loadAdmin();
     return;
   }
@@ -406,7 +406,7 @@ function navigate(path, { replace = false } = {}) {
   renderRoute();
   updateChrome();
   if (clean === '/annonces') void loadListings({ reset: true });
-  if (clean === '/alertes') void loadDeliveries({ skeleton: true });
+  if (clean === '/notifications') void loadDeliveries({ skeleton: true });
   if (clean === '/admin') void loadAdmin();
   if (clean === '/' && Date.now() - state.lastOverviewFetch > 15_000) {
     void backgroundRefresh({ render: true });
@@ -558,12 +558,12 @@ function bindStaticEvents() {
     renderRoute();
     updateChrome();
     if (state.route === '/annonces' && !state.listingLoaded) void loadListings({ reset: true });
-    if (state.route === '/alertes') void loadDeliveries({ skeleton: true });
+    if (state.route === '/notifications') void loadDeliveries({ skeleton: true });
   });
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && started) {
-      void backgroundRefresh({ render: true, deliveries: state.route === '/alertes' });
+      void backgroundRefresh({ render: true, deliveries: state.route === '/notifications' });
     }
   });
 
@@ -697,6 +697,10 @@ async function handleAction(action, element) {
     case 'insert-variable':
       insertTemplateVariable(element.dataset.variable);
       break;
+    case 'insert-site-link':
+      state.templateFocus = 'content';
+      insertTemplateVariable('{site}');
+      break;
     case 'reset-webhook-template':
       resetWebhookTemplate();
       break;
@@ -782,12 +786,12 @@ async function scanAll(button) {
   try {
     const data = await api('/api/scan-all', { method: 'POST' });
     if (!data.launched) {
-      toast({ title: 'Aucune source active', message: 'Ajoutez ou reprenez une surveillance.' });
+      toast({ title: 'Aucune recherche active', message: 'Ajoutez ou reprenez une recherche.' });
     } else {
       toast({
         type: 'success',
         title: 'Scan lancé',
-        message: `${data.launched} surveillance${data.launched > 1 ? 's' : ''} en cours d'analyse.`,
+        message: `${data.launched} recherche${data.launched > 1 ? 's' : ''} en cours d'analyse.`,
       });
     }
   } catch (error) {
@@ -846,7 +850,7 @@ async function toggleMonitor(id, button) {
     });
     toast({
       type: 'success',
-      title: monitor.enabled ? 'Surveillance en pause' : 'Surveillance reprise',
+      title: monitor.enabled ? 'Recherche en pause' : 'Recherche reprise',
       message: monitor.name,
     });
     await refreshOverview({ render: true });
@@ -873,7 +877,7 @@ async function togglePublicMonitor(input) {
     state.monitors = (state.monitors || []).map(apply);
     toast({
       type: 'success',
-      title: isPublic ? 'Surveillance rendue publique' : 'Surveillance redevenue privée',
+      title: isPublic ? 'Recherche rendue publique' : 'Recherche redevenue privée',
       message: data.monitor?.name || '',
     });
     renderRoute();
@@ -894,11 +898,11 @@ function openDeleteConfirm(id) {
   const button = $('#confirm-action');
   button.textContent = 'Supprimer définitivement';
   button.className = 'btn btn-danger';
-  $('#confirm-title').textContent = 'Supprimer cette surveillance ?';
-  $('#confirm-copy').textContent = `« ${monitor.name} » et ses annonces seront retirées du radar. Cette action est définitive.`;
+  $('#confirm-title').textContent = 'Supprimer cette recherche ?';
+  $('#confirm-copy').textContent = `« ${monitor.name} » et ses annonces seront retirées des recherches. Cette action est définitive.`;
   state.confirmAction = async () => {
     await api(`/api/monitors/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    toast({ type: 'success', title: 'Surveillance supprimée', message: monitor.name });
+    toast({ type: 'success', title: 'Recherche supprimée', message: monitor.name });
     await refreshOverview({ render: true });
   };
   confirmDialog.showModal();
@@ -909,7 +913,7 @@ function openLogoutConfirm() {
   button.textContent = 'Se déconnecter';
   button.className = 'btn btn-danger';
   $('#confirm-title').textContent = 'Fermer cette session ?';
-  $('#confirm-copy').textContent = 'Vous devrez ressaisir votre mot de passe pour retrouver le radar.';
+  $('#confirm-copy').textContent = 'Vous devrez vous reconnecter avec Discord pour revenir sur ZNK COP.';
   state.confirmAction = async () => {
     await api('/api/auth/logout', { method: 'POST' });
     window.location.reload();
@@ -921,7 +925,7 @@ async function retryDelivery(id, button) {
   setFormLoading(button, true, 'Envoi…');
   try {
     await api(`/api/deliveries/${encodeURIComponent(id)}/retry`, { method: 'POST' });
-    toast({ type: 'success', title: 'Alerte remise en file' });
+    toast({ type: 'success', title: 'Notification remise en file' });
     await loadDeliveries({ skeleton: false, silent: true });
     await refreshOverview({ silent: true });
   } catch (error) {
@@ -1055,7 +1059,7 @@ function syncLinkControls() {
   const hint = $('#multi-link-hint');
   if (hint) {
     hint.textContent = allowed
-      ? 'Regroupez plusieurs recherches, dressings ou marques dans une seule surveillance.'
+      ? 'Regroupez plusieurs liens, dressings ou marques dans une seule recherche.'
       : 'Les liens supplémentaires sont réservés aux comptes VIP. Vous pouvez conserver les liens déjà configurés.';
   }
 }
@@ -1102,12 +1106,12 @@ function openMonitorDialog(monitor = null) {
   state.autoName = '';
   monitorForm.reset();
   setFormError('');
-  monitorForm.querySelector('.modal-head h2').textContent = monitor ? 'Modifier la surveillance' : 'Ajouter une surveillance';
-  $('#monitor-dialog-eyebrow').textContent = monitor ? 'Réglages de la source' : 'Nouvelle source';
+  monitorForm.querySelector('.modal-head h2').textContent = monitor ? 'Modifier la recherche' : 'Ajouter une recherche';
+  $('#monitor-dialog-eyebrow').textContent = monitor ? 'Réglages de la recherche' : 'Nouvelle recherche';
   $('#monitor-dialog-subtitle').textContent = monitor
-    ? 'Ajustez la fréquence, les alertes ou les filtres de cette surveillance.'
-    : "Collez un lien Vinted. Le radar s'occupe du reste.";
-  $('#monitor-submit-label').textContent = monitor ? 'Enregistrer les modifications' : 'Lancer la surveillance';
+    ? 'Ajustez la fréquence, les notifications ou les filtres de cette recherche.'
+    : "Collez un lien Vinted. ZNK COP s'occupe du reste.";
+  $('#monitor-submit-label').textContent = monitor ? 'Enregistrer les modifications' : 'Lancer la recherche';
   $('#monitor-id').value = monitor?.id || '';
   setMonitorLinks(monitor?.links?.length ? monitor.links.map((link) => link.url) : [monitor?.url || '']);
   $('#monitor-name').value = monitor?.name || '';
@@ -1218,7 +1222,7 @@ async function submitMonitor(event) {
     setFormError('Les liens multiples sont réservés aux comptes VIP.');
     return;
   }
-  let suggestion = 'Surveillance Vinted';
+  let suggestion = 'Recherche Vinted';
   for (let index = 0; index < urls.length; index += 1) {
     const analysis = analyzeVintedUrl(urls[index]);
     if (!analysis.valid) {
@@ -1263,16 +1267,16 @@ async function submitMonitor(event) {
   try {
     if (editing) {
       await api(`/api/monitors/${encodeURIComponent(editing.id)}`, { method: 'PATCH', body: payload });
-      toast({ type: 'success', title: 'Surveillance mise à jour', message: payload.name });
+      toast({ type: 'success', title: 'Recherche mise à jour', message: payload.name });
     } else {
       const data = await api('/api/monitors', { method: 'POST', body: payload });
       const countBefore = state.overview?.stats?.totalMonitors || 0;
       toast({
         type: 'success',
-        title: 'Surveillance créée',
-        message: 'Analyse initiale lancée. Les prochaines annonces déclencheront vos alertes.',
+        title: 'Recherche créée',
+        message: 'Analyse initiale lancée. Les prochaines annonces déclencheront vos notifications.',
       });
-      if (countBefore === 0) navigate('/surveillances');
+      if (countBefore === 0) navigate('/recherches');
       else updateChrome();
       void data;
     }
@@ -1282,7 +1286,7 @@ async function submitMonitor(event) {
     else {
       renderRoute();
     }
-    if (state.route === '/alertes') void loadDeliveries({ skeleton: false, silent: true });
+    if (state.route === '/notifications') void loadDeliveries({ skeleton: false, silent: true });
   } catch (error) {
     if (error.code !== 'AUTH_REQUIRED') setFormError(error.message);
   } finally {
@@ -1508,7 +1512,7 @@ async function saveWebhookTemplate(event) {
       body: serializeTemplateForm(),
     });
     if (state.admin) state.admin.webhookTemplate = data.template;
-    toast({ type: 'success', title: 'Message des webhooks enregistré', message: 'Les prochaines alertes utiliseront ce modèle.' });
+    toast({ type: 'success', title: 'Message des webhooks enregistré', message: 'Les prochaines notifications utiliseront ce modèle.' });
   } catch (error) {
     if (errorBox) {
       errorBox.textContent = error.message;
@@ -1642,7 +1646,7 @@ function onLiveItem(item) {
       toast({
         type: 'live',
         title: `${items.length} nouvelles annonces captées`,
-        message: 'Elles viennent d’arriver dans votre radar.',
+        message: 'Elles viennent d’arriver dans vos recherches.',
       });
     }
   }, 900);
@@ -1657,8 +1661,8 @@ function scheduleBackgroundSync() {
       try {
         await loadOverviewData();
         if (dialogIsOpen() || isEditableElement()) return;
-        if (state.route === '/' || state.route === '/surveillances') renderRoute();
-        if (state.route === '/alertes') await loadDeliveries({ skeleton: false, silent: true });
+        if (state.route === '/' || state.route === '/recherches') renderRoute();
+        if (state.route === '/notifications') await loadDeliveries({ skeleton: false, silent: true });
       } catch (error) {
         if (error.code !== 'AUTH_REQUIRED') console.warn('[sync]', error.message);
       }

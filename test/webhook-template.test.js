@@ -59,12 +59,12 @@ test('clickable link variable opens the Vinted listing', () => {
 test('webhook exposes the ZNK COP site link and a second button', () => {
   const template = validateWebhookTemplate({
     ...DEFAULT_WEBHOOK_TEMPLATE,
-    content: '➡️ {site_cliquable}',
+    content: '➡️ {site}\n{site_cliquable}',
   });
   const rendered = renderWebhookTemplate(template, job);
   assert.match(rendered.values.site, /^https?:\/\//);
   assert.equal(rendered.values.site_cliquable, `[Ouvrir ZNK COP](${rendered.values.site})`);
-  assert.match(rendered.content, /\[Ouvrir ZNK COP\]\(https?:\/\//);
+  assert.equal(rendered.content, `➡️ ${rendered.values.site}\n[Ouvrir ZNK COP](${rendered.values.site})`);
   assert.equal(rendered.siteButton, 'Ouvrir ZNK COP');
 
   const message = buildItemMessage(job, template);
@@ -97,7 +97,7 @@ test('webhook embed honors custom content, footer, button and image toggle', () 
     author: '{marque}',
     title: '{titre}',
     description: '{taille} · {etat}',
-    footer: 'ZNK COP · {surveillance}',
+    footer: 'ZNK COP · {recherche}',
     button: 'Ouvrir',
     color: '#112233',
     showImage: false,
@@ -117,4 +117,13 @@ test('template values format prices and derive the domain', () => {
   assert.match(values.prix_total, /49,89/);
   assert.equal(values.domaine, 'www.vinted.fr');
   assert.equal(values.id, '123');
+});
+
+test('legacy {surveillance} templates keep working', () => {
+  const template = validateWebhookTemplate({
+    ...DEFAULT_WEBHOOK_TEMPLATE,
+    footer: 'ZNK COP · {surveillance}',
+  });
+  const rendered = renderWebhookTemplate(template, job);
+  assert.equal(rendered.footer, 'ZNK COP · Nike — taille M');
 });

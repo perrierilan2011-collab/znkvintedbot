@@ -3,11 +3,11 @@ import { config } from './config.js';
 
 export const DEFAULT_WEBHOOK_TEMPLATE = Object.freeze({
   content: '',
-  author: 'Nouvelle annonce · {surveillance}',
+  author: 'Nouvelle annonce · {recherche}',
   title: '{titre}',
   description:
     'Marque · {marque}\nTaille · {taille}\nÉtat · {etat}\nPrix · {prix}\nProtection comprise · {prix_total}',
-  footer: 'ZNK COP · Radar Vinted',
+  footer: 'ZNK COP · Recherche Vinted',
   button: "Voir l'annonce",
   siteButton: 'Ouvrir ZNK COP',
   color: '#8b5cf6',
@@ -27,13 +27,16 @@ export const WEBHOOK_VARIABLES = Object.freeze([
   { key: 'site', label: 'URL du site ZNK COP' },
   { key: 'site_cliquable', label: 'Lien cliquable « Ouvrir ZNK COP » (texte)' },
   { key: 'image', label: 'URL de l’image' },
-  { key: 'surveillance', label: 'Nom de la surveillance' },
+  { key: 'recherche', label: 'Nom de la recherche' },
   { key: 'domaine', label: 'Domaine Vinted' },
   { key: 'id', label: 'Identifiant Vinted' },
-  { key: 'date', label: 'Date de l’alerte' },
+  { key: 'date', label: 'Date de la notification' },
 ]);
 
-const VARIABLE_KEYS = new Set(WEBHOOK_VARIABLES.map((variable) => variable.key));
+const VARIABLE_KEYS = new Set([
+  ...WEBHOOK_VARIABLES.map((variable) => variable.key),
+  'surveillance',
+]);
 const TEMPLATE_FIELDS = ['content', 'author', 'title', 'description', 'footer', 'button', 'siteButton'];
 const FIELD_LIMITS = {
   content: 500,
@@ -100,6 +103,7 @@ export function sampleTemplateValues() {
     site: config.publicUrl,
     site_cliquable: `[Ouvrir ZNK COP](${config.publicUrl})`,
     image: 'https://images1.vinted.net/sample.webp',
+    recherche: 'Nike — taille M',
     surveillance: 'Nike — taille M',
     domaine: 'www.vinted.fr',
     id: '123456',
@@ -134,6 +138,7 @@ export function templateValuesForJob(job, now = new Date()) {
     site: config.publicUrl,
     site_cliquable: `[Ouvrir ZNK COP](${config.publicUrl})`,
     image: job.image_url || '',
+    recherche: job.monitor_name || '',
     surveillance: job.monitor_name || '',
     domaine: domain,
     id: job.vinted_id || '',

@@ -18,8 +18,8 @@ export const toastStack = $('#toast-stack');
 export const ROUTES = {
   '/': { key: 'overview', label: "Vue d'ensemble", title: "Vue d'ensemble" },
   '/annonces': { key: 'listings', label: 'Annonces', title: 'Annonces captées' },
-  '/surveillances': { key: 'monitors', label: 'Surveillances', title: 'Surveillances' },
-  '/alertes': { key: 'alertes', label: 'Alertes', title: 'Alertes Discord' },
+  '/recherches': { key: 'monitors', label: 'Recherches', title: 'Recherches' },
+  '/notifications': { key: 'notifications', label: 'Notifications', title: 'Notifications Discord' },
   '/admin': { key: 'admin', label: 'Panel admin', title: 'Panel administrateur' },
 };
 
@@ -70,7 +70,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.7.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.8.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -348,7 +348,7 @@ export function emptyState({ icon = 'radar', title, copy, action = '', secondary
 
 export function itemCard(item, { compact = false, arriving = false } = {}) {
   const title = item.title || t('Annonce Vinted');
-  const monitorName = item.monitor?.name || t('Surveillance');
+  const monitorName = item.monitor?.name || t('Recherche');
   const meta = [];
   if (item.brand) meta.push(item.brand);
   if (item.size) meta.push(getLanguage() === 'en' ? `Size ${item.size}` : `Taille ${item.size}`);
@@ -470,8 +470,8 @@ export function applyAuthMode(auth = state.auth) {
     const english = getLanguage() === 'en';
     lede.textContent = oauth
       ? english
-        ? 'Connect your Discord account to get back to your Vinted radar, alerts and VIP status.'
-        : 'Connectez votre compte Discord pour retrouver votre radar Vinted, vos alertes et votre statut VIP.'
+        ? 'Connect your Discord account to get back to your Vinted searches, notifications and VIP status.'
+        : 'Connectez votre compte Discord pour retrouver vos recherches Vinted, vos notifications et votre statut VIP.'
       : english
         ? 'Discord sign-in is not configured on this server. Access stays locked until an administrator configures it.'
         : "La connexion Discord n'est pas configurée sur ce serveur. L'accès reste verrouillé jusqu'à la configuration par un administrateur.";
@@ -499,8 +499,14 @@ export function hideBoot() {
   setTimeout(() => boot.remove(), 380);
 }
 
+const LEGACY_ROUTES = {
+  '/surveillances': '/recherches',
+  '/alertes': '/notifications',
+};
+
 export function routeInfo() {
-  const path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  const requested = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+  const path = LEGACY_ROUTES[requested] || requested;
   return { path: ROUTES[path] ? path : '/', ...(ROUTES[path] || ROUTES['/']) };
 }
 

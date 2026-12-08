@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#08070a" />
     <meta
       name="description"
-      content="ZNK COP — your Vinted radar. Monitor your searches and get every new listing on Discord."
+      content="ZNK COP — your Vinted searches. Get every new listing on Discord."
     />
-    <title>ZNK COP — Vinted radar</title>
+    <title>ZNK COP — Vinted search</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308070a'/%3E%3Cpath d='M15 17h12v5H21v20h6v5H15V17Zm22 0h12v30H37v-5h6V22h-6v-5Z' fill='%23a78bfa'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/styles.css?v=1.7.0" />
+    <link rel="stylesheet" href="/styles.css?v=1.8.0" />
   </head>
   <body>
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -70,7 +70,7 @@
     <div class="boot-screen" id="boot-screen" aria-live="polite">
       <div class="boot-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></div>
       <div class="boot-line"><span></span></div>
-      <p>Initialisation du radar</p>
+      <p>Initialisation de ZNK COP</p>
     </div>
 
     <section class="auth-screen" id="auth-screen" hidden>
@@ -81,7 +81,7 @@
             <div class="eyebrow"><span class="eyebrow-line"></span>Accès privé</div>
             <h1>Le bon article.<br /><span>Avant tout le monde.</span></h1>
             <p class="auth-lede" id="auth-lede">
-              Connectez votre compte Discord pour retrouver votre radar Vinted et vos alertes.
+              Connectez votre compte Discord pour retrouver vos recherches Vinted et vos notifications.
             </p>
             <button type="button" class="btn btn-discord btn-full" id="discord-login" hidden>
               <svg class="icon"><use href="#i-discord"></use></svg>
@@ -95,7 +95,7 @@
           </div>
           <p class="auth-footnote">
             <svg class="icon"><use href="#i-shield"></use></svg>
-            Accès réservé. Sessions chiffrées, surveillances privées.
+            Accès réservé. Sessions chiffrées, recherches privées.
           </p>
         </div>
         <div class="auth-visual" aria-hidden="true">
@@ -116,7 +116,7 @@
           </div>
           <div class="auth-card-float auth-card-float-b">
             <span class="live-dot"></span>
-            <span>3 sources scannées</span>
+            <span>3 recherches scannées</span>
           </div>
           <div class="auth-visual-caption">
             <span class="mono">VINTED / LIVE FEED</span>
@@ -139,7 +139,7 @@
         </div>
         <div class="workspace-chip">
           <span class="workspace-chip-dot"></span>
-          <span>Espace de veille</span>
+          <span>Espace de recherche</span>
           <span class="workspace-chip-tag">LIVE</span>
         </div>
         <nav class="sidebar-nav" aria-label="Navigation principale">
@@ -153,14 +153,14 @@
             <span>Annonces</span>
             <span class="nav-count" id="nav-listings-count">0</span>
           </a>
-          <a class="nav-item" href="/surveillances" data-nav="monitors">
+          <a class="nav-item" href="/recherches" data-nav="monitors">
             <svg class="icon"><use href="#i-radar"></use></svg>
-            <span>Surveillances</span>
+            <span>Recherches</span>
             <span class="nav-count" id="nav-monitors-count">0</span>
           </a>
-          <a class="nav-item" href="/alertes" data-nav="alerts">
+          <a class="nav-item" href="/notifications" data-nav="alerts">
             <svg class="icon"><use href="#i-bell"></use></svg>
-            <span>Alertes</span>
+            <span>Notifications</span>
             <span class="nav-alert-dot" id="nav-alerts-dot" hidden></span>
           </a>
           <a class="nav-item" href="/admin" data-nav="admin" id="nav-admin" hidden>
@@ -178,10 +178,10 @@
           <div class="system-card">
             <div class="system-card-head">
               <span class="status-dot" id="system-status-dot"></span>
-              <span id="system-status-label">Radar en veille</span>
+              <span id="system-status-label">Aucune recherche active</span>
               <span class="system-pulse" id="system-pulse"></span>
             </div>
-            <p class="system-card-copy" id="system-card-copy">Ajoutez une première source pour commencer.</p>
+            <p class="system-card-copy" id="system-card-copy">Ajoutez une première recherche pour commencer.</p>
             <div class="system-meta">
               <span>Dernier scan</span>
               <span id="last-scan-value">—</span>
@@ -198,7 +198,7 @@
             </button>
           </div>
           <div class="sidebar-version">
-            <span>ZNK COP <span id="app-version">v1.7.0</span></span>
+            <span>ZNK COP <span id="app-version">v1.8.0</span></span>
             <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
           </div>
         </div>
@@ -239,13 +239,13 @@
         <main id="main-content" class="main-content" tabindex="-1">
           <div class="initial-loader">
             <span class="loader-ring"></span>
-            <p>Chargement du radar…</p>
+            <p>Chargement des recherches…</p>
           </div>
         </main>
         <footer class="app-footer">
-          <span>ZNK COP — radar Vinted indépendant</span>
+          <span>ZNK COP — recherche Vinted indépendante</span>
           <span class="footer-separator"></span>
-          <span>Surveillance en continu</span>
+          <span>Analyse en continu</span>
         </footer>
       </div>
     </div>
@@ -258,9 +258,9 @@
         <input type="hidden" id="monitor-source" />
         <div class="modal-head">
           <div>
-            <div class="eyebrow"><span class="eyebrow-line"></span><span id="monitor-dialog-eyebrow">Nouvelle source</span></div>
-            <h2 id="monitor-dialog-title">Ajouter une surveillance</h2>
-            <p id="monitor-dialog-subtitle">Collez un lien Vinted. Le radar s'occupe du reste.</p>
+            <div class="eyebrow"><span class="eyebrow-line"></span><span id="monitor-dialog-eyebrow">Nouvelle recherche</span></div>
+            <h2 id="monitor-dialog-title">Ajouter une recherche</h2>
+            <p id="monitor-dialog-subtitle">Collez un lien Vinted. ZNK COP s'occupe du reste.</p>
           </div>
           <button type="button" class="icon-btn modal-close" data-close-dialog="monitor-dialog" aria-label="Fermer">
             <svg class="icon"><use href="#i-x"></use></svg>
@@ -270,7 +270,7 @@
           <div class="form-main">
             <div class="form-field">
               <div class="field-label-row">
-                <label class="field-label" for="monitor-url">Liens Vinted à surveiller</label>
+                <label class="field-label" for="monitor-url">Liens Vinted à analyser</label>
                 <span class="vip-chip" id="multi-link-vip" hidden>VIP</span>
               </div>
               <div class="link-inputs" id="monitor-links">
@@ -301,13 +301,13 @@
                 <span>Recherche, dressing ou marque Vinted</span>
               </div>
               <p class="field-hint" id="multi-link-hint">
-                Regroupez plusieurs recherches dans une seule surveillance. Les liens supplémentaires sont réservés aux comptes VIP.
+                Regroupez plusieurs liens dans une seule recherche. Les liens supplémentaires sont réservés aux comptes VIP.
               </p>
             </div>
 
             <div class="form-grid-2">
               <div class="form-field">
-                <label class="field-label" for="monitor-name">Nom de la surveillance</label>
+                <label class="field-label" for="monitor-name">Nom de la recherche</label>
                 <div class="text-field">
                   <input id="monitor-name" name="name" type="text" maxlength="80" autocomplete="off" placeholder="Ex. Nike — taille M" />
                 </div>
@@ -349,7 +349,7 @@
               <label class="switch public-monitor-switch">
                 <input type="checkbox" id="monitor-public" />
                 <span class="switch-track"><span></span></span>
-                <span class="switch-label">Surveillance publique</span>
+                <span class="switch-label">Recherche publique</span>
               </label>
               <p class="field-hint">
                 Visible par tous les membres connectés. Seuls l'administrateur et le propriétaire peuvent la modifier, la mettre en pause ou la supprimer.
@@ -359,7 +359,7 @@
             <div class="form-section">
               <div class="form-section-head">
                 <div>
-                  <h3>Alertes Discord</h3>
+                  <h3>Notifications Discord</h3>
                   <p>Chaque nouvelle annonce peut partir automatiquement sur Discord.</p>
                 </div>
                 <label class="switch">
@@ -372,7 +372,7 @@
                 <div class="discord-banner-icon"><svg class="icon"><use href="#i-message"></use></svg></div>
                 <div>
                   <strong>Salon Discord déjà connecté</strong>
-                  <p>Cette source a été créée via <code>/znk add</code>.<span> Les alertes partent dans le salon configuré.</span></p>
+                  <p>Cette recherche a été créée via <code>/znk add</code>.<span> Les notifications partent dans le salon configuré.</span></p>
                 </div>
               </div>
               <div class="form-field">
@@ -403,7 +403,7 @@
                   <span class="discord-preview-time">Aujourd'hui</span>
                 </div>
                 <div class="discord-preview-embed">
-                  <span class="preview-author">Nouvelle annonce · votre surveillance</span>
+                  <span class="preview-author">Nouvelle annonce · votre recherche</span>
                   <strong>Le titre de l'annonce apparaîtra ici</strong>
                   <p>Marque · Taille · État<br />Prix · 25,00 €</p>
                   <span class="preview-button">Voir l'annonce <svg class="icon"><use href="#i-arrow-up-right"></use></svg></span>
@@ -473,7 +473,7 @@
             <div class="form-side-card">
               <span class="form-side-index">01</span>
               <h4>Le scan initial</h4>
-              <p>Les annonces déjà en ligne servent de point de départ. Vous ne recevez pas 90 alertes d'un coup.</p>
+              <p>Les annonces déjà en ligne servent de point de départ. Vous ne recevez pas 90 notifications d'un coup.</p>
             </div>
             <div class="form-side-card">
               <span class="form-side-index">02</span>
@@ -483,7 +483,7 @@
             <div class="form-side-card">
               <span class="form-side-index">03</span>
               <h4>Sans doublons</h4>
-              <p>Chaque annonce est mémorisée par son identifiant Vinted. Aucune alerte en double.</p>
+              <p>Chaque annonce est mémorisée par son identifiant Vinted. Aucune notification en double.</p>
             </div>
             <button type="button" class="form-side-help" data-action="open-guide">
               <svg class="icon"><use href="#i-help"></use></svg>
@@ -494,7 +494,7 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close-dialog="monitor-dialog">Annuler</button>
           <button type="submit" class="btn btn-primary" id="monitor-submit">
-            <span id="monitor-submit-label">Lancer la surveillance</span>
+            <span id="monitor-submit-label">Lancer la recherche</span>
             <svg class="icon"><use href="#i-arrow-right"></use></svg>
           </button>
         </div>
@@ -505,8 +505,8 @@
       <div class="modal-head">
         <div>
           <div class="eyebrow"><span class="eyebrow-line"></span>Confirmation</div>
-          <h2 id="confirm-title">Supprimer cette surveillance ?</h2>
-          <p id="confirm-copy">Cette action est définitive. Les annonces déjà captées seront retirées du radar.</p>
+          <h2 id="confirm-title">Supprimer cette recherche ?</h2>
+          <p id="confirm-copy">Cette action est définitive. Les annonces déjà captées seront retirées des recherches.</p>
         </div>
         <button type="button" class="icon-btn modal-close" data-close-dialog="confirm-dialog" aria-label="Fermer">
           <svg class="icon"><use href="#i-x"></use></svg>
@@ -555,7 +555,7 @@
         <div>
           <div class="eyebrow"><span class="eyebrow-line"></span>Guide de démarrage</div>
           <h2>Trois étapes. Zéro friction.</h2>
-          <p>Un radar prêt à traquer les bonnes affaires pendant que vous vaquez à vos occupations.</p>
+          <p>Un espace prêt à traquer les bonnes affaires pendant que vous vaquez à vos occupations.</p>
         </div>
         <button type="button" class="icon-btn modal-close" data-close-dialog="guide-dialog" aria-label="Fermer">
           <svg class="icon"><use href="#i-x"></use></svg>
@@ -574,13 +574,13 @@
           <span class="guide-num">02</span>
           <div>
             <h3>Créez votre webhook Discord</h3>
-            <p>Dans Discord : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook. Copiez l'URL du webhook, puis collez-la dans la surveillance.</p>
+            <p>Dans Discord : Paramètres du salon → Intégrations → Webhooks → Nouveau webhook. Copiez l'URL du webhook, puis collez-la dans la recherche.</p>
           </div>
         </div>
         <div class="guide-step">
           <span class="guide-num">03</span>
           <div>
-            <h3>Laissez le radar travailler</h3>
+            <h3>Laissez ZNK COP travailler</h3>
             <p>La première analyse crée la référence. Ensuite, chaque nouvelle annonce est affichée ici et envoyée sur Discord avec sa photo, son prix et un bouton direct.</p>
           </div>
         </div>
@@ -594,10 +594,10 @@
           Aide Discord
           <svg class="icon"><use href="#i-external"></use></svg>
         </a>
-        <button type="button" class="btn btn-primary" data-action="add-monitor">Nouvelle surveillance</button>
+        <button type="button" class="btn btn-primary" data-action="add-monitor">Nouvelle recherche</button>
       </div>
     </dialog>
 
-    <script type="module" src="/app.js?v=1.7.0"></script>
+    <script type="module" src="/app.js?v=1.8.0"></script>
   </body>
 </html>

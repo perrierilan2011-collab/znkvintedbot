@@ -15,7 +15,7 @@ function createMonitor(id, ownerId, links) {
   return db.createMonitor({
     id,
     ownerId,
-    name: `Surveillance ${id}`,
+    name: `Recherche ${id}`,
     url: links[0].url,
     normalizedUrl: links[0].url,
     domain: links[0].domain,
@@ -76,8 +76,8 @@ test('accounts, VIP status, feature flags and webhook template persist in SQLite
     initDatabase(directory);
     const user = db.upsertUser({
       id: '12345678901234567',
-      username: 'radar_user',
-      globalName: 'Radar User',
+      username: 'searcher_user',
+      globalName: 'Searcher User',
       isAdmin: false,
     });
     assert.equal(user.is_vip, 0);
@@ -87,7 +87,7 @@ test('accounts, VIP status, feature flags and webhook template persist in SQLite
     assert.equal(vip.is_vip, 1);
     assert.ok(vip.vip_since);
     assert.equal(db.countVipUsers(), 1);
-    assert.equal(db.listUsers({ search: 'radar' }).length, 1);
+    assert.equal(db.listUsers({ search: 'searcher' }).length, 1);
     assert.equal(db.listUsers({ search: 'aucun' }).length, 0);
 
     assert.equal(db.getFeatureFlags().interval_5, true);
@@ -142,7 +142,7 @@ test('monitor, item and activity queries are scoped to their owner', () => {
     assert.equal(db.getDeliveries(10, 'owner-a').length, 0);
     assert.equal(db.getStats(EPOCH, 'owner-a').totalItems, 1);
     assert.equal(db.listMonitorsWithCounts(EPOCH, 'owner-b')[0].id, 'second');
-    assert.equal(db.getItems({ ownerId: 'owner-a' }).rows[0].monitor_name, 'Surveillance first');
+    assert.equal(db.getItems({ ownerId: 'owner-a' }).rows[0].monitor_name, 'Recherche first');
   } finally {
     closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });
@@ -173,7 +173,7 @@ test('state snapshot round-trips accounts, links, flags and settings', () => {
       scopes: 'identify guilds.join',
     });
     db.setFeatureVipOnly('interval_300', true);
-    db.setWebhookTemplate({ ...db.getWebhookTemplate(), content: 'Alerte {titre}' });
+    db.setWebhookTemplate({ ...db.getWebhookTemplate(), content: 'Notification {titre}' });
     assert.equal(db.hasLocalState(), true);
 
     const state = db.exportState();
@@ -194,7 +194,7 @@ test('state snapshot round-trips accounts, links, flags and settings', () => {
     assert.equal(db.getUserOAuth('12345678901234567').oauth_access_token, 'encrypted-access');
     assert.equal(db.getUserOAuth('12345678901234567').oauth_scopes, 'identify guilds.join');
     assert.equal(db.getFeatureFlags().interval_300, true);
-    assert.equal(db.getWebhookTemplate().content, 'Alerte {titre}');
+    assert.equal(db.getWebhookTemplate().content, 'Notification {titre}');
     assert.equal(db.hasLocalState(), true);
   } finally {
     closeDatabase();
