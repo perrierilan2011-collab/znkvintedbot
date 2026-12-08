@@ -1,7 +1,7 @@
 import { config } from './config.js';
 
 export const MAX_RANK_MONITORS = 10000;
-export const MAX_RANK_LINKS = 30;
+export const MAX_RANK_LINKS = 100;
 
 const FEATURE_DEFINITIONS = [
   {

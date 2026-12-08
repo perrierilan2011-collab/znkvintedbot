@@ -1796,7 +1796,7 @@ async function saveRankLimits(event) {
   const button = $('#rank-limits-save');
   const limits = {};
   const maxMonitors = Number(state.admin?.rankLimitsBounds?.maxMonitors) || 10000;
-  const maxLinks = Number(state.admin?.rankLimitsBounds?.maxLinks) || 30;
+  const maxLinks = Number(state.admin?.rankLimitsBounds?.maxLinks) || 100;
   for (const rank of ['free', 'vip', 'admin']) {
     const monitors = Number(form.querySelector(`[data-rank="${rank}"][data-field="monitors"]`)?.value);
     const links = Number(form.querySelector(`[data-rank="${rank}"][data-field="links"]`)?.value);

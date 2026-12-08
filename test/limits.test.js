@@ -86,10 +86,11 @@ test('rank quotas saved from the admin panel are persisted and enforced', () => 
     const saved = db.setRankLimits({
       free: { monitors: 2, links: 2 },
       vip: { monitors: 12, links: 4 },
-      admin: { monitors: 30, links: 30 },
+      admin: { monitors: 30, links: 100 },
     });
     assert.deepEqual(saved.free, { monitors: 2, links: 2 });
     assert.deepEqual(saved.vip, { monitors: 12, links: 4 });
+    assert.equal(saved.admin.links, 100);
     assert.deepEqual(db.getRankLimits(), saved);
     assert.equal(db.getFeatureFlags().multiple_links, 'free');
 
@@ -114,7 +115,30 @@ test('rank quotas saved from the admin panel are persisted and enforced', () => 
 
     const clamped = normalizeRankLimits({ vip: { monitors: '999999', links: '999' } });
     assert.equal(clamped.vip.monitors, 10000);
-    assert.equal(clamped.vip.links, 30);
+    assert.equal(clamped.vip.links, 100);
+
+    const adminActor = { id: 'admin-1', isVip: false, isAdmin: true };
+    const hundred = engine.createMonitor(
+      {
+        name: 'Admin 100 URLs',
+        urls: Array.from({ length: 100 }, (_, index) => url(`admin-bulk-${index}`)),
+        notify: false,
+      },
+      { actor: adminActor, trigger: false },
+    );
+    assert.equal(hundred.links.length, 100);
+    assert.throws(
+      () =>
+        engine.createMonitor(
+          {
+            name: 'Admin 101 URLs',
+            urls: Array.from({ length: 101 }, (_, index) => url(`admin-over-${index}`)),
+            notify: false,
+          },
+          { actor: adminActor, trigger: false },
+        ),
+      /100 liens/,
+    );
   } finally {
     closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });

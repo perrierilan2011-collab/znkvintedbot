@@ -1384,7 +1384,7 @@ export function renderAdminPage() {
                     </label>
                     <label class="rank-limit-field">
                       <span>${t('URLs / recherche')}</span>
-                      <input type="number" min="1" max="${esc(String(admin.rankLimitsBounds?.maxLinks || 30))}" step="1" inputmode="numeric" data-rank="${rank}" data-field="links" value="${esc(String(limits.links ?? ''))}" />
+                      <input type="number" min="1" max="${esc(String(admin.rankLimitsBounds?.maxLinks || 100))}" step="1" inputmode="numeric" data-rank="${rank}" data-field="links" value="${esc(String(limits.links ?? ''))}" />
                     </label>
                   </div>
                 `;

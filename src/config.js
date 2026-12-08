@@ -73,13 +73,13 @@ export const MAX_SCAN_INTERVAL_SECONDS = 3600;
 export const SCAN_INTERVAL_PRESETS = Object.freeze([5, 60, 120, 300, 900, 1800]);
 export const ALLOWED_INTERVALS = SCAN_INTERVAL_PRESETS;
 
-const maxMonitorLinks = integer(process.env.MAX_MONITOR_LINKS, 10, 1, 30);
+const maxMonitorLinks = integer(process.env.MAX_MONITOR_LINKS, 10, 1, 100);
 const freeMaxMonitors = integer(process.env.FREE_MAX_MONITORS, 5, 1, 10000);
 const vipMaxMonitors = integer(process.env.VIP_MAX_MONITORS, 50, 1, 10000);
 const adminMaxMonitors = integer(process.env.ADMIN_MAX_MONITORS, 1000, 1, 10000);
-const freeMaxMonitorLinks = integer(process.env.FREE_MAX_MONITOR_LINKS, 1, 1, 30);
-const vipMaxMonitorLinks = integer(process.env.VIP_MAX_MONITOR_LINKS, maxMonitorLinks, 1, 30);
-const adminMaxMonitorLinks = integer(process.env.ADMIN_MAX_MONITOR_LINKS, maxMonitorLinks, 1, 30);
+const freeMaxMonitorLinks = integer(process.env.FREE_MAX_MONITOR_LINKS, 1, 1, 100);
+const vipMaxMonitorLinks = integer(process.env.VIP_MAX_MONITOR_LINKS, maxMonitorLinks, 1, 100);
+const adminMaxMonitorLinks = integer(process.env.ADMIN_MAX_MONITOR_LINKS, 100, 1, 100);
 
 export const config = {
   rootDir,
@@ -120,5 +120,5 @@ export const config = {
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.14.0',
+  version: '1.14.1',
 };

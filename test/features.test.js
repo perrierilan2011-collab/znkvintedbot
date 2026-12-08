@@ -72,7 +72,7 @@ test('VIP and admin accounts bypass VIP-only flags', () => {
     assert.equal(access.multipleLinks, true);
     assert.equal(access.isVip, actor.isVip);
     assert.equal(access.isAdmin, actor.isAdmin);
-    assert.equal(access.limits.maxMonitorLinks, 10);
+    assert.equal(access.limits.maxMonitorLinks, actor.isAdmin ? 100 : 10);
     assert.equal(access.limits.maxMonitors, actor.isAdmin ? 1000 : 50);
   }
 });
