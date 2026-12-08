@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { closeDatabase, db, initDatabase } from '../src/db.js';
 
 const EPOCH = '1970-01-01T00:00:00.000Z';
@@ -186,7 +187,11 @@ test('public monitors are readable by other accounts while private ones stay sco
     assert.deepEqual(publicMonitorView.rows.map((row) => row.title).sort(), ['Nike Air Max', 'Nike tee']);
 
     const monitors = db.listMonitorsWithCounts(EPOCH, 'owner-other');
-    assert.deepEqual(monitors.map((monitor) => monitor.id).sort(), ['monitor-private', 'monitor-public']);
+    assert.deepEqual(monitors.map((monitor) => monitor.id), ['monitor-private']);
+
+    const catalog = db.listPublicMonitorsWithCounts(EPOCH, 'owner-other');
+    assert.deepEqual(catalog.map((monitor) => monitor.id), ['monitor-public']);
+    assert.equal(catalog[0].copy_id, null);
 
     db.updateMonitor(publicMonitor.id, { isPublic: false });
     const after = db.getItems({ ownerId: 'owner-other' });
@@ -252,6 +257,141 @@ test('database age limit only queues recent listings', () => {
     });
     assert.equal(onlyNew[0].notificationStatus, 'queued');
     assert.equal(db.getDeliveries(10).length, 2);
+  } finally {
+    closeDatabase();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('different accounts can follow the same Vinted URL and public copies are tracked', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-copy-test-'));
+  try {
+    initDatabase(directory);
+    const sharedUrl = 'https://www.vinted.fr/catalog?search_text=shared&order=newest';
+    const publicMonitor = db.createMonitor({
+      id: 'public-shared',
+      ownerId: 'admin-1',
+      name: 'Partagée',
+      url: sharedUrl,
+      normalizedUrl: sharedUrl,
+      domain: 'www.vinted.fr',
+      intervalSeconds: 300,
+      isPublic: true,
+      filters: {},
+    });
+    const personalMonitor = db.createMonitor({
+      id: 'personal-shared',
+      ownerId: 'member-1',
+      name: 'Ma recherche',
+      url: sharedUrl,
+      normalizedUrl: sharedUrl,
+      domain: 'www.vinted.fr',
+      intervalSeconds: 300,
+      copiedFromId: publicMonitor.id,
+      filters: {},
+    });
+
+    assert.equal(db.findMonitorByUrl(sharedUrl, 'member-1').id, personalMonitor.id);
+    assert.equal(db.findMonitorByUrl(sharedUrl, 'admin-1').id, publicMonitor.id);
+    assert.equal(db.findCopyMonitor('member-1', publicMonitor.id).id, personalMonitor.id);
+
+    const catalog = db.listPublicMonitorsWithCounts(EPOCH, 'member-1');
+    assert.equal(catalog.length, 1);
+    assert.equal(catalog[0].id, publicMonitor.id);
+    assert.equal(catalog[0].copy_id, personalMonitor.id);
+    assert.equal(db.getMonitor(personalMonitor.id).copied_from_id, publicMonitor.id);
+  } finally {
+    closeDatabase();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('an older SQLite database is migrated to per-owner Vinted URL uniqueness', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-migration-test-'));
+  const file = path.join(directory, 'znk-cop.sqlite');
+  const legacy = new DatabaseSync(file);
+  try {
+    legacy.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE monitors (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        normalized_url TEXT NOT NULL UNIQUE,
+        domain TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        interval_seconds INTEGER NOT NULL DEFAULT 120,
+        webhook_url TEXT,
+        discord_channel_id TEXT,
+        notify INTEGER NOT NULL DEFAULT 1,
+        max_age_hours INTEGER NOT NULL DEFAULT 0,
+        filters_json TEXT NOT NULL DEFAULT '{}',
+        is_public INTEGER NOT NULL DEFAULT 0,
+        source TEXT NOT NULL DEFAULT 'dashboard',
+        initial_sync_done INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_checked_at TEXT,
+        last_success_at TEXT,
+        last_error TEXT,
+        last_duration_ms INTEGER,
+        consecutive_failures INTEGER NOT NULL DEFAULT 0,
+        next_check_at TEXT NOT NULL,
+        last_item_at TEXT
+      );
+      CREATE TABLE monitor_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        monitor_id TEXT NOT NULL REFERENCES monitors(id) ON DELETE CASCADE,
+        url TEXT NOT NULL,
+        normalized_url TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX idx_monitor_links_normalized ON monitor_links(normalized_url);
+      INSERT INTO monitors (
+        id, owner_id, name, url, normalized_url, domain, interval_seconds, is_public,
+        created_at, updated_at, next_check_at
+      ) VALUES (
+        'legacy-monitor', 'admin-1', 'Ancienne recherche',
+        'https://www.vinted.fr/catalog?search_text=legacy&order=newest',
+        'https://www.vinted.fr/catalog?search_text=legacy&order=newest',
+        'www.vinted.fr', 300, 1, '2026-01-01T00:00:00.000Z',
+        '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'
+      );
+      INSERT INTO monitor_links (monitor_id, url, normalized_url, domain, created_at)
+      VALUES (
+        'legacy-monitor',
+        'https://www.vinted.fr/catalog?search_text=legacy&order=newest',
+        'https://www.vinted.fr/catalog?search_text=legacy&order=newest',
+        'www.vinted.fr', '2026-01-01T00:00:00.000Z'
+      );
+    `);
+  } finally {
+    legacy.close();
+  }
+
+  try {
+    initDatabase(directory);
+    const migrated = db.getMonitor('legacy-monitor');
+    assert.ok(migrated);
+    assert.equal(migrated.owner_id, 'admin-1');
+    assert.equal(migrated.links.length, 1);
+
+    const sharedUrl = 'https://www.vinted.fr/catalog?search_text=legacy&order=newest';
+    const copy = db.createMonitor({
+      id: 'member-copy',
+      ownerId: 'member-1',
+      name: 'Copie membre',
+      url: sharedUrl,
+      normalizedUrl: sharedUrl,
+      domain: 'www.vinted.fr',
+      intervalSeconds: 300,
+      copiedFromId: 'legacy-monitor',
+      filters: {},
+    });
+    assert.equal(copy.copied_from_id, 'legacy-monitor');
+    assert.equal(db.getMonitor('legacy-monitor').links.length, 1);
   } finally {
     closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });

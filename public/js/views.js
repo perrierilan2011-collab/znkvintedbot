@@ -655,6 +655,7 @@ function monitorCard(monitor) {
             <h3 data-i18n-skip>${esc(monitor.name)}</h3>
             ${statusPill(monitor)}
             ${monitor.isPublic ? '<span class="pill pill-accent public-monitor-pill">Public</span>' : ''}
+            ${monitor.copiedFromId ? `<span class="pill pill-green public-favorite-pill">${ICON('heart')} ${t('Favori')}</span>` : ''}
           </div>
           <a class="monitor-url" href="${esc(monitor.url)}" target="_blank" rel="noopener noreferrer" title="${esc(monitor.url)}" data-i18n-skip>
             ${ICON('link')} ${esc(monitorPath(monitor.url))}
@@ -761,6 +762,149 @@ export function renderMonitorsPage() {
             })}
           </section>`
     }
+  `;
+}
+
+function publicSearchCard(monitor) {
+  const summary = filtersSummary(monitor.filters);
+  const copied = Boolean(monitor.copyId);
+  return `
+    <button class="public-search-card${copied ? ' is-favorite' : ''}" type="button" data-action="open-public-monitor" data-id="${esc(monitor.id)}">
+      <span class="public-search-head">
+        <span class="public-search-icon">${ICON('eye')}</span>
+        <span class="public-search-badges">
+          <span class="pill pill-accent">Publique</span>
+          ${copied ? `<span class="pill pill-green">${ICON('heart')} Dans mes recherches</span>` : ''}
+        </span>
+      </span>
+      <strong class="public-search-title" data-i18n-skip>${esc(monitor.name)}</strong>
+      <span class="public-search-url" data-i18n-skip>${ICON('link')} ${esc(monitorPath(monitor.url))}</span>
+      <span class="public-search-meta">
+        <span>${ICON('clock')} ${esc(formatInterval(monitor.intervalSeconds))}</span>
+        <span>${ICON('tag')} ${formatNumber(monitor.itemCount || 0)} ${t('annonces')}</span>
+        ${monitor.todayCount ? `<span class="public-search-today">${ICON('zap')} +${formatNumber(monitor.todayCount)} ${t("aujourd’hui")}</span>` : ''}
+      </span>
+      ${summary ? `<span class="public-search-filters">${ICON('sliders')} ${esc(summary)}</span>` : ''}
+      <span class="public-search-foot">
+        <span class="public-search-owner">${ICON('shield')} ${esc(monitor.ownerName || 'Administrateur')}</span>
+        <span class="public-search-open">${t('Ouvrir')} ${ICON('arrow-right')}</span>
+      </span>
+    </button>
+  `;
+}
+
+export function renderPublicPage() {
+  const monitors = state.overview?.publicMonitors || [];
+  const isAdmin = Boolean(state.auth.user?.isAdmin || state.access?.isAdmin);
+  const copiedCount = monitors.filter((monitor) => monitor.copyId).length;
+  const adminActions = isAdmin
+    ? `<div class="page-actions">
+        <button class="btn btn-ghost" type="button" data-action="open-admin">${ICON('sliders')}<span>${t('Gérer les publications')}</span></button>
+        <button class="btn btn-primary" type="button" data-action="add-public-monitor">${ICON('plus')}<span>${t('Publier une recherche')}</span></button>
+      </div>`
+    : '';
+
+  main.innerHTML = `
+    <div class="page-head">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-line"></span>${t('Catalogue partagé')} <span class="meta-separator"></span> ${eyebrowDate()}</div>
+        <h1>${t('Recherches publiques')}</h1>
+        <p>${t('Les recherches publiées par l’administrateur sont visibles par tous. Ouvrez-en une pour l’ajouter à vos recherches et la personnaliser.')}</p>
+      </div>
+      ${adminActions}
+    </div>
+    ${
+      monitors.length
+        ? `<div class="page-summary">
+            <span class="summary-item">${ICON('eye')}<strong>${formatNumber(monitors.length)}</strong> ${t(monitors.length === 1 ? 'recherche publique' : 'recherches publiques')}</span>
+            <span class="summary-divider"></span>
+            <span class="summary-item">${ICON('heart')}<strong>${formatNumber(copiedCount)}</strong> ${t('déjà dans vos recherches')}</span>
+            <span class="summary-spacer"></span>
+            <span class="summary-hint">${t('Cliquez sur une recherche pour voir tous les détails.')}</span>
+          </div>
+          <div class="public-search-grid">
+            ${monitors.map(publicSearchCard).join('')}
+          </div>`
+        : `<section class="panel">
+            ${emptyState({
+              icon: 'eye',
+              title: t('Aucune recherche publique pour le moment.'),
+              copy: t('L’administrateur peut publier une recherche depuis le panel admin. Elle apparaîtra ici pour tous les membres.'),
+              action: isAdmin
+                ? `<button class="btn btn-primary" type="button" data-action="add-public-monitor">${ICON('plus')}<span>${t('Publier une recherche')}</span></button>`
+                : '',
+            })}
+          </section>`
+    }
+  `;
+}
+
+export function renderPublicDetail(monitor) {
+  const links = monitor.links?.length ? monitor.links : [{ url: monitor.url }];
+  const summary = filtersSummary(monitor.filters);
+  const copied = Boolean(monitor.copyId);
+  return `
+    <div class="public-detail-hero">
+      <span class="public-detail-icon">${ICON('eye')}</span>
+      <div class="public-detail-hero-copy">
+        <div class="public-detail-badges">
+          ${statusPill(monitor)}
+          <span class="pill pill-accent">${t('Publique')}</span>
+          ${copied ? `<span class="pill pill-green">${ICON('heart')} ${t('Dans mes recherches')}</span>` : ''}
+        </div>
+        <strong data-i18n-skip>${esc(monitor.name)}</strong>
+        <span>${t('Publiée par')} ${esc(monitor.ownerName || t('Administrateur'))}</span>
+      </div>
+    </div>
+    <div class="public-detail-stats">
+      <div class="public-detail-stat">
+        <span>${ICON('clock')}</span>
+        <strong>${esc(formatInterval(monitor.intervalSeconds))}</strong>
+        <small>${t('Fréquence')}</small>
+      </div>
+      <div class="public-detail-stat">
+        <span>${ICON('tag')}</span>
+        <strong>${formatNumber(monitor.itemCount || 0)}</strong>
+        <small>${t('Annonces suivies')}</small>
+      </div>
+      <div class="public-detail-stat">
+        <span>${ICON('zap')}</span>
+        <strong>+${formatNumber(monitor.todayCount || 0)}</strong>
+        <small>${t("Aujourd’hui")}</small>
+      </div>
+      <div class="public-detail-stat">
+        <span>${ICON('layers')}</span>
+        <strong>${formatNumber(monitor.linkCount || links.length)}</strong>
+        <small>${t(links.length === 1 ? 'lien Vinted' : 'liens Vinted')}</small>
+      </div>
+    </div>
+    <div class="public-detail-section">
+      <h3>${t('Liens analysés')}</h3>
+      <div class="public-detail-links">
+        ${links
+          .map(
+            (link) => `<a class="public-detail-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" data-i18n-skip>
+              ${ICON('link')}
+              <span>${esc(monitorPath(link.url))}</span>
+              ${ICON('external')}
+            </a>`,
+          )
+          .join('')}
+      </div>
+    </div>
+    <div class="public-detail-section public-detail-two">
+      <div>
+        <h3>${t('Filtres')}</h3>
+        <p>${summary ? esc(summary) : t('Aucun filtre')}</p>
+      </div>
+      <div>
+        <h3>${t('Âge maximum')}</h3>
+        <p>${esc(ageLimitLabel(monitor.maxAgeHours) || t('Toutes les annonces'))}</p>
+      </div>
+    </div>
+    <p class="field-hint public-detail-note">
+      ${t('En ajoutant cette recherche, vous obtenez votre propre copie modifiable. Pensez à configurer votre webhook Discord pour recevoir les alertes.')}
+    </p>
   `;
 }
 
@@ -1384,6 +1528,7 @@ export function renderRoute() {
   if (route.key === 'overview') renderOverviewPage();
   else if (route.key === 'listings') renderListingsPage();
   else if (route.key === 'monitors') renderMonitorsPage();
+  else if (route.key === 'public') renderPublicPage();
   else if (route.key === 'notifications') renderAlertsPage();
   else if (route.key === 'admin') renderAdminPage();
   updateChrome();
@@ -1410,6 +1555,7 @@ export function updateChrome() {
       (target === 'overview' && route.key === 'overview') ||
         (target === 'listings' && route.key === 'listings') ||
         (target === 'monitors' && route.key === 'monitors') ||
+        (target === 'public' && route.key === 'public') ||
         (target === 'alerts' && route.key === 'notifications') ||
         (target === 'admin' && route.key === 'admin'),
     );
@@ -1421,6 +1567,8 @@ export function updateChrome() {
   if (listCount) listCount.textContent = formatCompact(stats?.totalItems || 0);
   const monitorCount = $('#nav-monitors-count');
   if (monitorCount) monitorCount.textContent = formatCompact(monitors.length);
+  const publicCount = $('#nav-public-count');
+  if (publicCount) publicCount.textContent = formatCompact(overview?.publicMonitors?.length || 0);
 
   const alertDot = $('#nav-alerts-dot');
   if (alertDot) alertDot.hidden = !(stats?.failedDeliveries > 0 || errors > 0);

@@ -36,6 +36,7 @@ import {
   facetSearch,
   renderAdminUsers,
   renderNewItemsBanner,
+  renderPublicDetail,
   renderRoute,
   renderTemplatePreview,
   serializeTemplateForm,
@@ -298,7 +299,7 @@ async function backgroundRefresh({ render = false, deliveries = false } = {}) {
   if (document.hidden) return;
   try {
     await loadOverviewData();
-    if (render && !dialogIsOpen() && !isEditableElement() && ['/', '/recherches'].includes(state.route)) {
+    if (render && !dialogIsOpen() && !isEditableElement() && ['/', '/recherches', '/publiques'].includes(state.route)) {
       renderRoute();
     }
     if (deliveries && !dialogIsOpen() && state.route === '/notifications') {
@@ -390,7 +391,7 @@ async function loadDeliveries({ skeleton = true, silent = false } = {}) {
 
 function navigate(path, { replace = false } = {}) {
   const clean = path.replace(/\/+$/, '') || '/';
-  if (!['/', '/annonces', '/recherches', '/notifications', '/admin'].includes(clean)) return;
+  if (!['/', '/annonces', '/recherches', '/publiques', '/notifications', '/admin'].includes(clean)) return;
   if (clean === '/admin' && !state.auth.user?.isAdmin && !state.access?.isAdmin) {
     toast({ type: 'error', title: 'Accès refusé', message: 'Le panel admin est réservé à l’administrateur.' });
     return;
@@ -699,6 +700,16 @@ async function handleAction(action, element) {
       if (guideDialog?.open) guideDialog.close();
       openMonitorDialog();
       break;
+    case 'add-public-monitor':
+      if (guideDialog?.open) guideDialog.close();
+      openMonitorDialog(null, { publish: true });
+      break;
+    case 'open-public-monitor':
+      openPublicMonitor(id);
+      break;
+    case 'copy-public-monitor':
+      await copyPublicMonitor(element);
+      break;
     case 'open-guide':
       if (!guideDialog.open) guideDialog.showModal();
       break;
@@ -914,6 +925,20 @@ async function togglePublicMonitor(input) {
       monitor && monitor.id === id ? { ...monitor, ...data.monitor } : monitor;
     if (state.overview?.monitors) state.overview.monitors = state.overview.monitors.map(apply);
     state.monitors = (state.monitors || []).map(apply);
+    if (state.overview?.publicMonitors) {
+      const others = state.overview.publicMonitors.filter((monitor) => monitor.id !== id);
+      state.overview.publicMonitors = isPublic
+        ? [
+            {
+              ...(state.overview.monitors.find((monitor) => monitor.id === id) || data.monitor),
+              ownerName:
+                state.auth.user?.globalName || state.auth.user?.username || 'Administrateur',
+              copyId: null,
+            },
+            ...others,
+          ]
+        : others;
+    }
     toast({
       type: 'success',
       title: isPublic ? 'Recherche rendue publique' : 'Recherche redevenue privée',
@@ -1191,7 +1216,8 @@ function allowedAgeFor(monitor = null) {
   return Number([-1, 1, 6, 24, 72, 168, 720, 0].find((value) => access[value] !== false) ?? 0);
 }
 
-function openMonitorDialog(monitor = null) {
+function openMonitorDialog(monitor = null, { publish = false } = {}) {
+  document.getElementById('public-dialog')?.close();
   state.editingMonitor = monitor || null;
   state.clearWebhook = false;
   state.webhookWasConfigured = Boolean(monitor?.webhookConfigured);
@@ -1248,7 +1274,7 @@ function openMonitorDialog(monitor = null) {
   const publicField = $('#monitor-public-field');
   if (publicField) publicField.hidden = !isAdmin;
   const publicInput = $('#monitor-public');
-  if (publicInput) publicInput.checked = Boolean(monitor?.isPublic);
+  if (publicInput) publicInput.checked = Boolean(monitor?.isPublic || (!monitor && publish));
   const filtersAllowed = state.access?.filters !== false;
   $$('#filters-details input').forEach((input) => {
     input.disabled = !filtersAllowed;
@@ -1288,6 +1314,68 @@ function openMonitorDialog(monitor = null) {
   setTimeout(() => {
     ($('#monitor-url').value ? $('#monitor-name') : $('#monitor-url'))?.focus();
   }, 90);
+}
+
+function openPublicMonitor(id) {
+  const monitor = (state.overview?.publicMonitors || []).find((item) => item.id === id);
+  const dialog = $('#public-dialog');
+  if (!monitor || !dialog) return;
+
+  const title = $('#public-dialog-title');
+  const subtitle = $('#public-dialog-subtitle');
+  const body = $('#public-detail');
+  if (title) title.textContent = monitor.name;
+  if (subtitle) {
+    subtitle.textContent = `${t('Recherche publique')} · ${t('Publiée par')} ${monitor.ownerName || t('Administrateur')}`;
+  }
+  if (body) body.innerHTML = renderPublicDetail(monitor);
+
+  const action = $('#public-detail-action');
+  if (action) {
+    action.disabled = false;
+    action.dataset.id = monitor.id;
+    if (monitor.canManage) {
+      action.dataset.action = 'edit-monitor';
+      action.innerHTML = `${ICON('edit')}<span>${esc(t('Modifier la recherche'))}</span>`;
+    } else if (monitor.copyId) {
+      action.dataset.action = 'edit-monitor';
+      action.dataset.id = monitor.copyId;
+      action.innerHTML = `${ICON('arrow-right')}<span>${esc(t('Ouvrir ma recherche'))}</span>`;
+    } else {
+      action.dataset.action = 'copy-public-monitor';
+      action.innerHTML = `${ICON('heart')}<span>${esc(t('Ajouter à mes recherches'))}</span>`;
+    }
+  }
+
+  if (!dialog.open) dialog.showModal();
+}
+
+async function copyPublicMonitor(button) {
+  const id = button.dataset.id;
+  if (!id) return;
+  const dialog = $('#public-dialog');
+  button.disabled = true;
+  try {
+    const data = await api(`/api/public/monitors/${encodeURIComponent(id)}/copy`, { method: 'POST' });
+    dialog?.close();
+    toast({
+      type: 'success',
+      title: data.created ? t('Recherche ajoutée à vos recherches') : t('Recherche déjà dans vos recherches'),
+      message: data.created
+        ? t('Personnalisez-la et ajoutez votre webhook Discord.')
+        : data.monitor?.name || '',
+    });
+    await loadOverviewData();
+    renderRoute();
+    const copy = state.overview?.monitors?.find((monitor) => monitor.id === data.monitor?.id) || data.monitor;
+    if (copy) openMonitorDialog(copy);
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Ajout impossible'), message: error.message });
+    }
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function parseList(value) {
@@ -1410,7 +1498,7 @@ async function submitMonitor(event) {
         title: 'Recherche créée',
         message: 'Analyse initiale lancée. Les prochaines annonces déclencheront vos notifications.',
       });
-      if (countBefore === 0) navigate('/recherches');
+      if (countBefore === 0 && state.route !== '/publiques') navigate('/recherches');
       else updateChrome();
       void data;
     }

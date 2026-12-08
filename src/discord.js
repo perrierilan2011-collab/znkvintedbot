@@ -481,7 +481,7 @@ async function handleRemove(interaction, actor) {
   if (!monitor) {
     try {
       const normalized = normalizeVintedUrl(input);
-      monitor = db.findMonitorByUrl(normalized.url);
+      monitor = db.findMonitorByUrl(normalized.url, actor?.id && !actor.isAdmin ? actor.id : undefined);
     } catch {
       monitor = null;
     }
@@ -544,7 +544,10 @@ async function handleScan(interaction, actor) {
     monitor = db.getMonitor(input);
     if (!monitor) {
       try {
-        monitor = db.findMonitorByUrl(normalizeVintedUrl(input).url);
+        monitor = db.findMonitorByUrl(
+          normalizeVintedUrl(input).url,
+          actor?.id && !actor.isAdmin ? actor.id : undefined,
+        );
       } catch {
         monitor = null;
       }

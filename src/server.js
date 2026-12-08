@@ -343,6 +343,14 @@ function accessPayload(actor) {
   return buildAccess(actor, db.getFeatureFlags());
 }
 
+function publicMonitorResponse(monitor, actor = null) {
+  return {
+    ...monitorResponse(monitor, actor),
+    ownerName: monitor.owner_name || 'Administrateur',
+    copyId: monitor.copy_id || null,
+  };
+}
+
 function featureWithLevel(feature, flags) {
   const level = FEATURE_LEVELS.includes(flags[feature.key]) ? flags[feature.key] : 'free';
   return {
@@ -373,6 +381,9 @@ app.get('/api/overview', (req, res) => {
   const ownerId = scopeOwnerId(req.actor);
   const stats = db.getStats(today, ownerId);
   const monitors = db.listMonitorsWithCounts(today, ownerId).map((monitor) => monitorResponse(monitor, req.actor));
+  const publicMonitors = db
+    .listPublicMonitorsWithCounts(today, req.actor?.id || null)
+    .map((monitor) => publicMonitorResponse(monitor, req.actor));
   const items = db.getLatestItems(9, ownerId).map(toPublicItem);
   const activity = db.getActivity(9, ownerId).map(toPublicActivity);
   const days = db.getItemsByDay(7, ownerId);
@@ -387,6 +398,7 @@ app.get('/api/overview', (req, res) => {
     },
     access: accessPayload(req.actor),
     monitors,
+    publicMonitors,
     items,
     activity,
     days,
@@ -401,6 +413,27 @@ app.get('/api/monitors', (req, res) => {
       .listMonitorsWithCounts(today, scopeOwnerId(req.actor))
       .map((monitor) => monitorResponse(monitor, req.actor)),
   });
+});
+
+app.get('/api/public/monitors', (req, res) => {
+  const today = startOfToday().toISOString();
+  res.json({
+    monitors: db
+      .listPublicMonitorsWithCounts(today, req.actor?.id || null)
+      .map((monitor) => publicMonitorResponse(monitor, req.actor)),
+  });
+});
+
+app.post('/api/public/monitors/:id/copy', (req, res) => {
+  try {
+    const result = engine.copyPublicMonitor(req.params.id, { actor: req.actor });
+    res.status(result.created ? 201 : 200).json({
+      created: result.created,
+      monitor: monitorResponse(db.getMonitor(result.monitor.id), req.actor),
+    });
+  } catch (error) {
+    sendApiError(res, error);
+  }
 });
 
 app.post('/api/monitors', (req, res) => {

@@ -53,7 +53,7 @@ export function initDatabase(dataDir) {
       owner_id TEXT,
       name TEXT NOT NULL,
       url TEXT NOT NULL,
-      normalized_url TEXT NOT NULL UNIQUE,
+      normalized_url TEXT NOT NULL,
       domain TEXT NOT NULL,
       enabled INTEGER NOT NULL DEFAULT 1,
       interval_seconds INTEGER NOT NULL DEFAULT 120,
@@ -65,6 +65,7 @@ export function initDatabase(dataDir) {
       is_public INTEGER NOT NULL DEFAULT 0,
       source TEXT NOT NULL DEFAULT 'dashboard',
       initial_sync_done INTEGER NOT NULL DEFAULT 0,
+      copied_from_id TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       last_checked_at TEXT,
@@ -84,7 +85,7 @@ export function initDatabase(dataDir) {
       domain TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_monitor_links_normalized ON monitor_links(normalized_url);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_monitor_links_monitor_url ON monitor_links(monitor_id, normalized_url);
     CREATE INDEX IF NOT EXISTS idx_monitor_links_monitor ON monitor_links(monitor_id, id);
 
     CREATE TABLE IF NOT EXISTS feature_flags (
@@ -157,6 +158,7 @@ export function initDatabase(dataDir) {
   ensureColumn(database, 'monitors', 'max_age_hours', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(database, 'monitors', 'owner_id', 'TEXT');
   ensureColumn(database, 'monitors', 'is_public', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(database, 'monitors', 'copied_from_id', 'TEXT');
   ensureColumn(database, 'items', 'posted_age_minutes', 'INTEGER');
   ensureColumn(database, 'items', 'posted_at', 'TEXT');
   ensureColumn(database, 'items', 'category', 'TEXT');
@@ -167,10 +169,12 @@ export function initDatabase(dataDir) {
   ensureColumn(database, 'users', 'oauth_refresh_token', 'TEXT');
   ensureColumn(database, 'users', 'oauth_token_expires_at', 'TEXT');
   ensureColumn(database, 'users', 'oauth_scopes', 'TEXT');
+  migrateMonitorOwnerUniqueness(database);
   database.exec(`
     CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
     CREATE INDEX IF NOT EXISTS idx_items_color ON items(color);
     CREATE INDEX IF NOT EXISTS idx_monitors_public ON monitors(is_public);
+    CREATE INDEX IF NOT EXISTS idx_monitors_owner ON monitors(owner_id);
   `);
   backfillItemTaxonomy(database);
 
@@ -225,6 +229,78 @@ function ensureColumn(conn, table, column, definition) {
   if (!columns.some((entry) => entry.name === column)) {
     conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
+}
+
+function migrateMonitorOwnerUniqueness(conn) {
+  const definition =
+    conn.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'monitors'").get()?.sql || '';
+  if (/normalized_url\s+TEXT\s+NOT NULL\s+UNIQUE/i.test(definition)) {
+    conn.exec('PRAGMA foreign_keys = OFF');
+    try {
+      conn.exec('BEGIN IMMEDIATE');
+      conn.exec(`
+        CREATE TABLE monitors_migrated (
+          id TEXT PRIMARY KEY,
+          owner_id TEXT,
+          name TEXT NOT NULL,
+          url TEXT NOT NULL,
+          normalized_url TEXT NOT NULL,
+          domain TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 1,
+          interval_seconds INTEGER NOT NULL DEFAULT 120,
+          webhook_url TEXT,
+          discord_channel_id TEXT,
+          notify INTEGER NOT NULL DEFAULT 1,
+          max_age_hours INTEGER NOT NULL DEFAULT 0,
+          filters_json TEXT NOT NULL DEFAULT '{}',
+          is_public INTEGER NOT NULL DEFAULT 0,
+          source TEXT NOT NULL DEFAULT 'dashboard',
+          initial_sync_done INTEGER NOT NULL DEFAULT 0,
+          copied_from_id TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          last_checked_at TEXT,
+          last_success_at TEXT,
+          last_error TEXT,
+          last_duration_ms INTEGER,
+          consecutive_failures INTEGER NOT NULL DEFAULT 0,
+          next_check_at TEXT NOT NULL,
+          last_item_at TEXT
+        );
+        INSERT INTO monitors_migrated (
+          id, owner_id, name, url, normalized_url, domain, enabled, interval_seconds, webhook_url,
+          discord_channel_id, notify, max_age_hours, filters_json, is_public, source, initial_sync_done,
+          copied_from_id, created_at, updated_at, last_checked_at, last_success_at, last_error,
+          last_duration_ms, consecutive_failures, next_check_at, last_item_at
+        )
+        SELECT
+          id, owner_id, name, url, normalized_url, domain, enabled, interval_seconds, webhook_url,
+          discord_channel_id, notify, max_age_hours, filters_json, is_public, source, initial_sync_done,
+          copied_from_id, created_at, updated_at, last_checked_at, last_success_at, last_error,
+          last_duration_ms, consecutive_failures, next_check_at, last_item_at
+        FROM monitors;
+        DROP TABLE monitors;
+        ALTER TABLE monitors_migrated RENAME TO monitors;
+      `);
+      conn.exec('COMMIT');
+    } catch (error) {
+      try {
+        conn.exec('ROLLBACK');
+      } catch {}
+      throw error;
+    } finally {
+      conn.exec('PRAGMA foreign_keys = ON');
+    }
+  }
+  conn.exec(`
+    DROP INDEX IF EXISTS idx_monitor_links_normalized;
+    DELETE FROM monitor_links
+    WHERE id NOT IN (
+      SELECT MIN(id) FROM monitor_links GROUP BY monitor_id, normalized_url
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_monitor_links_monitor_url
+      ON monitor_links(monitor_id, normalized_url);
+  `);
 }
 
 function backfillItemTaxonomy(conn) {
@@ -587,6 +663,7 @@ export const db = {
     filters = {},
     isPublic = false,
     source = 'dashboard',
+    copiedFromId = null,
   }) {
     const now = nowIso();
     const conn = getDb();
@@ -598,8 +675,8 @@ export const db = {
           `INSERT INTO monitors (
             id, owner_id, name, url, normalized_url, domain, enabled, interval_seconds, webhook_url,
             discord_channel_id, notify, max_age_hours, filters_json, is_public, source, initial_sync_done,
-            created_at, updated_at, next_check_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+            copied_from_id, created_at, updated_at, next_check_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -616,6 +693,7 @@ export const db = {
           JSON.stringify(filters),
           isPublic ? 1 : 0,
           source,
+          copiedFromId,
           now,
           now,
           now,
@@ -640,17 +718,53 @@ export const db = {
     return attachLinks(monitor);
   },
 
-  findMonitorByUrl(normalizedUrl) {
+  findMonitorByUrl(normalizedUrl, ownerId = undefined) {
+    let sql = `
+      SELECT DISTINCT m.* FROM monitors m
+      LEFT JOIN monitor_links l ON l.monitor_id = m.id
+      WHERE (m.normalized_url = ? OR l.normalized_url = ?)`;
+    const params = [normalizedUrl, normalizedUrl];
+    if (ownerId !== undefined) {
+      if (ownerId === null) {
+        sql += ' AND m.owner_id IS NULL';
+      } else {
+        sql += ' AND m.owner_id = ?';
+        params.push(ownerId);
+      }
+    }
+    sql += ' LIMIT 1';
+    const monitor = getDb().prepare(sql).get(...params) || null;
+    return attachLinks(monitor);
+  },
+
+  findCopyMonitor(ownerId, sourceId) {
+    if (!ownerId || !sourceId) return null;
     const monitor =
       getDb()
-        .prepare(
-          `SELECT DISTINCT m.* FROM monitors m
-           LEFT JOIN monitor_links l ON l.monitor_id = m.id
-           WHERE m.normalized_url = ? OR l.normalized_url = ?
-           LIMIT 1`,
-        )
-        .get(normalizedUrl, normalizedUrl) || null;
+        .prepare('SELECT * FROM monitors WHERE owner_id = ? AND copied_from_id = ? LIMIT 1')
+        .get(ownerId, sourceId) || null;
     return attachLinks(monitor);
+  },
+
+  listPublicMonitorsWithCounts(startOfTodayIso, viewerId = null) {
+    const copyColumn = viewerId
+      ? `(SELECT c.id FROM monitors c WHERE c.owner_id = ? AND c.copied_from_id = m.id LIMIT 1) AS copy_id`
+      : 'NULL AS copy_id';
+    const params = viewerId ? [startOfTodayIso, viewerId] : [startOfTodayIso];
+    const rows = getDb()
+      .prepare(
+        `SELECT m.*,
+          (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id) AS item_count,
+          (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id AND i.discovered_at >= ? AND i.is_baseline = 0) AS today_count,
+          COALESCE(NULLIF(u.global_name, ''), u.username) AS owner_name,
+          ${copyColumn}
+        FROM monitors m
+        LEFT JOIN users u ON u.id = m.owner_id
+        WHERE m.is_public = 1
+        ORDER BY m.created_at DESC`,
+      )
+      .all(...params);
+    return attachLinksToRows(rows);
   },
 
   listMonitors() {
@@ -665,7 +779,7 @@ export const db = {
               (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id) AS item_count,
               (SELECT COUNT(*) FROM items i WHERE i.monitor_id = m.id AND i.discovered_at >= ? AND i.is_baseline = 0) AS today_count
             FROM monitors m
-            WHERE m.owner_id = ? OR m.is_public = 1
+            WHERE m.owner_id = ?
             ORDER BY m.created_at ASC`,
           )
           .all(startOfTodayIso, ownerId)
@@ -706,6 +820,7 @@ export const db = {
       maxAgeHours: 'max_age_hours',
       filtersJson: 'filters_json',
       isPublic: 'is_public',
+      copiedFromId: 'copied_from_id',
       initialSyncDone: 'initial_sync_done',
       lastCheckedAt: 'last_checked_at',
       lastSuccessAt: 'last_success_at',
@@ -1167,7 +1282,7 @@ export const db = {
     const itemWhere = ownerId ? 'WHERE (m.owner_id = ? OR m.is_public = 1)' : '';
     const deliveryJoin = ownerId ? 'JOIN monitors m ON m.id = d.monitor_id' : '';
     const deliveryWhere = ownerId ? 'WHERE (m.owner_id = ? OR m.is_public = 1)' : '';
-    const monitorWhere = ownerId ? 'WHERE (owner_id = ? OR is_public = 1)' : '';
+    const monitorWhere = ownerId ? 'WHERE owner_id = ?' : '';
     const totalItems = conn
       .prepare(`SELECT COUNT(*) AS count FROM items i ${itemJoin} ${itemWhere}`)
       .get(...(ownerId ? [ownerId] : [])).count;

@@ -10,7 +10,7 @@
     />
     <title>ZNK COP — Vinted search</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308070a'/%3E%3Cpath d='M15 17h12v5H21v20h6v5H15V17Zm22 0h12v30H37v-5h6V22h-6v-5Z' fill='%23a78bfa'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/styles.css?v=1.9.0" />
+    <link rel="stylesheet" href="/styles.css?v=1.10.0" />
   </head>
   <body>
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -158,6 +158,11 @@
             <span>Recherches</span>
             <span class="nav-count" id="nav-monitors-count">0</span>
           </a>
+          <a class="nav-item" href="/publiques" data-nav="public">
+            <svg class="icon"><use href="#i-eye"></use></svg>
+            <span>Publiques</span>
+            <span class="nav-count" id="nav-public-count">0</span>
+          </a>
           <a class="nav-item" href="/notifications" data-nav="alerts">
             <svg class="icon"><use href="#i-bell"></use></svg>
             <span>Notifications</span>
@@ -198,7 +203,7 @@
             </button>
           </div>
           <div class="sidebar-version">
-            <span>ZNK COP <span id="app-version">v1.9.0</span></span>
+            <span>ZNK COP <span id="app-version">v1.10.0</span></span>
             <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
           </div>
         </div>
@@ -508,6 +513,27 @@
       </form>
     </dialog>
 
+    <dialog class="modal public-detail-dialog" id="public-dialog">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span><span>Recherche publique</span></div>
+          <h2 id="public-dialog-title">Recherche publique</h2>
+          <p id="public-dialog-subtitle">Publiée par l’administrateur.</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-dialog="public-dialog" aria-label="Fermer">
+          <svg class="icon"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="public-detail"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="public-dialog">Fermer</button>
+        <button type="button" class="btn btn-primary" id="public-detail-action" data-action="copy-public-monitor">
+          <svg class="icon"><use href="#i-heart"></use></svg>
+          <span>Ajouter à mes recherches</span>
+        </button>
+      </div>
+    </dialog>
+
     <dialog class="modal modal-sm" id="confirm-dialog">
       <div class="modal-head">
         <div>
@@ -605,6 +631,6 @@
       </div>
     </dialog>
 
-    <script type="module" src="/app.js?v=1.9.0"></script>
+    <script type="module" src="/app.js?v=1.10.0"></script>
   </body>
 </html>

@@ -19,6 +19,7 @@ export const ROUTES = {
   '/': { key: 'overview', label: "Vue d'ensemble", title: "Vue d'ensemble" },
   '/annonces': { key: 'listings', label: 'Annonces', title: 'Annonces captées' },
   '/recherches': { key: 'monitors', label: 'Recherches', title: 'Recherches' },
+  '/publiques': { key: 'public', label: 'Publiques', title: 'Recherches publiques' },
   '/notifications': { key: 'notifications', label: 'Notifications', title: 'Notifications Discord' },
   '/admin': { key: 'admin', label: 'Panel admin', title: 'Panel administrateur' },
 };
@@ -70,7 +71,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.9.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.10.0' },
   access: null,
   overview: null,
   monitors: [],

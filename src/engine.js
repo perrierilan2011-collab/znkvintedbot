@@ -181,6 +181,7 @@ export function toPublicMonitor(monitor, engine = null) {
     notify: Boolean(monitor.notify),
     maxAgeHours: Number(monitor.max_age_hours) || 0,
     isPublic: Boolean(monitor.is_public),
+    copiedFromId: monitor.copied_from_id || null,
     webhookConfigured: Boolean(monitor.webhook_url),
     webhookHint: monitor.webhook_url ? redactWebhook(monitor.webhook_url) : null,
     discordConfigured: Boolean(monitor.discord_channel_id),
@@ -325,13 +326,14 @@ export class MonitorEngine {
     }
   }
 
-  createMonitor(input = {}, { source = 'dashboard', actor = null } = {}) {
+  createMonitor(input = {}, { source = 'dashboard', actor = null, copiedFromId = null } = {}) {
     const flags = db.getFeatureFlags();
     const links = normalizeLinks(input);
     const primary = links[0];
+    const ownerId = actor?.id || null;
 
     for (const link of links) {
-      if (db.findMonitorByUrl(link.normalizedUrl)) {
+      if (db.findMonitorByUrl(link.normalizedUrl, ownerId)) {
         throw new ValidationError('Cette URL est déjà suivie.', 409);
       }
     }
@@ -346,7 +348,7 @@ export class MonitorEngine {
         featureAllowed(actor, featureForInterval(seconds), flags),
       );
       if (!fallback) throw new ValidationError('Aucune fréquence de scan n’est disponible pour ce compte.', 403);
-      return this.createMonitor({ ...input, intervalSeconds: fallback }, { source, actor });
+      return this.createMonitor({ ...input, intervalSeconds: fallback }, { source, actor, copiedFromId });
     }
 
     let maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, -1);
@@ -393,12 +395,69 @@ export class MonitorEngine {
       filters,
       isPublic,
       source,
+      copiedFromId,
     });
 
     db.addActivity('monitor_created', `Recherche « ${monitor.name} » créée`, monitor);
     this.emit('monitor:created', toPublicMonitor(monitor, this));
     this.trigger(monitor.id, { actor });
     return monitor;
+  }
+
+  copyPublicMonitor(sourceId, { actor = null } = {}) {
+    const source = db.getMonitor(sourceId);
+    if (!source || !source.is_public) {
+      throw new ValidationError('Recherche publique introuvable.', 404);
+    }
+    if (!actor?.id) {
+      throw new ValidationError('Connectez-vous pour ajouter cette recherche.', 401);
+    }
+
+    const existing = db.findCopyMonitor(actor.id, source.id);
+    if (existing) return { monitor: existing, created: false };
+
+    const flags = db.getFeatureFlags();
+    const sourceLinks = source.links?.length ? source.links : [{ url: source.url }];
+    let urls = sourceLinks.map((link) => link.url);
+    if (urls.length > 1 && !featureAllowed(actor, 'multiple_links', flags)) {
+      urls = urls.slice(0, 1);
+    }
+
+    for (const url of urls) {
+      try {
+        const normalized = normalizeVintedUrl(url).url;
+        const own = db.findMonitorByUrl(normalized, actor.id);
+        if (own) {
+          if (!own.copied_from_id) db.updateMonitor(own.id, { copiedFromId: source.id });
+          return { monitor: db.getMonitor(own.id), created: false };
+        }
+      } catch {}
+    }
+
+    const sourceFilters = filtersFromDb(source.filters_json);
+    const input = {
+      name: source.name,
+      urls,
+      notify: false,
+      filters:
+        !hasFilters(sourceFilters) || featureAllowed(actor, 'filters', flags)
+          ? filtersToPublic(sourceFilters)
+          : {},
+    };
+    if (featureAllowed(actor, featureForInterval(source.interval_seconds), flags)) {
+      input.intervalSeconds = source.interval_seconds;
+    }
+    if (featureAllowed(actor, featureForAge(source.max_age_hours), flags)) {
+      input.maxAgeHours = Number(source.max_age_hours) || 0;
+    }
+
+    const monitor = this.createMonitor(input, {
+      source: 'dashboard',
+      actor,
+      copiedFromId: source.id,
+    });
+    db.addActivity('monitor_created', `Recherche « ${monitor.name} » ajoutée depuis les publiques`, monitor);
+    return { monitor, created: true };
   }
 
   updateMonitor(id, input = {}, { actor = null } = {}) {
@@ -469,7 +528,7 @@ export class MonitorEngine {
           ensureFeature(actor, 'multiple_links', flags);
         }
         for (const link of nextLinks) {
-          const duplicate = db.findMonitorByUrl(link.normalizedUrl);
+          const duplicate = db.findMonitorByUrl(link.normalizedUrl, monitor.owner_id ?? null);
           if (duplicate && duplicate.id !== id) throw new ValidationError('Cette URL est déjà suivie.', 409);
         }
         patch.initialSyncDone = false;
