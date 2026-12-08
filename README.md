@@ -72,7 +72,7 @@ npm test      # tests du parseur, des filtres, des comptes et de la persistance
 | `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (5 à 3600, défaut 5). |
 | `MAX_MONITOR_LINKS` | Non | Nombre maximal de liens par surveillance (défaut 10). |
 | `DISCORD_TOKEN` | Non | Active le bot Discord et l'ajout automatique au serveur. |
-| `DISCORD_GUILD_ID` | Recommandé | Serveur cible : enregistrement des commandes et ajout automatique des comptes après connexion. |
+| `DISCORD_GUILD_ID` | Recommandé | Serveur cible : enregistrement des commandes et ajout automatique des comptes après connexion. S'il est absent, le premier serveur du bot est utilisé. |
 | `VINTED_COOKIE` | Non | Cookie Vinted si une session est nécessaire. |
 | `VINTED_USER_AGENT` | Non | User-Agent HTTP personnalisé. |
 
@@ -88,7 +88,7 @@ Les webhooks Discord se configurent **par surveillance**, directement dans le da
 4. Redémarrez ZNK COP et connectez-vous avec **Continuer avec Discord**.
 5. Le premier compte administrateur revendique automatiquement les surveillances historiques sans propriétaire.
 
-La connexion demande les portées `identify` et `guilds.join`. À chaque connexion, ZNK COP ajoute automatiquement le compte au serveur défini par `DISCORD_GUILD_ID` (le bot doit y être présent avec la permission **Créer une invitation**). Discord ignore silencieusement les membres déjà présents. Les comptes créés avant cette version doivent se reconnecter une fois pour accorder la nouvelle portée. Les jetons OAuth sont stockés chiffrés ; gardez `SESSION_SECRET` stable pour qu'ils restent lisibles après un redémarrage. La commande `/add` reste disponible pour rattraper les comptes existants.
+La connexion demande les portées `identify` et `guilds.join`. À chaque connexion, ZNK COP ajoute automatiquement le compte au serveur défini par `DISCORD_GUILD_ID` (le bot doit y être présent avec la permission **Créer une invitation**). Si `DISCORD_GUILD_ID` est absent, le premier serveur du bot est utilisé : vérifiez que le bot n'est présent que dans le serveur officiel. Discord ignore silencieusement les membres déjà présents. Les comptes créés avant cette version doivent se reconnecter une fois pour accorder la nouvelle portée. Les jetons OAuth sont stockés chiffrés ; gardez `SESSION_SECRET` stable pour qu'ils restent lisibles après un redémarrage. La commande `/add` reste disponible pour rattraper les comptes existants.
 
 `ADMIN_DISCORD` accepte un ID Discord (recommandé) ou un pseudo avec `@`, et plusieurs valeurs séparées par des virgules :
 

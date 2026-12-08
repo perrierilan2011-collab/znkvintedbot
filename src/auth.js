@@ -60,8 +60,8 @@ export function authRequired() {
   return true;
 }
 
-export function guildJoinConfigured() {
-  return Boolean(config.discordGuildId && config.discordToken);
+export function guildJoinConfigured(guildId = config.discordGuildId) {
+  return Boolean(guildId && config.discordToken);
 }
 
 export function adminIdentities() {
@@ -307,9 +307,9 @@ export async function addGuildMember(guildId, userId, accessToken) {
  * Automatically add a freshly signed-in account to the configured Discord guild.
  * The bot must be in the guild with the "Create Invite" permission.
  */
-export async function joinConfiguredGuild(userId, accessToken) {
-  if (!guildJoinConfigured()) return 'skipped';
-  return addGuildMember(config.discordGuildId, userId, accessToken);
+export async function joinConfiguredGuild(userId, accessToken, guildId = config.discordGuildId) {
+  if (!guildJoinConfigured(guildId)) return 'skipped';
+  return addGuildMember(guildId, userId, accessToken);
 }
 
 function normalizedScopes(value) {

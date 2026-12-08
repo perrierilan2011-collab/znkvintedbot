@@ -627,6 +627,10 @@ class DiscordService {
     return this.ready && Boolean(this.client?.isReady());
   }
 
+  getGuildId() {
+    return config.discordGuildId || this.client?.guilds?.cache?.first()?.id || null;
+  }
+
   async getGuildStats() {
     if (!this.isReady()) return null;
     try {

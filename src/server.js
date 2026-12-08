@@ -59,6 +59,10 @@ const OAUTH_STATE_COOKIE = 'znk_oauth_state';
 const discordService = createDiscordService();
 notifications.setDiscordService(discordService);
 
+function autoJoinGuildId() {
+  return config.discordGuildId || discordService.getGuildId();
+}
+
 const loginAttempts = new Map();
 const mutationWindows = new Map();
 const activeSseClients = new Set();
@@ -240,7 +244,7 @@ app.get('/api/auth/status', (req, res) => {
     authenticated: Boolean(actor),
     oauth: oauthConfigured(),
     discordOnly: true,
-    autoJoin: guildJoinConfigured(),
+    autoJoin: guildJoinConfigured(autoJoinGuildId()),
     user: actor,
     product: 'ZNK COP',
     version: config.version,
@@ -281,9 +285,10 @@ app.get('/api/auth/discord/callback', authRateLimit, async (req, res) => {
     setSessionCookie(res, createSessionToken({ mode: 'discord', userId: user.id }));
     loginAttempts.delete(req.ip || 'unknown');
     try {
-      const outcome = await joinConfiguredGuild(user.id, token.access_token);
+      const guildId = autoJoinGuildId();
+      const outcome = await joinConfiguredGuild(user.id, token.access_token, guildId);
       if (outcome === 'added') {
-        console.log(`[oauth] ${user.username} ajouté au serveur ${config.discordGuildId}.`);
+        console.log(`[oauth] ${user.username} ajouté au serveur ${guildId}.`);
       } else if (!['already', 'skipped'].includes(outcome)) {
         console.warn(`[oauth] Ajout au serveur impossible pour ${user.username} : ${outcome}.`);
       }
@@ -739,10 +744,10 @@ server.listen(config.port, '0.0.0.0', () => {
       oauthConfigured() ? 'Discord uniquement' : 'Discord uniquement (OAuth non configuré)'
     }`,
   );
-  if (guildJoinConfigured()) {
+  if (config.discordGuildId) {
     console.log(`[znk-cop] Ajout automatique au serveur Discord ${config.discordGuildId}.`);
   } else if (config.discordToken) {
-    console.warn('[znk-cop] DISCORD_GUILD_ID manquant : ajout automatique désactivé.');
+    console.log('[znk-cop] Ajout automatique : DISCORD_GUILD_ID absent, le premier serveur du bot sera utilisé.');
   }
   if (persistence.configured) {
     console.log(`[znk-cop] Persistance Supabase : ${persistence.ready ? 'prête' : 'indisponible'}`);

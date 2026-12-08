@@ -8,7 +8,6 @@ process.env.PUBLIC_URL = 'http://localhost:3000';
 process.env.ADMIN_DISCORD = '123456789012345678,@Modo';
 
 const {
-  addGuildMember,
   adminIdentities,
   authRequired,
   avatarUrl,
@@ -16,6 +15,7 @@ const {
   createOAuthState,
   createSessionToken,
   isAdminIdentity,
+  joinConfiguredGuild,
   oauthConfigured,
   readSessionToken,
   publicUser,
@@ -68,7 +68,10 @@ test('automatic guild join uses the bot token and the user OAuth token', async (
     return new Response(null, { status: 201 });
   };
   try {
-    assert.equal(await addGuildMember('987654321098765432', '123456789012345678', 'user-token'), 'added');
+    assert.equal(
+      await joinConfiguredGuild('123456789012345678', 'user-token', '987654321098765432'),
+      'added',
+    );
     assert.match(request.url, /\/guilds\/987654321098765432\/members\/123456789012345678$/);
     assert.equal(request.options.method, 'PUT');
     assert.equal(request.options.headers.authorization, 'Bot bot-token');
