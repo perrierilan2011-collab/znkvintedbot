@@ -71,7 +71,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.12.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.13.0' },
   access: null,
   overview: null,
   monitors: [],

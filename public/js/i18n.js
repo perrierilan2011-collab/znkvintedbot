@@ -331,6 +331,8 @@ const FR_TO_EN = {
   'Publier une recherche': 'Publish a search',
   'Les recherches publiées par l’administrateur sont visibles par tous. Ouvrez-en une pour l’ajouter à vos recherches et la personnaliser.':
     'Searches published by the administrator are visible to everyone. Open one to add it to your searches and customise it.',
+  'Les recherches publiées par l’administrateur sont visibles par tous. Cliquez sur une recherche pour voir ses annonces, sur + pour l’ajouter à vos recherches, puis sur le cœur pour modifier votre copie.':
+    'Searches published by the administrator are visible to everyone. Click a search to see its listings, + to add it to your searches, then the heart to edit your copy.',
   'recherche publique': 'public search',
   'recherches publiques': 'public searches',
   'déjà dans vos recherches': 'already in your searches',
@@ -362,6 +364,16 @@ const FR_TO_EN = {
     'Customise it and add your Discord webhook.',
   'Ajout impossible': 'Add failed',
   Favori: 'Favourite',
+  Ajouter: 'Add',
+  Dupliquer: 'Duplicate',
+  'Dupliquer cette recherche': 'Duplicate this search',
+  'Recherche dupliquée': 'Search duplicated',
+  'Duplication impossible': 'Could not duplicate',
+  'Limite de liens atteinte': 'Link limit reached',
+  'Limite de recherches atteinte': 'Search limit reached',
+  'Votre niveau autorise {max} recherches.': 'Your plan allows {max} searches.',
+  'La copie est privée et ses notifications sont désactivées. Personnalisez-la puis ajoutez votre webhook Discord.':
+    'The copy is private and its notifications are disabled. Customise it, then add your Discord webhook.',
   Importer: 'Import',
   Exporter: 'Export',
   'Exporter cette recherche': 'Export this search',

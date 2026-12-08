@@ -73,6 +73,14 @@ export const MAX_SCAN_INTERVAL_SECONDS = 3600;
 export const SCAN_INTERVAL_PRESETS = Object.freeze([5, 60, 120, 300, 900, 1800]);
 export const ALLOWED_INTERVALS = SCAN_INTERVAL_PRESETS;
 
+const maxMonitorLinks = integer(process.env.MAX_MONITOR_LINKS, 10, 1, 30);
+const freeMaxMonitors = integer(process.env.FREE_MAX_MONITORS, 5, 1, 10000);
+const vipMaxMonitors = integer(process.env.VIP_MAX_MONITORS, 50, 1, 10000);
+const adminMaxMonitors = integer(process.env.ADMIN_MAX_MONITORS, 1000, 1, 10000);
+const freeMaxMonitorLinks = integer(process.env.FREE_MAX_MONITOR_LINKS, 1, 1, maxMonitorLinks);
+const vipMaxMonitorLinks = integer(process.env.VIP_MAX_MONITOR_LINKS, maxMonitorLinks, 1, maxMonitorLinks);
+const adminMaxMonitorLinks = integer(process.env.ADMIN_MAX_MONITOR_LINKS, maxMonitorLinks, 1, maxMonitorLinks);
+
 export const config = {
   rootDir,
   dataDir,
@@ -102,10 +110,15 @@ export const config = {
   supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
   supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   supabaseStateTable: process.env.SUPABASE_STATE_TABLE || 'znk_state',
-  maxMonitorLinks: integer(process.env.MAX_MONITOR_LINKS, 10, 1, 30),
+  maxMonitorLinks,
+  rankLimits: {
+    free: { monitors: freeMaxMonitors, links: freeMaxMonitorLinks },
+    vip: { monitors: vipMaxMonitors, links: vipMaxMonitorLinks },
+    admin: { monitors: adminMaxMonitors, links: adminMaxMonitorLinks },
+  },
   vintedCookie: process.env.VINTED_COOKIE || '',
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.12.0',
+  version: '1.13.0',
 };

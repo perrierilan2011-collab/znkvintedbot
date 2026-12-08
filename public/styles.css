@@ -3000,6 +3000,18 @@ summary:focus-visible {
   background: rgba(139, 92, 246, 0.045);
 }
 
+.add-source-card.is-limit,
+.add-source-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.66;
+}
+
+.add-source-card.is-limit:hover,
+.add-source-card:disabled:hover {
+  border-color: rgba(167, 139, 250, 0.22);
+  background: rgba(139, 92, 246, 0.024);
+}
+
 .add-source-plus {
   display: grid;
   place-items: center;
@@ -6417,12 +6429,30 @@ body {
     var(--surface);
   color: var(--text);
   text-align: left;
-  cursor: pointer;
   transition: border-color 0.18s var(--ease), background 0.18s var(--ease), transform 0.18s var(--ease);
 }
 
+.public-search-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.public-search-main:focus-visible {
+  outline: none;
+}
+
 .public-search-card:hover,
-.public-search-card:focus-visible {
+.public-search-card:focus-within {
   border-color: var(--border-accent);
   background:
     radial-gradient(circle at 100% 0, rgba(139, 92, 246, 0.14), transparent 46%),
@@ -6433,6 +6463,26 @@ body {
 
 .public-search-card.is-favorite {
   border-color: rgba(103, 232, 165, 0.24);
+}
+
+.public-search-actions {
+  display: flex;
+  gap: 7px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.public-search-actions .btn {
+  flex: 1;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 9px;
+}
+
+.public-search-actions .btn .icon {
+  width: 12px;
+  height: 12px;
 }
 
 .public-search-head {
@@ -6555,7 +6605,6 @@ body {
   gap: 8px;
   margin-top: auto;
   padding-top: 11px;
-  border-top: 1px solid var(--border);
   color: var(--muted-2);
   font-family: var(--mono);
   font-size: 8px;

@@ -60,6 +60,9 @@ test('standard accounts only get free features', () => {
   assert.equal(access.ages['-1'], true);
   assert.equal(access.multipleLinks, false);
   assert.equal(access.manualScan, true);
+  assert.equal(access.limits.rank, 'free');
+  assert.equal(access.limits.maxMonitors, 5);
+  assert.equal(access.limits.maxMonitorLinks, 1);
 });
 
 test('VIP and admin accounts bypass VIP-only flags', () => {
@@ -69,6 +72,8 @@ test('VIP and admin accounts bypass VIP-only flags', () => {
     assert.equal(access.multipleLinks, true);
     assert.equal(access.isVip, actor.isVip);
     assert.equal(access.isAdmin, actor.isAdmin);
+    assert.equal(access.limits.maxMonitorLinks, 10);
+    assert.equal(access.limits.maxMonitors, actor.isAdmin ? 1000 : 50);
   }
 });
 

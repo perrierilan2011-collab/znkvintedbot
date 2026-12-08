@@ -552,8 +552,8 @@ function publicListingBanner(monitor) {
   const action = monitor.canManage
     ? `<button class="btn btn-ghost" type="button" data-action="edit-monitor" data-id="${esc(monitor.id)}">${ICON('edit')}<span>${t('Modifier la recherche')}</span></button>`
     : copied
-      ? `<button class="btn btn-primary" type="button" data-action="edit-monitor" data-id="${esc(monitor.copyId)}">${ICON('arrow-right')}<span>${t('Ouvrir ma recherche')}</span></button>`
-      : `<button class="btn btn-primary" type="button" data-action="copy-public-monitor" data-id="${esc(monitor.id)}">${ICON('heart')}<span>${t('Ajouter à mes recherches')}</span></button>`;
+      ? `<button class="btn btn-primary" type="button" data-action="edit-monitor" data-id="${esc(monitor.copyId)}">${ICON('heart')}<span>${t('Modifier')}</span></button>`
+      : `<button class="btn btn-primary" type="button" data-action="copy-public-monitor" data-id="${esc(monitor.id)}">${ICON('plus')}<span>${t('Ajouter à mes recherches')}</span></button>`;
   return `
     <section class="public-listing-banner">
       <span class="public-search-icon">${ICON('eye')}</span>
@@ -589,9 +589,10 @@ export function renderListingsPage() {
     filters.monitor = '';
     state.listingLoaded = false;
   }
-  const publicOptions = publicMonitors.filter(
-    (monitor) => !monitors.some((own) => own.id === monitor.id),
-  );
+  const selectedPublicOption =
+    selectedPublic && !monitors.some((monitor) => monitor.id === selectedPublic.id)
+      ? selectedPublic
+      : null;
   main.innerHTML = `
     <div class="page-head">
       <div>
@@ -619,14 +620,9 @@ export function renderListingsPage() {
               )
               .join('')}
             ${
-              publicOptions.length
-                ? `<optgroup label="${esc(t('Recherches publiques'))}">
-                    ${publicOptions
-                      .map(
-                        (monitor) =>
-                          `<option value="${esc(monitor.id)}" ${filters.monitor === monitor.id ? 'selected' : ''}>${esc(monitor.name)}</option>`,
-                      )
-                      .join('')}
+              selectedPublicOption
+                ? `<optgroup label="${esc(t('Recherche publique'))}">
+                    <option value="${esc(selectedPublicOption.id)}" selected>${esc(selectedPublicOption.name)}</option>
                   </optgroup>`
                 : ''
             }
@@ -760,6 +756,7 @@ function monitorCard(monitor) {
                 ${ICON('send')}<span>Tester</span>
               </button>
               <span class="monitor-foot-spacer"></span>
+              <button class="btn btn-ghost" type="button" data-action="duplicate-monitor" data-id="${esc(monitor.id)}" title="${t('Dupliquer cette recherche')}">${ICON('copy')}<span>${t('Dupliquer')}</span></button>
               <button class="btn btn-ghost" type="button" data-action="edit-monitor" data-id="${esc(monitor.id)}">${ICON('edit')}<span>Modifier</span></button>`
             : `<span class="monitor-public-note">${ICON('eye')}<span>Recherche publique — lecture seule</span></span>`
         }
@@ -774,6 +771,8 @@ export function renderMonitorsPage() {
   const paused = monitors.filter((monitor) => !monitor.enabled).length;
   const errors = monitors.filter((monitor) => monitor.status === 'error').length;
   const pending = state.overview?.stats?.pendingDeliveries || 0;
+  const maxMonitors = Number(state.access?.limits?.maxMonitors) || 0;
+  const atLimit = maxMonitors > 0 && monitors.length >= maxMonitors;
 
   main.innerHTML = `
     <div class="page-head">
@@ -798,15 +797,17 @@ export function renderMonitorsPage() {
             <span class="summary-item">${ICON('alert')}<strong>${formatNumber(errors)}</strong> ${t(errors === 1 ? 'erreur' : 'erreurs')}</span>
             <span class="summary-divider"></span>
             <span class="summary-item">${ICON('send')}<strong>${formatNumber(pending)}</strong> ${t(pending === 1 ? 'notification' : 'notifications')} ${t('en file')}</span>
+            <span class="summary-divider"></span>
+            <span class="summary-item">${ICON('layers')}<strong>${formatNumber(monitors.length)}</strong> / ${formatNumber(maxMonitors)} ${t('recherches')}</span>
             <span class="summary-spacer"></span>
             <span class="summary-hint">Dernière analyse ${esc(relativeTime(state.overview?.stats?.lastSuccess))}</span>
           </div>
           <div class="monitor-grid">
             ${monitors.map(monitorCard).join('')}
-            <button class="add-source-card" type="button" data-action="add-monitor">
-              <span class="add-source-plus">${ICON('plus')}</span>
-              <strong>Ajouter une recherche</strong>
-              <span>Recherche, dressing ou marque Vinted</span>
+            <button class="add-source-card${atLimit ? ' is-limit' : ''}" type="button" data-action="add-monitor" ${atLimit ? 'disabled' : ''}>
+              <span class="add-source-plus">${ICON(atLimit ? 'lock' : 'plus')}</span>
+              <strong>${t(atLimit ? 'Limite de recherches atteinte' : 'Ajouter une recherche')}</strong>
+              <span>${t(atLimit ? 'Votre niveau autorise {max} recherches.' : 'Recherche, dressing ou marque Vinted').replace('{max}', formatNumber(maxMonitors))}</span>
             </button>
           </div>`
         : `<section class="panel">
@@ -825,28 +826,39 @@ export function renderMonitorsPage() {
 function publicSearchCard(monitor) {
   const summary = filtersSummary(monitor.filters);
   const copied = Boolean(monitor.copyId);
+  const action = monitor.canManage
+    ? `<button class="btn btn-ghost btn-sm" type="button" data-action="edit-monitor" data-id="${esc(monitor.id)}">${ICON('edit')}<span>${t('Modifier')}</span></button>`
+    : copied
+      ? `<button class="btn btn-primary btn-sm" type="button" data-action="edit-monitor" data-id="${esc(monitor.copyId)}">${ICON('heart')}<span>${t('Modifier')}</span></button>`
+      : `<button class="btn btn-primary btn-sm" type="button" data-action="copy-public-monitor" data-id="${esc(monitor.id)}">${ICON('plus')}<span>${t('Ajouter')}</span></button>`;
   return `
-    <button class="public-search-card${copied ? ' is-favorite' : ''}" type="button" data-action="open-public-listings" data-id="${esc(monitor.id)}">
-      <span class="public-search-head">
-        <span class="public-search-icon">${ICON('eye')}</span>
-        <span class="public-search-badges">
-          <span class="pill pill-accent">Publique</span>
-          ${copied ? `<span class="pill pill-green">${ICON('heart')} Dans mes recherches</span>` : ''}
+    <article class="public-search-card${copied ? ' is-favorite' : ''}">
+      <button class="public-search-main" type="button" data-action="open-public-listings" data-id="${esc(monitor.id)}">
+        <span class="public-search-head">
+          <span class="public-search-icon">${ICON('eye')}</span>
+          <span class="public-search-badges">
+            <span class="pill pill-accent">Publique</span>
+            ${copied ? `<span class="pill pill-green">${ICON('heart')} Dans mes recherches</span>` : ''}
+          </span>
         </span>
-      </span>
-      <strong class="public-search-title" data-i18n-skip>${esc(monitor.name)}</strong>
-      <span class="public-search-url" data-i18n-skip>${ICON('link')} ${esc(monitorPath(monitor.url))}</span>
-      <span class="public-search-meta">
-        <span>${ICON('clock')} ${esc(formatInterval(monitor.intervalSeconds))}</span>
-        <span>${ICON('tag')} ${formatNumber(monitor.itemCount || 0)} ${t('annonces')}</span>
-        ${monitor.todayCount ? `<span class="public-search-today">${ICON('zap')} +${formatNumber(monitor.todayCount)} ${t("aujourd’hui")}</span>` : ''}
-      </span>
-      ${summary ? `<span class="public-search-filters">${ICON('sliders')} ${esc(summary)}</span>` : ''}
-      <span class="public-search-foot">
-        <span class="public-search-owner">${ICON('shield')} ${esc(monitor.ownerName || 'Administrateur')}</span>
-        <span class="public-search-open">${t('Voir les annonces')} ${ICON('arrow-right')}</span>
-      </span>
-    </button>
+        <strong class="public-search-title" data-i18n-skip>${esc(monitor.name)}</strong>
+        <span class="public-search-url" data-i18n-skip>${ICON('link')} ${esc(monitorPath(monitor.url))}</span>
+        <span class="public-search-meta">
+          <span>${ICON('clock')} ${esc(formatInterval(monitor.intervalSeconds))}</span>
+          <span>${ICON('tag')} ${formatNumber(monitor.itemCount || 0)} ${t('annonces')}</span>
+          ${monitor.todayCount ? `<span class="public-search-today">${ICON('zap')} +${formatNumber(monitor.todayCount)} ${t("aujourd’hui")}</span>` : ''}
+        </span>
+        ${summary ? `<span class="public-search-filters">${ICON('sliders')} ${esc(summary)}</span>` : ''}
+        <span class="public-search-foot">
+          <span class="public-search-owner">${ICON('shield')} ${esc(monitor.ownerName || 'Administrateur')}</span>
+          <span class="public-search-open">${t('Voir les annonces')} ${ICON('arrow-right')}</span>
+        </span>
+      </button>
+      <div class="public-search-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-action="open-public-monitor" data-id="${esc(monitor.id)}">${ICON('eye')}<span>${t('Détails')}</span></button>
+        ${action}
+      </div>
+    </article>
   `;
 }
 
@@ -866,7 +878,7 @@ export function renderPublicPage() {
       <div>
         <div class="eyebrow"><span class="eyebrow-line"></span>${t('Catalogue partagé')} <span class="meta-separator"></span> ${eyebrowDate()}</div>
         <h1>${t('Recherches publiques')}</h1>
-        <p>${t('Les recherches publiées par l’administrateur sont visibles par tous. Ouvrez-en une pour l’ajouter à vos recherches et la personnaliser.')}</p>
+        <p>${t('Les recherches publiées par l’administrateur sont visibles par tous. Cliquez sur une recherche pour voir ses annonces, sur + pour l’ajouter à vos recherches, puis sur le cœur pour modifier votre copie.')}</p>
       </div>
       ${adminActions}
     </div>

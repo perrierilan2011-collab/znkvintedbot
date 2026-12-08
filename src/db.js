@@ -771,6 +771,13 @@ export const db = {
     return attachLinksToRows(getDb().prepare('SELECT * FROM monitors ORDER BY created_at ASC').all());
   },
 
+  countMonitorsForOwner(ownerId) {
+    if (!ownerId) return 0;
+    return getDb()
+      .prepare('SELECT COUNT(*) AS count FROM monitors WHERE owner_id = ?')
+      .get(ownerId).count;
+  },
+
   listMonitorsWithCounts(startOfTodayIso, ownerId = null) {
     const rows = ownerId
       ? getDb()
@@ -1106,7 +1113,7 @@ export const db = {
     const conditions = [];
     const params = [];
     if (ownerId) {
-      conditions.push('(m.owner_id = ? OR m.is_public = 1)');
+      conditions.push(monitorId ? '(m.owner_id = ? OR m.is_public = 1)' : 'm.owner_id = ?');
       params.push(ownerId);
     }
     if (monitorId) {
@@ -1165,9 +1172,18 @@ export const db = {
     return { rows, total };
   },
 
-  getItemFacets(ownerId = null) {
-    const scope = ownerId ? '(m.owner_id = ? OR m.is_public = 1) AND ' : '';
-    const params = ownerId ? [ownerId] : [];
+  getItemFacets(ownerId = null, monitorId = null) {
+    const conditions = [];
+    const params = [];
+    if (ownerId) {
+      conditions.push(monitorId ? '(m.owner_id = ? OR m.is_public = 1)' : 'm.owner_id = ?');
+      params.push(ownerId);
+    }
+    if (monitorId) {
+      conditions.push('i.monitor_id = ?');
+      params.push(monitorId);
+    }
+    const scope = conditions.length ? `${conditions.join(' AND ')} AND ` : '';
     const query = (column) =>
       getDb()
         .prepare(
@@ -1196,7 +1212,7 @@ export const db = {
           .prepare(
             `SELECT i.*, m.name AS monitor_name, m.domain AS monitor_domain, m.is_public AS monitor_is_public
              FROM items i JOIN monitors m ON m.id = i.monitor_id
-             WHERE (m.owner_id = ? OR m.is_public = 1)
+             WHERE m.owner_id = ?
              ORDER BY i.discovered_at DESC, i.id DESC LIMIT ?`,
           )
           .all(ownerId, limit)
@@ -1244,7 +1260,7 @@ export const db = {
           .prepare(
             `SELECT a.* FROM activity a
              LEFT JOIN monitors m ON m.id = a.monitor_id
-             WHERE a.owner_id = ? OR m.is_public = 1
+             WHERE a.owner_id = ?
              ORDER BY a.id DESC LIMIT ?`,
           )
           .all(ownerId, limit)
@@ -1260,7 +1276,7 @@ export const db = {
              FROM deliveries d
              LEFT JOIN items i ON i.id = d.item_id
              LEFT JOIN monitors m ON m.id = d.monitor_id
-             WHERE m.owner_id = ? OR m.is_public = 1
+             WHERE m.owner_id = ?
              ORDER BY d.id DESC LIMIT ?`,
           )
           .all(ownerId, limit)
@@ -1279,9 +1295,9 @@ export const db = {
   getStats(startOfTodayIso, ownerId = null) {
     const conn = getDb();
     const itemJoin = ownerId ? 'JOIN monitors m ON m.id = i.monitor_id' : '';
-    const itemWhere = ownerId ? 'WHERE (m.owner_id = ? OR m.is_public = 1)' : '';
+    const itemWhere = ownerId ? 'WHERE m.owner_id = ?' : '';
     const deliveryJoin = ownerId ? 'JOIN monitors m ON m.id = d.monitor_id' : '';
-    const deliveryWhere = ownerId ? 'WHERE (m.owner_id = ? OR m.is_public = 1)' : '';
+    const deliveryWhere = ownerId ? 'WHERE m.owner_id = ?' : '';
     const monitorWhere = ownerId ? 'WHERE owner_id = ?' : '';
     const totalItems = conn
       .prepare(`SELECT COUNT(*) AS count FROM items i ${itemJoin} ${itemWhere}`)
@@ -1370,7 +1386,7 @@ export const db = {
         ? conn
             .prepare(
               `SELECT COUNT(*) AS count FROM items i JOIN monitors m ON m.id = i.monitor_id
-               WHERE (m.owner_id = ? OR m.is_public = 1) AND i.discovered_at >= ? AND i.discovered_at < ?`,
+               WHERE m.owner_id = ? AND i.discovered_at >= ? AND i.discovered_at < ?`,
             )
             .get(ownerId, start.toISOString(), end.toISOString()).count
         : conn

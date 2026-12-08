@@ -99,15 +99,20 @@ test('importing searches applies access locks and skips unusable entries', () =>
           maxAgeHours: 24,
           filters: { include: ['nike'], minPrice: 10, maxPrice: 50, excludedTypes: ['shoes'] },
         },
-        { name: 'Doublon', urls: [URL_A] },
+        {
+          name: 'Doublon',
+          urls: [URL_A],
+          filters: { include: ['nike'], minPrice: 10, maxPrice: 50, excludedTypes: ['shoes'] },
+        },
         { name: 'Sans lien', urls: [] },
         { name: 'Lien invalide', urls: ['https://example.com/not-vinted'] },
+        { name: 'Nike 100 €', urls: [URL_A], filters: { include: ['nike'], maxPrice: 100 } },
       ],
     };
 
     const result = engine.importMonitors(payload, { actor: member });
-    assert.equal(result.total, 4);
-    assert.equal(result.imported.length, 1);
+    assert.equal(result.total, 5);
+    assert.equal(result.imported.length, 2);
     assert.equal(result.skipped.length, 3);
 
     const copy = db.getMonitor(result.imported[0].id);
@@ -127,9 +132,13 @@ test('importing searches applies access locks and skips unusable entries', () =>
     assert.equal(filters.maxPriceCents, 5000);
     assert.deepEqual(filters.excludedTypes, ['shoes']);
 
+    const variant = db.getMonitor(result.imported[1].id);
+    assert.equal(variant.links[0].url, URL_A);
+    assert.equal(JSON.parse(variant.filters_json).maxPriceCents, 10000);
+
     const again = engine.importMonitors(payload, { actor: member });
     assert.equal(again.imported.length, 0);
-    assert.equal(again.skipped.length, 4);
+    assert.equal(again.skipped.length, 5);
 
     const vip = engine.importMonitors(
       {

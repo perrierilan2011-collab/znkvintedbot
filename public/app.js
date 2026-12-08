@@ -16,6 +16,7 @@ import {
   esc,
   featureLockText,
   formatPrice,
+  getLanguage,
   guideDialog,
   hideBoot,
   intervalFeatureKey,
@@ -825,6 +826,9 @@ async function handleAction(action, element) {
     case 'toggle-monitor':
       await toggleMonitor(id, element);
       break;
+    case 'duplicate-monitor':
+      await duplicateMonitor(element);
+      break;
     case 'edit-monitor':
       openMonitorDialog(state.overview?.monitors?.find((monitor) => monitor.id === id));
       break;
@@ -1126,6 +1130,12 @@ function getMonitorLinkValues() {
   return $$('#monitor-links .monitor-link-input').map((input) => input.value.trim());
 }
 
+function maxMonitorLinksForForm() {
+  const rankLimit = Number(state.access?.limits?.maxMonitorLinks);
+  const allowed = Number.isFinite(rankLimit) && rankLimit > 0 ? rankLimit : 1;
+  return state.access?.multipleLinks === false ? Math.min(1, allowed) : allowed;
+}
+
 function syncLinkControls() {
   const inputs = $$('#monitor-links .monitor-link-input');
   inputs.forEach((input) => {
@@ -1133,47 +1143,57 @@ function syncLinkControls() {
     if (remove) remove.hidden = inputs.length <= 1;
   });
   const add = $('#add-monitor-link');
-  const allowed = state.access?.multipleLinks !== false;
   const multiLevel = state.access?.features?.multiple_links?.level;
+  const multiAllowed = state.access?.multipleLinks !== false;
+  const maxLinks = maxMonitorLinksForForm();
+  const atLimit = inputs.length >= maxLinks;
   if (add) {
-    add.disabled = !allowed;
-    add.title = allowed ? 'Ajouter un autre lien Vinted' : `Liens multiples — ${featureLockText('multiple_links')}`;
+    add.disabled = atLimit;
+    add.title = atLimit
+      ? getLanguage() === 'en'
+        ? `Your plan allows ${maxLinks} link${maxLinks > 1 ? 's' : ''} per search.`
+        : `Votre niveau autorise ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche.`
+      : 'Ajouter un autre lien Vinted';
   }
   const vip = $('#multi-link-vip');
   if (vip) {
-    vip.hidden = allowed;
+    vip.hidden = multiAllowed;
     vip.textContent = multiLevel === 'admin' ? 'ADMIN' : 'VIP';
   }
   const hint = $('#multi-link-hint');
   if (hint) {
-    hint.textContent = allowed
-      ? 'Regroupez plusieurs liens, dressings ou marques dans une seule recherche.'
-      : t(
-          multiLevel === 'admin'
-            ? 'Les liens supplémentaires sont réservés au compte administrateur. Vous pouvez conserver les liens déjà configurés.'
-            : 'Les liens supplémentaires sont réservés aux comptes VIP. Vous pouvez conserver les liens déjà configurés.',
-        );
+    if (!multiAllowed) {
+      hint.textContent = t(
+        multiLevel === 'admin'
+          ? 'Les liens supplémentaires sont réservés au compte administrateur. Vous pouvez conserver les liens déjà configurés.'
+          : 'Les liens supplémentaires sont réservés aux comptes VIP. Vous pouvez conserver les liens déjà configurés.',
+      );
+    } else {
+      hint.textContent =
+        getLanguage() === 'en'
+          ? `Up to ${maxLinks} link${maxLinks > 1 ? 's' : ''} per search, depending on your plan.`
+          : `Jusqu’à ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche selon votre niveau.`;
+    }
   }
 }
 
 function addMonitorLink() {
-  if (state.access?.multipleLinks === false) {
-    const level = state.access?.features?.multiple_links?.level;
+  const inputs = $$('#monitor-links .monitor-link-input');
+  const maxLinks = maxMonitorLinksForForm();
+  if (inputs.length >= maxLinks) {
     toast({
       type: 'error',
-      title: t('Fonctionnalité verrouillée'),
-      message: t(
-        level === 'admin'
-          ? 'Les liens multiples sont réservés au compte administrateur.'
-          : 'Les liens multiples sont réservés aux comptes VIP.',
-      ),
+      title: t('Limite de liens atteinte'),
+      message:
+        getLanguage() === 'en'
+          ? `Your plan allows ${maxLinks} link${maxLinks > 1 ? 's' : ''} per search.`
+          : `Votre niveau autorise ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche.`,
     });
     return;
   }
-  const values = getMonitorLinkValues();
-  setMonitorLinks([...values, '']);
-  const inputs = $$('#monitor-links .monitor-link-input');
-  inputs[inputs.length - 1]?.focus();
+  setMonitorLinks([...inputs.map((input) => input.value), '']);
+  const nextInputs = $$('#monitor-links .monitor-link-input');
+  nextInputs[nextInputs.length - 1]?.focus();
 }
 
 function removeMonitorLink(row) {
@@ -1237,6 +1257,21 @@ function allowedAgeFor(monitor = null) {
 }
 
 function openMonitorDialog(monitor = null, { publish = false } = {}) {
+  if (!monitor) {
+    const maxMonitors = Number(state.access?.limits?.maxMonitors);
+    const used = state.overview?.monitors?.length || 0;
+    if (Number.isFinite(maxMonitors) && maxMonitors > 0 && used >= maxMonitors) {
+      toast({
+        type: 'error',
+        title: t('Limite de recherches atteinte'),
+        message:
+          getLanguage() === 'en'
+            ? `Your plan allows ${maxMonitors} search${maxMonitors > 1 ? 'es' : ''}.`
+            : `Votre niveau autorise ${maxMonitors} recherche${maxMonitors > 1 ? 's' : ''}.`,
+      });
+      return;
+    }
+  }
   document.getElementById('public-dialog')?.close();
   state.editingMonitor = monitor || null;
   state.clearWebhook = false;
@@ -1372,10 +1407,10 @@ function openPublicMonitor(id) {
     } else if (monitor.copyId) {
       action.dataset.action = 'edit-monitor';
       action.dataset.id = monitor.copyId;
-      action.innerHTML = `${ICON('arrow-right')}<span>${esc(t('Ouvrir ma recherche'))}</span>`;
+      action.innerHTML = `${ICON('heart')}<span>${esc(t('Modifier'))}</span>`;
     } else {
       action.dataset.action = 'copy-public-monitor';
-      action.innerHTML = `${ICON('heart')}<span>${esc(t('Ajouter à mes recherches'))}</span>`;
+      action.innerHTML = `${ICON('plus')}<span>${esc(t('Ajouter à mes recherches'))}</span>`;
     }
   }
 
@@ -1407,6 +1442,39 @@ async function copyPublicMonitor(button) {
     }
   } finally {
     button.disabled = false;
+  }
+}
+
+async function duplicateMonitor(button) {
+  const id = button.dataset.id;
+  const source = findMonitor(id);
+  if (!source) return;
+  const previous = button.innerHTML;
+  button.disabled = true;
+  button.classList.add('is-loading');
+  try {
+    const suffix = getLanguage() === 'en' ? 'copy' : 'copie';
+    const data = await api(`/api/monitors/${encodeURIComponent(id)}/duplicate`, {
+      method: 'POST',
+      body: { name: `${source.name} (${suffix})` },
+    });
+    toast({
+      type: 'success',
+      title: t('Recherche dupliquée'),
+      message: t('La copie est privée et ses notifications sont désactivées. Personnalisez-la puis ajoutez votre webhook Discord.'),
+    });
+    await loadOverviewData();
+    renderRoute();
+    const copy = findMonitor(data.monitor?.id) || data.monitor;
+    if (copy) openMonitorDialog(copy);
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Duplication impossible'), message: error.message });
+    }
+  } finally {
+    button.innerHTML = previous;
+    button.disabled = false;
+    button.classList.remove('is-loading');
   }
 }
 
@@ -1526,14 +1594,13 @@ async function submitMonitor(event) {
     $('#monitor-url')?.focus();
     return;
   }
-  if (urls.length > 1 && state.access?.multipleLinks === false) {
-    const level = state.access?.features?.multiple_links?.level;
+  const maxLinks = maxMonitorLinksForForm();
+  const existingLinks = editing?.links?.length || 0;
+  if (urls.length > maxLinks && !(editing && urls.length <= existingLinks)) {
     setFormError(
-      t(
-        level === 'admin'
-          ? 'Les liens multiples sont réservés au compte administrateur.'
-          : 'Les liens multiples sont réservés aux comptes VIP.',
-      ),
+      getLanguage() === 'en'
+        ? `Your plan allows ${maxLinks} link${maxLinks > 1 ? 's' : ''} per search.`
+        : `Votre niveau autorise ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche.`,
     );
     return;
   }

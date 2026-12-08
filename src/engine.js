@@ -2,6 +2,8 @@ import { EventEmitter } from 'node:events';
 import { config, SCAN_INTERVAL_PRESETS } from './config.js';
 import { db, nowIso } from './db.js';
 import {
+  accessLimits,
+  effectiveLinkLimit,
   featureAllowed,
   featureForAge,
   featureForInterval,
@@ -55,6 +57,14 @@ function hasFilters(filters) {
       filters?.minPriceCents != null ||
       filters?.maxPriceCents != null,
   );
+}
+
+function importSignature(urls, filters) {
+  return `${[...urls].sort().join('|')}::${JSON.stringify(filters || {})}`;
+}
+
+function linkLimitForActor(actor, flags) {
+  return actor?.id ? effectiveLinkLimit(actor, flags) : config.maxMonitorLinks;
 }
 
 function normalizeLinks(input) {
@@ -368,18 +378,32 @@ export class MonitorEngine {
     }
   }
 
-  createMonitor(input = {}, { source = 'dashboard', actor = null, copiedFromId = null, trigger = true } = {}) {
+  createMonitor(
+    input = {},
+    { source = 'dashboard', actor = null, copiedFromId = null, trigger = true } = {},
+  ) {
     const flags = db.getFeatureFlags();
     const links = normalizeLinks(input);
     const primary = links[0];
     const ownerId = actor?.id || null;
 
-    for (const link of links) {
-      if (db.findMonitorByUrl(link.normalizedUrl, ownerId)) {
-        throw new ValidationError('Cette URL est déjà suivie.', 409);
+    if (actor?.id) {
+      const limits = accessLimits(actor);
+      const used = db.countMonitorsForOwner(ownerId);
+      if (used >= limits.maxMonitors) {
+        throw new ValidationError(
+          `Limite de ${limits.maxMonitors} recherche${limits.maxMonitors > 1 ? 's' : ''} atteinte pour votre niveau.`,
+          403,
+        );
+      }
+      const maxLinks = effectiveLinkLimit(actor, flags);
+      if (links.length > maxLinks) {
+        throw new ValidationError(
+          `Votre niveau autorise ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche.`,
+          403,
+        );
       }
     }
-    if (links.length > 1) ensureFeature(actor, 'multiple_links', flags);
 
     const preferredInterval = input.intervalSeconds ?? config.defaultIntervalSeconds;
     const intervalSeconds = normalizeInterval(preferredInterval, config.defaultIntervalSeconds);
@@ -390,7 +414,10 @@ export class MonitorEngine {
         featureAllowed(actor, featureForInterval(seconds), flags),
       );
       if (!fallback) throw new ValidationError('Aucune fréquence de scan n’est disponible pour ce compte.', 403);
-      return this.createMonitor({ ...input, intervalSeconds: fallback }, { source, actor, copiedFromId, trigger });
+      return this.createMonitor(
+        { ...input, intervalSeconds: fallback },
+        { source, actor, copiedFromId, trigger },
+      );
     }
 
     let maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, -1);
@@ -461,19 +488,9 @@ export class MonitorEngine {
     const flags = db.getFeatureFlags();
     const sourceLinks = source.links?.length ? source.links : [{ url: source.url }];
     let urls = sourceLinks.map((link) => link.url);
-    if (urls.length > 1 && !featureAllowed(actor, 'multiple_links', flags)) {
-      urls = urls.slice(0, 1);
-    }
-
-    for (const url of urls) {
-      try {
-        const normalized = normalizeVintedUrl(url).url;
-        const own = db.findMonitorByUrl(normalized, actor.id);
-        if (own) {
-          if (!own.copied_from_id) db.updateMonitor(own.id, { copiedFromId: source.id });
-          return { monitor: db.getMonitor(own.id), created: false };
-        }
-      } catch {}
+    const maxLinks = effectiveLinkLimit(actor, flags);
+    if (urls.length > maxLinks) {
+      urls = urls.slice(0, maxLinks);
     }
 
     const sourceFilters = filtersFromDb(source.filters_json);
@@ -502,6 +519,47 @@ export class MonitorEngine {
     return { monitor, created: true };
   }
 
+  duplicateMonitor(id, { actor = null, name = '' } = {}) {
+    if (!actor?.id) {
+      throw new ValidationError('Connectez-vous pour dupliquer cette recherche.', 401);
+    }
+    const source = db.getMonitor(id);
+    assertCanManage(actor, source);
+
+    const flags = db.getFeatureFlags();
+    const sourceLinks = source.links?.length ? source.links : [{ url: source.url }];
+    let urls = sourceLinks.map((link) => link.url);
+    const maxLinks = effectiveLinkLimit(actor, flags);
+    if (urls.length > maxLinks) {
+      urls = urls.slice(0, maxLinks);
+    }
+
+    const sourceFilters = filtersFromDb(source.filters_json);
+    const input = {
+      name: normalizeName(name, `${source.name} (copie)`),
+      urls,
+      notify: false,
+      filters:
+        !hasFilters(sourceFilters) || featureAllowed(actor, 'filters', flags)
+          ? filtersToPublic(sourceFilters)
+          : {},
+    };
+    if (featureAllowed(actor, featureForInterval(source.interval_seconds), flags)) {
+      input.intervalSeconds = source.interval_seconds;
+    }
+    if (featureAllowed(actor, featureForAge(source.max_age_hours), flags)) {
+      input.maxAgeHours = Number(source.max_age_hours) || 0;
+    }
+
+    const monitor = this.createMonitor(input, {
+      source: 'dashboard',
+      actor,
+      trigger: false,
+    });
+    db.addActivity('monitor_created', `Recherche « ${monitor.name} » dupliquée`, monitor);
+    return monitor;
+  }
+
   exportMonitors({ actor = null } = {}) {
     if (!actor?.id) {
       throw new ValidationError('Connectez-vous pour exporter vos recherches.', 401);
@@ -527,6 +585,13 @@ export class MonitorEngine {
     const imported = [];
     const skipped = [];
     const seen = new Set();
+    const existing = new Set();
+    for (const monitor of db.listMonitors()) {
+      if (monitor.owner_id !== actor.id) continue;
+      const links = (monitor.links?.length ? monitor.links : [{ url: monitor.normalized_url || monitor.url }])
+        .map((link) => link.normalizedUrl || link.url);
+      existing.add(importSignature(links, filtersToPublic(filtersFromDb(monitor.filters_json))));
+    }
 
     for (const [index, entry] of entries.entries()) {
       const rawName = typeof entry?.name === 'string' ? entry.name : '';
@@ -552,19 +617,26 @@ export class MonitorEngine {
           normalizedUrls.push(normalized);
         }
         if (!normalizedUrls.length) {
-          throw new ValidationError('Cette recherche est déjà suivie ou ne contient aucun lien valide.');
-        }
-        if (normalizedUrls.some((url) => seen.has(url) || db.findMonitorByUrl(url, actor.id))) {
-          throw new ValidationError('Cette recherche est déjà suivie ou ne contient aucun lien valide.');
+          throw new ValidationError('Cette recherche ne contient aucun lien valide.');
         }
 
-        const allowedUrls =
-          normalizedUrls.length > 1 && !featureAllowed(actor, 'multiple_links', flags)
-            ? normalizedUrls.slice(0, 1)
-            : normalizedUrls;
-        for (const url of allowedUrls) seen.add(url);
+        const allowedUrls = normalizedUrls.slice(0, effectiveLinkLimit(actor, flags));
+        let entryFilters = {};
+        if (entry.filters && typeof entry.filters === 'object') {
+          const filters = normalizeFilters(entry.filters);
+          if (featureAllowed(actor, 'filters', flags) || !hasFilters(filters)) {
+            entryFilters = filtersToPublic(filters);
+          }
+        }
+        const signature = importSignature(allowedUrls, entryFilters);
+        if (seen.has(signature) || existing.has(signature)) {
+          throw new ValidationError('Cette recherche est déjà suivie.');
+        }
+        seen.add(signature);
+
         const input = { urls: allowedUrls, notify: false };
         if (rawName) input.name = label;
+        if (Object.keys(entryFilters).length) input.filters = entryFilters;
 
         const intervalSeconds = Number.parseInt(entry.intervalSeconds, 10);
         if (
@@ -583,13 +655,6 @@ export class MonitorEngine {
           featureAllowed(actor, featureForAge(maxAgeHours), flags)
         ) {
           input.maxAgeHours = maxAgeHours;
-        }
-
-        if (entry.filters && typeof entry.filters === 'object') {
-          const filters = normalizeFilters(entry.filters);
-          if (featureAllowed(actor, 'filters', flags) || !hasFilters(filters)) {
-            input.filters = filtersToPublic(filters);
-          }
         }
 
         imported.push(this.createMonitor(input, { source: 'dashboard', actor, trigger: false }));
@@ -666,11 +731,13 @@ export class MonitorEngine {
       linksChanged = currentUrls !== nextUrls;
       if (linksChanged) {
         if (nextLinks.length > monitor.links.length) {
-          ensureFeature(actor, 'multiple_links', flags);
-        }
-        for (const link of nextLinks) {
-          const duplicate = db.findMonitorByUrl(link.normalizedUrl, monitor.owner_id ?? null);
-          if (duplicate && duplicate.id !== id) throw new ValidationError('Cette URL est déjà suivie.', 409);
+          const maxLinks = linkLimitForActor(actor, flags);
+          if (nextLinks.length > maxLinks) {
+            throw new ValidationError(
+              `Votre niveau autorise ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche.`,
+              403,
+            );
+          }
         }
         patch.initialSyncDone = false;
         patch.lastError = null;

@@ -452,6 +452,18 @@ app.post('/api/monitors/import', (req, res) => {
   }
 });
 
+app.post('/api/monitors/:id/duplicate', (req, res) => {
+  try {
+    const monitor = engine.duplicateMonitor(req.params.id, {
+      actor: req.actor,
+      name: typeof req.body?.name === 'string' ? req.body.name : '',
+    });
+    res.status(201).json({ monitor: monitorResponse(db.getMonitor(monitor.id), req.actor) });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
 app.get('/api/public/monitors', (req, res) => {
   const today = startOfToday().toISOString();
   res.json({
@@ -581,7 +593,7 @@ app.get('/api/items', (req, res) => {
   });
   res.json({
     items: rows.map(toPublicItem),
-    facets: db.getItemFacets(ownerId),
+    facets: db.getItemFacets(ownerId, monitorId),
     page,
     limit,
     total,

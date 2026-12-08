@@ -133,7 +133,7 @@ test('listing filters and facets follow Vinted criteria', () => {
   }
 });
 
-test('public monitors are readable by other accounts while private ones stay scoped', () => {
+test('public monitors stay out of personal feeds but open on explicit public views', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-public-test-'));
   try {
     initDatabase(directory);
@@ -162,10 +162,10 @@ test('public monitors are readable by other accounts while private ones stay sco
       isPublic: false,
     });
 
-    const item = (vintedId, monitorId, title) => ({
+    const item = (vintedId, monitorId, title, brand = 'Nike') => ({
       vintedId,
       title,
-      brand: 'Nike',
+      brand,
       size: 'M',
       condition: 'Bon état',
       priceCents: 2000,
@@ -176,18 +176,29 @@ test('public monitors are readable by other accounts while private ones stay sco
       favouriteCount: 0,
     });
 
-    db.insertItems(publicMonitor, [item('public-1', publicMonitor.id, 'Nike Air Max')], { baseline: true });
+    db.insertItems(publicMonitor, [item('public-1', publicMonitor.id, 'Nike Air Max', 'Adidas')], { baseline: true });
     db.insertItems(privateMonitor, [item('private-1', privateMonitor.id, 'Nike tee')], { baseline: true });
 
     const memberView = db.getItems({ ownerId: 'owner-admin' });
     assert.deepEqual(memberView.rows.map((row) => row.title), ['Nike Air Max']);
     assert.equal(db.getItems({ ownerId: 'owner-admin', monitorId: privateMonitor.id }).total, 0);
 
-    const publicMonitorView = db.getItems({ ownerId: 'owner-other' });
-    assert.deepEqual(publicMonitorView.rows.map((row) => row.title).sort(), ['Nike Air Max', 'Nike tee']);
+    const ownView = db.getItems({ ownerId: 'owner-other' });
+    assert.deepEqual(ownView.rows.map((row) => row.title), ['Nike tee']);
 
     const publicOnlyView = db.getItems({ ownerId: 'owner-other', monitorId: publicMonitor.id });
     assert.deepEqual(publicOnlyView.rows.map((row) => row.title), ['Nike Air Max']);
+
+    assert.deepEqual(
+      db.getItemFacets('owner-other').brands.map((entry) => entry.value),
+      ['Nike'],
+    );
+    assert.deepEqual(
+      db.getItemFacets('owner-other', publicMonitor.id).brands.map((entry) => entry.value),
+      ['Adidas'],
+    );
+    assert.deepEqual(db.getLatestItems(5, 'owner-other').map((row) => row.title), ['Nike tee']);
+    assert.equal(db.getStats(EPOCH, 'owner-other').totalItems, 1);
 
     const monitors = db.listMonitorsWithCounts(EPOCH, 'owner-other');
     assert.deepEqual(monitors.map((monitor) => monitor.id), ['monitor-private']);
@@ -199,6 +210,7 @@ test('public monitors are readable by other accounts while private ones stay sco
     db.updateMonitor(publicMonitor.id, { isPublic: false });
     const after = db.getItems({ ownerId: 'owner-other' });
     assert.deepEqual(after.rows.map((row) => row.title), ['Nike tee']);
+    assert.equal(db.getItems({ ownerId: 'owner-other', monitorId: publicMonitor.id }).total, 0);
   } finally {
     closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });

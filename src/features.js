@@ -1,3 +1,5 @@
+import { config } from './config.js';
+
 const FEATURE_DEFINITIONS = [
   {
     key: 'interval_5',
@@ -184,6 +186,30 @@ export function featureAllowed(actor, key, levelByKey = {}) {
   return Boolean(actor?.isVip || actor?.isAdmin || !actor?.id);
 }
 
+export function accessRank(actor) {
+  if (actor?.isAdmin) return 'admin';
+  if (actor?.isVip) return 'vip';
+  return 'free';
+}
+
+export function accessLimits(actor) {
+  const rank = accessRank(actor);
+  const limits = config.rankLimits[rank];
+  return {
+    rank,
+    maxMonitors: limits.monitors,
+    maxMonitorLinks: limits.links,
+  };
+}
+
+export function effectiveLinkLimit(actor, levelByKey = {}) {
+  const limits = accessLimits(actor);
+  if (!featureAllowed(actor, 'multiple_links', levelByKey)) {
+    return Math.min(1, limits.maxMonitorLinks);
+  }
+  return limits.maxMonitorLinks;
+}
+
 export function featureAccess(actor, key, levelByKey = {}) {
   const meta = featureMeta(key);
   const level = normalizeFeatureLevel(levelByKey[key]);
@@ -219,6 +245,7 @@ export function buildAccess(actor, levelByKey = {}) {
     features,
     intervals,
     ages,
+    limits: accessLimits(actor),
     multipleLinks: featureAllowed(actor, 'multiple_links', levelByKey),
     filters: featureAllowed(actor, 'filters', levelByKey),
     discordAlerts: featureAllowed(actor, 'discord_alerts', levelByKey),
