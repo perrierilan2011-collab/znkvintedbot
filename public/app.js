@@ -446,6 +446,9 @@ function bindStaticEvents() {
   );
 
   document.addEventListener('change', (event) => {
+    if (event.target.id === 'import-monitors-file') {
+      void importMonitorsFile(event.target);
+    }
     if (event.target.id === 'listing-monitor-filter') {
       state.listingFilters.monitor = event.target.value;
       void loadListings({ reset: true });
@@ -709,6 +712,15 @@ async function handleAction(action, element) {
       break;
     case 'copy-public-monitor':
       await copyPublicMonitor(element);
+      break;
+    case 'export-monitors':
+      await exportMonitors(null, element);
+      break;
+    case 'export-monitor':
+      await exportMonitors(id, element);
+      break;
+    case 'import-monitors':
+      $('#import-monitors-file')?.click();
       break;
     case 'open-guide':
       if (!guideDialog.open) guideDialog.showModal();
@@ -1375,6 +1387,92 @@ async function copyPublicMonitor(button) {
     }
   } finally {
     button.disabled = false;
+  }
+}
+
+function exportFileName(name = '') {
+  const date = new Date().toISOString().slice(0, 10);
+  const slug = String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return slug ? `znk-cop-${slug}-${date}.json` : `znk-cop-recherches-${date}.json`;
+}
+
+async function exportMonitors(id, button) {
+  const monitor = id ? findMonitor(id) : null;
+  const previous = button.innerHTML;
+  button.disabled = true;
+  button.classList.add('is-loading');
+  try {
+    const data = await api(id ? `/api/monitors/${encodeURIComponent(id)}/export` : '/api/monitors/export');
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = exportFileName(monitor?.name);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast({
+      type: 'success',
+      title: t(id ? 'Recherche exportée' : 'Recherches exportées'),
+      message: link.download,
+    });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Export impossible'), message: error.message });
+    }
+  } finally {
+    button.disabled = false;
+    button.classList.remove('is-loading');
+    button.innerHTML = previous;
+  }
+}
+
+async function importMonitorsFile(input) {
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  if (file.size > 256 * 1024) {
+    toast({ type: 'error', title: t('Import impossible'), message: t('Fichier trop volumineux (256 Ko maximum).') });
+    return;
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(await file.text());
+  } catch {
+    toast({ type: 'error', title: t('Import impossible'), message: t('Fichier JSON invalide.') });
+    return;
+  }
+
+  try {
+    const data = await api('/api/monitors/import', { method: 'POST', body: payload });
+    const imported = data.imported || [];
+    const skipped = data.skipped || [];
+    const parts = [];
+    if (imported.length) {
+      parts.push(`${imported.length} ${t(imported.length === 1 ? 'recherche importée' : 'recherches importées')}`);
+    }
+    if (skipped.length) {
+      parts.push(`${skipped.length} ${t(skipped.length === 1 ? 'recherche ignorée' : 'recherches ignorées')}`);
+    }
+    toast({
+      type: imported.length ? 'success' : 'info',
+      title: imported.length ? t('Recherches importées') : t('Aucune recherche importée'),
+      message: parts.join(' · '),
+      duration: 6000,
+    });
+    if (imported.length) await refreshOverview({ render: true });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Import impossible'), message: error.message });
+    }
   }
 }
 

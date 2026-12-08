@@ -22,6 +22,7 @@ ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. 
 - **Filtres façon Vinted** : catégorie, état, marque, taille, couleur et prix, en multi-sélection avec compteurs et recherche dans les listes. Les facettes sont alimentées par les annonces réellement captées ; la recherche libre, le filtre par recherche et le tri restent disponibles.
 - **Types d'objets exclus par recherche** : bannissez des types (chaussures, bas, sacs…) pour un lien donné. Les annonces correspondantes sont écartées avant l'enregistrement : elles n'apparaissent ni sur le site ni dans les webhooks.
 - **Recherches publiques** : un onglet dédié rassemble les recherches publiées par l'administrateur. Chaque membre peut ouvrir une fiche détaillée, l'ajouter à ses recherches sous forme de copie personnelle, puis la modifier librement avec ses propres filtres, son délai et son webhook.
+- **Import / export des recherches** : téléchargez toutes vos recherches ou une seule dans un fichier JSON, puis importez un fichier partagé pour recréer les recherches sur un autre compte. Les webhooks et salons Discord ne sont jamais inclus dans le fichier.
 - **Filtres par recherche** : mots-clés inclus/exclus et fourchette de prix.
 - **Interface bilingue** : anglais par défaut, bascule FR/EN avec préférence mémorisée dans le navigateur. Les pages `/recherches` et `/notifications` remplacent les anciennes routes `/surveillances` et `/alertes`, qui redirigent automatiquement.
 - **Sécurité** : sessions signées, OAuth Discord, en-tête anti-CSRF, limitation de débit, webhooks masqués dans l'API, CSP stricte, clé Supabase exclusivement côté serveur.
@@ -103,6 +104,8 @@ Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et l
 Les recherches sont rattachées à leur propriétaire. Un compte standard ne voit que ses recherches, ses annonces et son activité. L'administrateur voit l'ensemble du serveur.
 
 L'onglet **Publiques** est visible par tous. L'administrateur y publie une recherche avec le bouton **Publier une recherche** ou depuis le panel admin. Un membre qui ouvre une recherche publique peut l'**Ajouter à mes recherches** : une copie personnelle est créée, avec les options autorisées par son niveau d'accès. Cette copie apparaît dans **Recherches**, porte un badge **Favori** et reste entièrement modifiable. Supprimer cette copie retire le favori. Plusieurs comptes peuvent suivre la même URL Vinted sans conflit.
+
+Depuis **Recherches**, le bouton **Exporter** télécharge un fichier JSON contenant vos recherches (nom, liens Vinted, fréquence, âge maximum et filtres). Le bouton **Importer** recrée les recherches d'un fichier partagé sur votre compte. L'import respecte votre niveau d'accès : les options verrouillées sont retirées, les recherches déjà suivies sont ignorées et les notifications restent désactivées jusqu'à ce que vous configuriez votre webhook. Le bouton de téléchargement sur chaque carte exporte une seule recherche. Aucun webhook ni salon Discord n'est écrit dans le fichier.
 
 ## Persistance Supabase
 

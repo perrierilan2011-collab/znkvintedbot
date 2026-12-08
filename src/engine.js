@@ -16,6 +16,9 @@ const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 const MAX_AGE_LIMIT_HOURS = 720;
 const ONLY_NEW_WINDOW_MINUTES = 20;
 const ONLY_NEW_MAX_CANDIDATES = 20;
+const EXPORT_TYPE = 'znk-cop-searches';
+const EXPORT_VERSION = 1;
+const MAX_IMPORT_SEARCHES = 100;
 
 export class ValidationError extends Error {
   constructor(message, status = 400) {
@@ -90,6 +93,45 @@ function normalizeName(value, fallback) {
     .trim()
     .slice(0, 80);
   return clean || fallback;
+}
+
+function monitorToTransfer(monitor) {
+  const links = monitor.links?.length ? monitor.links : [{ url: monitor.url }];
+  return {
+    name: monitor.name,
+    urls: links.map((link) => link.url).filter(Boolean),
+    intervalSeconds: Number(monitor.interval_seconds) || config.defaultIntervalSeconds,
+    maxAgeHours: Number(monitor.max_age_hours) || 0,
+    filters: filtersToPublic(filtersFromDb(monitor.filters_json)),
+  };
+}
+
+function buildTransfer(monitors) {
+  return {
+    app: 'ZNK COP',
+    type: EXPORT_TYPE,
+    version: EXPORT_VERSION,
+    exportedAt: nowIso(),
+    searches: monitors.map(monitorToTransfer),
+  };
+}
+
+function readImportSearches(payload) {
+  if (payload && !Array.isArray(payload)) {
+    if (payload.type && payload.type !== EXPORT_TYPE) {
+      throw new ValidationError('Ce fichier ne vient pas de ZNK COP.');
+    }
+    if (Number(payload.version) > EXPORT_VERSION) {
+      throw new ValidationError('Cette version de fichier n’est pas prise en charge.');
+    }
+  }
+  const searches = Array.isArray(payload) ? payload : payload?.searches;
+  if (!Array.isArray(searches)) throw new ValidationError('Fichier d’import invalide.');
+  if (!searches.length) throw new ValidationError('Aucune recherche à importer.');
+  if (searches.length > MAX_IMPORT_SEARCHES) {
+    throw new ValidationError(`Un fichier ne peut pas dépasser ${MAX_IMPORT_SEARCHES} recherches.`);
+  }
+  return searches;
 }
 
 function nextScanTime(intervalSeconds, { jitter = true } = {}) {
@@ -326,7 +368,7 @@ export class MonitorEngine {
     }
   }
 
-  createMonitor(input = {}, { source = 'dashboard', actor = null, copiedFromId = null } = {}) {
+  createMonitor(input = {}, { source = 'dashboard', actor = null, copiedFromId = null, trigger = true } = {}) {
     const flags = db.getFeatureFlags();
     const links = normalizeLinks(input);
     const primary = links[0];
@@ -348,7 +390,7 @@ export class MonitorEngine {
         featureAllowed(actor, featureForInterval(seconds), flags),
       );
       if (!fallback) throw new ValidationError('Aucune fréquence de scan n’est disponible pour ce compte.', 403);
-      return this.createMonitor({ ...input, intervalSeconds: fallback }, { source, actor, copiedFromId });
+      return this.createMonitor({ ...input, intervalSeconds: fallback }, { source, actor, copiedFromId, trigger });
     }
 
     let maxAgeHours = normalizeMaxAgeHours(input.maxAgeHours, -1);
@@ -400,7 +442,7 @@ export class MonitorEngine {
 
     db.addActivity('monitor_created', `Recherche « ${monitor.name} » créée`, monitor);
     this.emit('monitor:created', toPublicMonitor(monitor, this));
-    this.trigger(monitor.id, { actor });
+    if (trigger) this.trigger(monitor.id, { actor });
     return monitor;
   }
 
@@ -458,6 +500,105 @@ export class MonitorEngine {
     });
     db.addActivity('monitor_created', `Recherche « ${monitor.name} » ajoutée depuis les publiques`, monitor);
     return { monitor, created: true };
+  }
+
+  exportMonitors({ actor = null } = {}) {
+    if (!actor?.id) {
+      throw new ValidationError('Connectez-vous pour exporter vos recherches.', 401);
+    }
+    const monitors = db.listMonitors().filter((monitor) => monitor.owner_id === actor.id);
+    if (!monitors.length) throw new ValidationError('Aucune recherche à exporter.');
+    return buildTransfer(monitors);
+  }
+
+  exportMonitor(id, { actor = null } = {}) {
+    const monitor = db.getMonitor(id);
+    assertCanManage(actor, monitor);
+    return buildTransfer([monitor]);
+  }
+
+  importMonitors(payload, { actor = null } = {}) {
+    if (!actor?.id) {
+      throw new ValidationError('Connectez-vous pour importer des recherches.', 401);
+    }
+
+    const entries = readImportSearches(payload);
+    const flags = db.getFeatureFlags();
+    const imported = [];
+    const skipped = [];
+    const seen = new Set();
+
+    for (const [index, entry] of entries.entries()) {
+      const rawName = typeof entry?.name === 'string' ? entry.name : '';
+      const label = normalizeName(rawName, `Recherche ${index + 1}`);
+      try {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+          throw new ValidationError('Entrée invalide.');
+        }
+
+        const rawUrls = Array.isArray(entry.urls) ? entry.urls : entry.url ? [entry.url] : [];
+        const normalizedUrls = [];
+        const localSeen = new Set();
+        for (const value of rawUrls.slice(0, config.maxMonitorLinks)) {
+          if (typeof value !== 'string' || !value.trim()) continue;
+          let normalized;
+          try {
+            normalized = normalizeVintedUrl(value).url;
+          } catch {
+            continue;
+          }
+          if (localSeen.has(normalized)) continue;
+          localSeen.add(normalized);
+          normalizedUrls.push(normalized);
+        }
+        if (!normalizedUrls.length) {
+          throw new ValidationError('Cette recherche est déjà suivie ou ne contient aucun lien valide.');
+        }
+        if (normalizedUrls.some((url) => seen.has(url) || db.findMonitorByUrl(url, actor.id))) {
+          throw new ValidationError('Cette recherche est déjà suivie ou ne contient aucun lien valide.');
+        }
+
+        const allowedUrls =
+          normalizedUrls.length > 1 && !featureAllowed(actor, 'multiple_links', flags)
+            ? normalizedUrls.slice(0, 1)
+            : normalizedUrls;
+        for (const url of allowedUrls) seen.add(url);
+        const input = { urls: allowedUrls, notify: false };
+        if (rawName) input.name = label;
+
+        const intervalSeconds = Number.parseInt(entry.intervalSeconds, 10);
+        if (
+          Number.isFinite(intervalSeconds) &&
+          intervalSeconds >= config.minScanIntervalSeconds &&
+          intervalSeconds <= config.maxScanIntervalSeconds &&
+          featureAllowed(actor, featureForInterval(intervalSeconds), flags)
+        ) {
+          input.intervalSeconds = intervalSeconds;
+        }
+
+        const maxAgeHours = Number.parseInt(entry.maxAgeHours, 10);
+        if (
+          (maxAgeHours === -1 ||
+            (Number.isFinite(maxAgeHours) && maxAgeHours >= 0 && maxAgeHours <= MAX_AGE_LIMIT_HOURS)) &&
+          featureAllowed(actor, featureForAge(maxAgeHours), flags)
+        ) {
+          input.maxAgeHours = maxAgeHours;
+        }
+
+        if (entry.filters && typeof entry.filters === 'object') {
+          const filters = normalizeFilters(entry.filters);
+          if (featureAllowed(actor, 'filters', flags) || !hasFilters(filters)) {
+            input.filters = filtersToPublic(filters);
+          }
+        }
+
+        imported.push(this.createMonitor(input, { source: 'dashboard', actor, trigger: false }));
+      } catch (error) {
+        skipped.push({ name: label, reason: error.message || 'Import impossible.' });
+      }
+    }
+
+    return { imported, skipped, total: entries.length };
   }
 
   updateMonitor(id, input = {}, { actor = null } = {}) {

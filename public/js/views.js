@@ -32,9 +32,9 @@ import {
   t,
 } from './core.js';
 
-function pageActions({ primary = 'Nouvelle recherche', secondary = '' } = {}) {
+function pageActions({ primary = 'Nouvelle recherche', secondary = '', className = '' } = {}) {
   return `
-    <div class="page-actions">
+    <div class="page-actions${className ? ` ${className}` : ''}">
       ${secondary}
       <button class="btn btn-primary" type="button" data-action="add-monitor">
         ${ICON('plus')}
@@ -665,7 +665,10 @@ function monitorCard(monitor) {
         <div class="monitor-actions-head">
           ${
             canManage
-              ? `<button class="icon-btn mini" type="button" data-action="toggle-monitor" data-id="${esc(monitor.id)}" aria-label="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}" title="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}">
+              ? `<button class="icon-btn mini" type="button" data-action="export-monitor" data-id="${esc(monitor.id)}" aria-label="${t('Exporter cette recherche')}" title="${t('Exporter')}">
+                  ${ICON('download')}
+                </button>
+                <button class="icon-btn mini" type="button" data-action="toggle-monitor" data-id="${esc(monitor.id)}" aria-label="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}" title="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}">
                   ${ICON(monitor.enabled ? 'pause' : 'play')}
                 </button>
                 <button class="icon-btn mini" type="button" data-action="delete-monitor" data-id="${esc(monitor.id)}" aria-label="Supprimer la recherche" title="Supprimer">
@@ -729,7 +732,11 @@ export function renderMonitorsPage() {
         <h1>Vos recherches, sous contrôle.</h1>
         <p>Recherches, dressings, marques : chaque recherche est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.</p>
       </div>
-      ${pageActions()}
+      ${pageActions({
+        className: 'monitor-page-actions',
+        secondary: `<button class="btn btn-ghost" type="button" data-action="import-monitors">${ICON('upload')}<span>${t('Importer')}</span></button>
+          <button class="btn btn-ghost" type="button" data-action="export-monitors">${ICON('download')}<span>${t('Exporter')}</span></button>`,
+      })}
     </div>
     ${
       monitors.length

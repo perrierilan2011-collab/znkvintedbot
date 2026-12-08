@@ -6749,3 +6749,18 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.monitor-page-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .monitor-page-actions .btn {
+    flex: 1 1 calc(50% - 5px);
+  }
+
+  .monitor-page-actions .btn-primary {
+    flex-basis: 100%;
+  }
+}

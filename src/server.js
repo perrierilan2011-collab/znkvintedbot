@@ -212,7 +212,7 @@ app.use(
     filter: (req, res) => req.path !== '/api/events' && compression.filter(req, res),
   }),
 );
-app.use(express.json({ limit: '96kb' }));
+app.use(express.json({ limit: '256kb' }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -413,6 +413,43 @@ app.get('/api/monitors', (req, res) => {
       .listMonitorsWithCounts(today, scopeOwnerId(req.actor))
       .map((monitor) => monitorResponse(monitor, req.actor)),
   });
+});
+
+function sendSearchExport(res, payload) {
+  const date = new Date().toISOString().slice(0, 10);
+  const count = payload.searches?.length || 0;
+  res.attachment(`znk-cop-${count === 1 ? 'recherche' : 'recherches'}-${date}.json`);
+  res.type('application/json');
+  res.send(JSON.stringify(payload, null, 2));
+}
+
+app.get('/api/monitors/export', (req, res) => {
+  try {
+    sendSearchExport(res, engine.exportMonitors({ actor: req.actor }));
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+app.get('/api/monitors/:id/export', (req, res) => {
+  try {
+    sendSearchExport(res, engine.exportMonitor(req.params.id, { actor: req.actor }));
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+app.post('/api/monitors/import', (req, res) => {
+  try {
+    const result = engine.importMonitors(req.body, { actor: req.actor });
+    res.status(result.imported.length ? 201 : 200).json({
+      total: result.total,
+      imported: result.imported.map((monitor) => monitorResponse(db.getMonitor(monitor.id), req.actor)),
+      skipped: result.skipped,
+    });
+  } catch (error) {
+    sendApiError(res, error);
+  }
 });
 
 app.get('/api/public/monitors', (req, res) => {
