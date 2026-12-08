@@ -56,7 +56,7 @@ npm test      # tests du parseur, des filtres, des comptes et de la persistance
 | Variable | Obligatoire | Rôle |
 | --- | --- | --- |
 | `PORT` | Non | Port HTTP. Railway le fournit automatiquement. |
-| `PUBLIC_URL` | Recommandé | URL publique complète, utilisée dans les boutons Discord et l'URL OAuth. Détectée automatiquement sur Railway via `RAILWAY_PUBLIC_DOMAIN` si elle est absente. |
+| `PUBLIC_URL` | Recommandé | URL publique complète, utilisée dans les boutons Discord et l'URL OAuth. Détectée automatiquement sur Railway via `RAILWAY_PUBLIC_DOMAIN` si elle est absente. Une valeur `localhost` est ignorée en production : les liens Discord utilisent toujours l'URL publique. |
 | `DATA_DIR` | Recommandé | Dossier SQLite. Sur Railway : `/data` avec un volume. |
 | `SESSION_SECRET` | Recommandé | Signature des sessions et chiffrement des jetons OAuth. Gardez-le stable. |
 | `DISCORD_CLIENT_ID` | OAuth/bot | Identifiant de l'application Discord (OAuth et bot). |
@@ -154,6 +154,8 @@ Le message envoyé sur Discord est construit à partir du modèle global défini
 `{lien_cliquable}` devient un lien Discord cliquable « Voir l’annonce » dans le texte ou la description. `{site_cliquable}` devient « Ouvrir ZNK COP » et pointe vers `PUBLIC_URL`, tout comme le second bouton de la notification. `{site}` affiche l’URL brute du site. Le bouton principal et le titre de l’embed ouvrent l’annonce Vinted.
 
 Dans l’éditeur `/admin`, le bouton **Insérer le lien du site** ajoute `{site}` au texte au-dessus de l’embed. Vous pouvez aussi utiliser `{site_cliquable}` pour obtenir directement un lien Markdown.
+
+Les liens `localhost` ou `127.0.0.1` enregistrés dans un ancien modèle sont automatiquement remplacés par l’URL publique du site dans les notifications envoyées.
 
 Le bouton « Ouvrir ZNK COP » est activé par défaut. Laissez son libellé vide dans `/admin` pour le masquer et ne garder que le bouton Vinted.
 

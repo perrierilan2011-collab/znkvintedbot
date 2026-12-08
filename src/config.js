@@ -11,24 +11,62 @@ function integer(value, fallback, min, max) {
   return Math.min(max, Math.max(min, parsed));
 }
 
-function baseUrl(value) {
-  if (!value) return 'https://znkvintedbot-production.up.railway.app';
+const PRODUCTION_URL = 'https://znkvintedbot-production.up.railway.app';
+
+function normalizeBaseUrl(value) {
+  if (!value) return '';
   try {
     const url = new URL(value);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
     url.pathname = url.pathname.replace(/\/+$/, '');
     url.search = '';
     url.hash = '';
     return url.toString().replace(/\/$/, '');
   } catch {
-    return 'https://znkvintedbot-production.up.railway.app';
+    return '';
   }
 }
 
-const dataDir = path.resolve(rootDir, process.env.DATA_DIR || 'data');
-const publicUrl = baseUrl(
-  process.env.PUBLIC_URL ||
-    (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : ''),
+function isLocalHostname(hostname) {
+  const host = String(hostname || '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.endsWith('.localhost')
+  );
+}
+
+function isLocalUrl(value) {
+  try {
+    return isLocalHostname(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
+const railwayDomain = String(process.env.RAILWAY_PUBLIC_DOMAIN || '').trim();
+const railwayPublicUrl = normalizeBaseUrl(
+  railwayDomain
+    ? /^https?:\/\//i.test(railwayDomain)
+      ? railwayDomain
+      : `https://${railwayDomain}`
+    : '',
 );
+const configuredPublicUrl = normalizeBaseUrl(process.env.PUBLIC_URL);
+// Un PUBLIC_URL localhost copié depuis .env.example ne doit jamais fuiter
+// dans les liens Discord d'un déploiement public.
+const deployedPublicUrl =
+  railwayPublicUrl || (process.env.RAILWAY_ENVIRONMENT ? PRODUCTION_URL : '');
+const publicUrl =
+  configuredPublicUrl && !(isLocalUrl(configuredPublicUrl) && deployedPublicUrl)
+    ? configuredPublicUrl
+    : deployedPublicUrl || configuredPublicUrl || PRODUCTION_URL;
+
+const dataDir = path.resolve(rootDir, process.env.DATA_DIR || 'data');
 
 export const config = {
   rootDir,
@@ -56,7 +94,7 @@ export const config = {
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.8.0',
+  version: '1.8.1',
 };
 
 export const ALLOWED_INTERVALS = [5, 60, 120, 300, 900, 1800];

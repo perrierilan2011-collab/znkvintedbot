@@ -8,6 +8,7 @@ import {
   validateWebhookTemplate,
 } from '../src/webhook-template.js';
 import { buildItemMessage } from '../src/notification.js';
+import { config } from '../src/config.js';
 
 const job = {
   title: 'Nike Air Max',
@@ -126,4 +127,16 @@ test('legacy {surveillance} templates keep working', () => {
   });
   const rendered = renderWebhookTemplate(template, job);
   assert.equal(rendered.footer, 'ZNK COP · Nike — taille M');
+});
+
+test('saved localhost links are rewritten to the public site URL', () => {
+  const template = validateWebhookTemplate({
+    ...DEFAULT_WEBHOOK_TEMPLATE,
+    content: 'Site : http://localhost:3000/recherches',
+    footer: 'http://127.0.0.1:3000/notifications',
+  });
+  const rendered = renderWebhookTemplate(template, job);
+  assert.equal(rendered.content, `Site : ${config.publicUrl}/recherches`);
+  assert.equal(rendered.footer, `${config.publicUrl}/notifications`);
+  assert.doesNotMatch(rendered.content, /localhost|127\.0\.0\.1/);
 });

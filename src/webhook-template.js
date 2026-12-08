@@ -48,6 +48,20 @@ const FIELD_LIMITS = {
   siteButton: 80,
 };
 const VARIABLE_PATTERN = /\{([a-z_]+)\}/g;
+const LOCAL_SITE_URL_PATTERN =
+  /\bhttps?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/[^\s)\]]*)?/gi;
+
+function replaceLocalSiteUrls(value) {
+  return String(value || '').replace(LOCAL_SITE_URL_PATTERN, (match) => {
+    try {
+      const url = new URL(match);
+      const suffix = `${url.pathname === '/' ? '' : url.pathname}${url.search}${url.hash}`;
+      return `${config.publicUrl}${suffix}`;
+    } catch {
+      return config.publicUrl;
+    }
+  });
+}
 
 function normalizeColor(value) {
   const clean = String(value || '').trim();
@@ -165,14 +179,15 @@ function dropEmptyDetailLines(value) {
 export function renderWebhookTemplate(template, job, now = new Date()) {
   const safeTemplate = validateWebhookTemplate(template || DEFAULT_WEBHOOK_TEMPLATE);
   const values = templateValuesForJob(job, now);
+  const fill = (value) => replaceLocalSiteUrls(replaceVariables(value, values));
   return {
-    content: truncate(replaceVariables(safeTemplate.content, values).trim(), 1900),
-    author: cleanSingleLine(replaceVariables(safeTemplate.author, values), 250),
-    title: cleanSingleLine(replaceVariables(safeTemplate.title, values), 250) || 'Nouvelle annonce Vinted',
-    description: truncate(dropEmptyDetailLines(replaceVariables(safeTemplate.description, values)), 3900),
-    footer: cleanSingleLine(replaceVariables(safeTemplate.footer, values), 2000),
-    button: cleanSingleLine(replaceVariables(safeTemplate.button, values), 75),
-    siteButton: cleanSingleLine(replaceVariables(safeTemplate.siteButton, values), 75),
+    content: truncate(fill(safeTemplate.content).trim(), 1900),
+    author: cleanSingleLine(fill(safeTemplate.author), 250),
+    title: cleanSingleLine(fill(safeTemplate.title), 250) || 'Nouvelle annonce Vinted',
+    description: truncate(dropEmptyDetailLines(fill(safeTemplate.description)), 3900),
+    footer: cleanSingleLine(fill(safeTemplate.footer), 2000),
+    button: cleanSingleLine(fill(safeTemplate.button), 75),
+    siteButton: cleanSingleLine(fill(safeTemplate.siteButton), 75),
     siteUrl: config.publicUrl,
     color: normalizeColor(safeTemplate.color),
     showImage: safeTemplate.showImage,
