@@ -152,7 +152,7 @@ Supabase conserve l'état complet de SQLite dans une seule ligne JSONB. C'est la
 3. Renseignez `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et éventuellement `SUPABASE_STATE_TABLE`.
 4. Déployez.
 
-Le fichier [`supabase/recovery.sql`](supabase/recovery.sql) crée la même table, vérifie le nombre de recherches, comptes, annonces et favoris sauvegardés, liste les recherches et crée une copie de sécurité horodatée. Exécutez-le si vous devez contrôler ou restaurer une sauvegarde existante.
+Le fichier [`supabase/recovery.sql`](supabase/recovery.sql) crée la même table, vérifie le nombre de recherches, comptes, annonces et favoris sauvegardés, liste les recherches et crée une copie de sécurité horodatée. Il se termine par un diagnostic unique et visible : `etat`, `recherches`, `apercu_recherches` et `message`. Exécutez-le si vous devez contrôler ou restaurer une sauvegarde existante.
 
 Au démarrage, ZNK COP restaure la sauvegarde distante si la base locale est vide. Si une base locale contient déjà des données, elle est conservée en priorité. L'état est ensuite sauvegardé quelques secondes après chaque modification et une dernière fois à l'arrêt du serveur. La table `znk_state` doit contenir la ligne `id = 1` ; le schéma fourni s'en charge.
 
