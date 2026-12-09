@@ -323,9 +323,10 @@ function createWindow() {
   };
 
   mainWindow.loadURL(APP_URL);
+  const startHidden = process.argv.includes('--hidden');
   mainWindow.once('ready-to-show', () => {
     if (state.maximized) mainWindow.maximize();
-    mainWindow.show();
+    if (!startHidden) mainWindow.show();
   });
 
   mainWindow.on('maximize', sendWindowState);
@@ -597,9 +598,6 @@ if (!gotLock) {
     createWindow();
     createTray();
     ensureNotificationWindow();
-    if (process.argv.includes('--hidden')) {
-      mainWindow.once('ready-to-show', () => mainWindow.hide());
-    }
     app.on('activate', () => {
       if (!mainWindow) createWindow();
       else showWindow();

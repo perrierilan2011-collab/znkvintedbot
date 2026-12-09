@@ -221,6 +221,8 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.match(desktopMain, /alwaysOnTop: true/);
   assert.match(desktopMain, /showInactive/);
   assert.match(desktopMain, /znk:notification:add/);
+  assert.match(desktopMain, /startHidden/);
+  assert.match(desktopMain, /ensureNotificationWindow\(\);/);
   const overlay = fs.readFileSync(path.join(root, 'desktop', 'notification.html'), 'utf8');
   assert.match(overlay, /znkNotification/);
   assert.match(overlay, /customSoundUrl/);
