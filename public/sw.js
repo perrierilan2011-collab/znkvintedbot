@@ -1,4 +1,4 @@
-const VERSION = '1.19.1';
+const VERSION = '1.19.2';
 const CACHE = `znk-cop-${VERSION}`;
 const SHELL = [
   '/',
@@ -10,7 +10,6 @@ const SHELL = [
   '/js/notification-prefs.js',
   '/js/notification-center.js',
   '/manifest.webmanifest',
-  '/logo.png',
   '/icons/favicon-32.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

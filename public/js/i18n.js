@@ -405,6 +405,11 @@ const FR_TO_EN = {
     'The copy is private and its notifications are disabled. Customise it, then add your Discord webhook.',
   Importer: 'Import',
   Exporter: 'Export',
+  'Importer des réglages': 'Import settings',
+  'Télécharger les réglages': 'Download settings',
+  'Télécharger les réglages de cette recherche': "Download this search's settings",
+  'Partagez une recherche : téléchargez ses réglages, puis importez le fichier chez l’autre personne.':
+    'Share a search: download its settings, then import the file on the other person’s account.',
   'Exporter cette recherche': 'Export this search',
   'Exporter mes recherches': 'Export my searches',
   'Recherches exportées': 'Searches exported',

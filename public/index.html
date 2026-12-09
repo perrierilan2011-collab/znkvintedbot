@@ -11,19 +11,17 @@
     <title>ZNK COP — Vinted search</title>
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-    <meta property="og:image" content="/logo.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ZNK COP" />
-    <link rel="stylesheet" href="/styles.css?v=1.19.1" />
+    <link rel="stylesheet" href="/styles.css?v=1.19.2" />
   </head>
   <body>
     <div class="desktop-titlebar" id="desktop-titlebar">
       <div class="desktop-titlebar-brand" aria-hidden="true">
-        <img class="desktop-titlebar-logo" src="/logo.png" alt="" />
         <span class="desktop-titlebar-name">ZNK <em>COP</em></span>
         <span class="desktop-titlebar-divider"></span>
         <span class="desktop-titlebar-caption">Centre d'opérations Vinted</span>
@@ -108,7 +106,7 @@
     </svg>
 
     <div class="boot-screen" id="boot-screen" aria-live="polite">
-      <img class="boot-logo" src="/logo.png" alt="ZNK COP" />
+      <div class="boot-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></div>
       <div class="boot-line"><span></span></div>
       <p>Initialisation de ZNK COP</p>
     </div>
@@ -116,7 +114,7 @@
     <section class="auth-screen" id="auth-screen" hidden>
       <div class="auth-layout">
         <div class="auth-panel">
-          <img class="auth-logo" src="/logo.png" alt="ZNK COP" />
+          <div class="auth-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></div>
           <div class="auth-content">
             <div class="eyebrow"><span class="eyebrow-line"></span>Accès privé</div>
             <h1>Le bon article.<br /><span>Avant tout le monde.</span></h1>
@@ -170,8 +168,8 @@
       <div class="mobile-overlay" id="mobile-overlay" hidden></div>
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-head">
-          <a class="sidebar-brand" href="/" data-nav="home" aria-label="ZNK COP — vue d'ensemble">
-            <img class="sidebar-logo" src="/logo.png" alt="ZNK COP" />
+          <a class="wordmark sidebar-wordmark" href="/" data-nav="home" aria-label="ZNK COP — vue d'ensemble">
+            <span>ZNK</span><span class="wordmark-accent">COP</span>
           </a>
           <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="Fermer le menu">
             <svg class="icon"><use href="#i-x"></use></svg>
@@ -685,6 +683,6 @@
 
     <input type="file" id="import-monitors-file" accept="application/json,.json" hidden />
 
-    <script type="module" src="/app.js?v=1.19.1"></script>
+    <script type="module" src="/app.js?v=1.19.2"></script>
   </body>
 </html>

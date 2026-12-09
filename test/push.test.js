@@ -163,9 +163,11 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.match(index, /data-nav="app"[^>]*data-app-only[^>]*hidden/);
   assert.match(index, /data-nav="alerts"[^>]*data-app-only[^>]*hidden/);
   assert.match(index, /Télécharger l’app/);
-  assert.match(index, /styles\.css\?v=1\.19\.1/);
-  assert.match(index, /app\.js\?v=1\.19\.1/);
-  assert.match(index, /src="\/logo\.png"/);
+  assert.match(index, /styles\.css\?v=1\.19\.2/);
+  assert.match(index, /app\.js\?v=1\.19\.2/);
+  assert.doesNotMatch(index, /<img[^>]+src="\/logo\.png"/);
+  assert.match(index, /class="boot-wordmark wordmark"/);
+  assert.match(index, /class="wordmark sidebar-wordmark"/);
   assert.match(index, /class="desktop-titlebar"/);
   assert.match(index, /data-action="window-minimize"/);
   assert.match(index, /data-action="window-maximize"/);
@@ -201,7 +203,9 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.match(preload, /toggleMaximizeWindow/);
   assert.match(preload, /getWindowState/);
   const views = fs.readFileSync(path.join(root, 'public', 'js', 'views.js'), 'utf8');
-  assert.match(views, /app-phone-appicon-logo[^>]+src="\/logo\.png"/);
+  assert.doesNotMatch(views, /logo\.png/);
+  assert.match(views, /app-phone-top[\s\S]*class="wordmark"/);
+  assert.match(views, /app-phone-appicon">\$\{ICON\('radar'\)\}/);
   assert.ok(fs.statSync(path.join(root, 'desktop', 'main.cjs')).size > 0);
   assert.ok(fs.statSync(path.join(root, 'desktop', 'preload.cjs')).size > 0);
 });

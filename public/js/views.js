@@ -743,7 +743,7 @@ function monitorCard(monitor) {
         <div class="monitor-actions-head">
           ${
             canManage
-              ? `<button class="icon-btn mini" type="button" data-action="export-monitor" data-id="${esc(monitor.id)}" aria-label="${t('Exporter cette recherche')}" title="${t('Exporter')}">
+              ? `<button class="icon-btn mini" type="button" data-action="export-monitor" data-id="${esc(monitor.id)}" aria-label="${t('Télécharger les réglages de cette recherche')}" title="${t('Télécharger les réglages')}">
                   ${ICON('download')}
                 </button>
                 <button class="icon-btn mini" type="button" data-action="toggle-monitor" data-id="${esc(monitor.id)}" aria-label="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}" title="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}">
@@ -812,11 +812,12 @@ export function renderMonitorsPage() {
         <div class="eyebrow"><span class="eyebrow-line"></span>Recherches <span class="meta-separator"></span> ${eyebrowDate()}</div>
         <h1>Vos recherches, sous contrôle.</h1>
         <p>Recherches, dressings, marques : chaque recherche est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.</p>
+        <p class="page-share-hint">${ICON('download')}<span>${esc(t('Partagez une recherche : téléchargez ses réglages, puis importez le fichier chez l’autre personne.'))}</span></p>
       </div>
       ${pageActions({
         className: 'monitor-page-actions',
-        secondary: `<button class="btn btn-ghost" type="button" data-action="import-monitors">${ICON('upload')}<span>${t('Importer')}</span></button>
-          <button class="btn btn-ghost" type="button" data-action="export-monitors">${ICON('download')}<span>${t('Exporter')}</span></button>`,
+        secondary: `<button class="btn btn-ghost" type="button" data-action="import-monitors">${ICON('upload')}<span>${t('Importer des réglages')}</span></button>
+          <button class="btn btn-ghost" type="button" data-action="export-monitors">${ICON('download')}<span>${t('Télécharger les réglages')}</span></button>`,
       })}
     </div>
     ${
@@ -1810,11 +1811,11 @@ export function renderApplicationPage() {
         <span class="app-phone-speaker"></span>
         <div class="app-phone-screen">
           <div class="app-phone-top">
-            <img class="app-phone-logo" src="/logo.png" alt="" />
+            <span class="wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></span>
             <span class="live-dot"></span>
           </div>
           <div class="app-phone-notification">
-            <span class="app-phone-appicon"><img class="app-phone-appicon-logo" src="/logo.png" alt="" /></span>
+            <span class="app-phone-appicon">${ICON('radar')}</span>
             <div>
               <strong>${esc(t('Nouvelle annonce'))} · Nike</strong>
               <span>Veste Nike · 18,00 €</span>
