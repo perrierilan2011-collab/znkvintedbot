@@ -3962,6 +3962,10 @@ summary:focus-visible {
   color: #fca5a5;
 }
 
+.field-hint.is-ok {
+  color: var(--green);
+}
+
 .form-section {
   padding-top: 17px;
   border-top: 1px solid var(--border);
@@ -7763,6 +7767,19 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.custom-sound-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 560px) {
+  .custom-sound-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .settings-columns {

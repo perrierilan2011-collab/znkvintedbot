@@ -20,6 +20,7 @@ export const DEFAULT_NOTIFICATION_PREFS = Object.freeze({
   system: true,
   sound: true,
   soundStyle: 'chime',
+  customSoundUrl: '',
   volume: 0.7,
   position: 'top-right',
   duration: 8,
@@ -68,6 +69,19 @@ function textValue(value) {
   return String(value ?? '').trim().slice(0, 300);
 }
 
+function audioUrl(value) {
+  const raw = String(value ?? '').trim().slice(0, 800);
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return '';
+    if (!/\.(mp3|wav|ogg|m4a)$/i.test(url.pathname)) return '';
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
 function terms(value) {
   return String(value || '')
     .split(',')
@@ -92,6 +106,7 @@ export function normalizeNotificationPrefs(input = {}) {
     system: booleanValue(source.system, true),
     sound: booleanValue(source.sound, true),
     soundStyle: NOTIFICATION_SOUND_STYLES.includes(source.soundStyle) ? source.soundStyle : 'chime',
+    customSoundUrl: audioUrl(source.customSoundUrl),
     volume: clampNumber(source.volume, 0, 1, 0.7),
     position: NOTIFICATION_POSITIONS.includes(source.position) ? source.position : 'top-right',
     duration: Math.round(clampNumber(source.duration, 3, 30, 8)),

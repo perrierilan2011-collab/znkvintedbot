@@ -1786,7 +1786,7 @@ export function renderApplicationPage() {
         <h2>${esc(t('Votre bot ne dort jamais.'))}</h2>
         <p>${esc(
           desktop
-            ? t('Notifications Windows, alertes dans la page, sonorités, position, contenu et recherches : tout se règle ici.')
+            ? t('Alertes par-dessus vos fenêtres, sonorités, position, contenu et recherches : tout se règle ici.')
             : t('Notifications système même application fermée, alertes dans la page, sonorités, position, contenu et recherches : tout se règle ici.'),
         )}</p>
         <div class="app-hero-actions">
@@ -1802,7 +1802,7 @@ export function renderApplicationPage() {
           </button>
         </div>
         <div class="app-benefits">
-          <span>${ICON('check')} ${esc(desktop ? t('Même fenêtre réduite') : t('Même application fermée'))}</span>
+          <span>${ICON('check')} ${esc(desktop ? t('Au-dessus de vos fenêtres') : t('Même application fermée'))}</span>
           <span>${ICON('check')} ${esc(t('Filtres par recherche'))}</span>
           <span>${ICON('check')} ${esc(t('Heures calmes'))}</span>
         </div>
@@ -1842,14 +1842,16 @@ export function renderApplicationPage() {
       })}
       ${appStatusCard({
         icon: 'bell',
-        label: desktop ? t('Notifications Windows') : t('Notifications système'),
-        value: desktop ? t('Notifications de bureau') : pushValue,
+        label: desktop ? t('Alertes à l’écran') : t('Notifications système'),
+        value: desktop
+          ? t(prefs.system ? 'Surcouche active' : 'Surcouche en pause')
+          : pushValue,
         detail: desktop
-          ? t('Les alertes s’affichent dans Windows, même fenêtre réduite.')
+          ? t('Par-dessus toutes les fenêtres, à la position choisie.')
           : devices.length
             ? t('Le bot peut vous réveiller.')
             : t('Activez-les pour être prévenu.'),
-        tone: desktop || devices.length ? 'is-ok' : '',
+        tone: desktop ? (prefs.system ? 'is-ok' : '') : devices.length ? 'is-ok' : '',
       })}
       ${appStatusCard({
         icon: 'shield',
@@ -1865,7 +1867,11 @@ export function renderApplicationPage() {
       ${appStatusCard({
         icon: 'volume',
         label: t('Son des alertes'),
-        value: prefs.sound ? soundNames[prefs.soundStyle] || t('Carillon') : t('Silencieux'),
+        value: prefs.sound
+          ? prefs.customSoundUrl
+            ? t('Son MyInstants')
+            : soundNames[prefs.soundStyle] || t('Carillon')
+          : t('Silencieux'),
         detail: prefs.sound
           ? t('Volume réglé sur {volume} %.').replace('{volume}', String(Math.round((Number(prefs.volume) || 0) * 100)))
           : t('Aucune sonnerie dans l’application.'),
@@ -1890,32 +1896,36 @@ export function renderApplicationPage() {
             checked: prefs.enabled,
             icon: 'bell',
           })}
-          ${prefSwitch({
-            pref: 'inApp',
-            label: t('Alertes dans l’application'),
-            hint: t('Une carte animée s’affiche dans la page quand elle est ouverte.'),
-            checked: prefs.inApp,
-            icon: 'layers',
-          })}
+          ${
+            desktop
+              ? ''
+              : prefSwitch({
+                  pref: 'inApp',
+                  label: t('Alertes dans l’application'),
+                  hint: t('Une carte animée s’affiche dans la page quand elle est ouverte.'),
+                  checked: prefs.inApp,
+                  icon: 'layers',
+                })
+          }
           ${prefSwitch({
             pref: 'system',
-            label: desktop ? t('Notifications Windows') : t('Notifications système'),
+            label: desktop ? t('Alertes par-dessus les fenêtres') : t('Notifications système'),
             hint: desktop
-              ? t('Même fenêtre réduite, l’application continue de vous prévenir.')
+              ? t('Les cartes apparaissent au-dessus de vos applications, à la position choisie, sans passer par le centre de notifications Windows.')
               : t('Même application fermée, sur cet appareil et vos autres écrans.'),
             checked: prefs.system,
-            icon: 'smartphone',
+            icon: desktop ? 'layers' : 'smartphone',
           })}
         </div>
         ${
           desktop
             ? `<div class="push-device-box">
           <div class="push-device-head">
-            <span class="status-dot is-online"></span>
-            <strong>${esc(t('Notifications de bureau actives'))}</strong>
+            <span class="status-dot ${prefs.system ? 'is-online' : 'is-idle'}"></span>
+            <strong>${esc(t('Surcouche ZNK COP'))}</strong>
             <span class="pill">PC</span>
           </div>
-          <p class="field-hint">${esc(t('Les alertes s’affichent dans Windows, même quand la fenêtre est réduite dans la barre des tâches.'))}</p>
+          <p class="field-hint">${esc(t('Les alertes s’affichent à la position choisie, par-dessus toutes vos fenêtres, même quand ZNK COP est réduite.'))}</p>
           <div class="push-device-actions">
             <button class="btn btn-primary btn-sm" type="button" data-action="test-notification">
               ${ICON('play')}<span>${esc(t('Tester maintenant'))}</span>
@@ -1972,7 +1982,7 @@ export function renderApplicationPage() {
             <h2 class="panel-title">${ICON('volume')}${esc(t('Son et durée'))}</h2>
             <p class="panel-subtitle">${esc(
               desktop
-                ? t('Le son joue dans l’application. Les notifications Windows gardent le son de Windows.')
+                ? t('Le son joue avec la surcouche ZNK COP, au volume choisi.')
                 : t('Le son joue quand l’application est ouverte. Les notifications système gardent le son du téléphone.'),
             )}</p>
           </div>
@@ -1998,6 +2008,28 @@ export function renderApplicationPage() {
                 .join('')}
             </select>
           </div>
+        </div>
+        <div class="form-field">
+          <div class="field-label-row">
+            <label class="field-label" for="pref-custom-sound">${esc(t('Son personnalisé MyInstants'))}</label>
+            <button class="text-button" type="button" data-action="open-myinstants">${esc(t('Parcourir MyInstants'))}</button>
+          </div>
+          <div class="custom-sound-row">
+            <input
+              class="text-input"
+              type="url"
+              id="pref-custom-sound"
+              data-pref="customSoundUrl"
+              value="${esc(prefs.customSoundUrl || '')}"
+              placeholder="https://www.myinstants.com/..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="btn btn-quiet btn-sm" type="button" data-action="use-myinstants-sound">
+              ${ICON('check')}<span>${esc(t('Utiliser'))}</span>
+            </button>
+          </div>
+          <p class="field-hint" id="custom-sound-hint">${esc(t('Collez un lien MyInstants : le son MP3 est récupéré automatiquement. Laissez vide pour garder la sonorité ci-dessus.'))}</p>
         </div>
         <div class="form-field">
           <div class="field-label-row">

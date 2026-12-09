@@ -2,10 +2,10 @@ const {
   app,
   BrowserWindow,
   Menu,
-  Notification,
   Tray,
   ipcMain,
   nativeImage,
+  screen,
   session,
   shell,
 } = require('electron');
@@ -17,8 +17,18 @@ const APP_ORIGIN = new URL(APP_URL).origin;
 const AUTH_HOSTS = new Set(['discord.com', 'www.discord.com', 'discordapp.com', 'www.discordapp.com']);
 const WINDOW_STATE_FILE = path.join(app.getPath('userData'), 'window-state.json');
 const APP_ICON = path.join(__dirname, 'build', 'icon.png');
+const NOTIFICATION_WIDTH = 388;
+const NOTIFICATION_MARGIN = 14;
+const NOTIFICATION_MAX_HEIGHT = 900;
+const NOTIFICATION_POSITIONS = new Set(['top-right', 'top-left', 'bottom-right', 'bottom-left']);
+const NOTIFICATION_SOUNDS = new Set(['chime', 'ping', 'pop', 'arcade', 'triple', 'none']);
 
 let mainWindow = null;
+let notificationWindow = null;
+let notificationReady = false;
+let notificationQueue = [];
+let notificationHeight = 0;
+let notificationPosition = 'top-right';
 let tray = null;
 let quitting = false;
 let trayHintShown = false;
@@ -93,6 +103,192 @@ function isTrustedSender(event) {
   }
 }
 
+function text(value, maximum) {
+  return typeof value === 'string' ? value.slice(0, maximum) : '';
+}
+
+function clampNumber(value, minimum, maximum, fallback) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(maximum, Math.max(minimum, parsed));
+}
+
+function safeNotificationUrl(value) {
+  const raw = text(value, 2048);
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^\/[a-z0-9/_-]*(?:\?[^\s]*)?$/i.test(raw)) return raw;
+  return '/annonces';
+}
+
+function safeAudioUrl(value) {
+  const raw = text(value, 800);
+  if (!raw) return '';
+  return /^https:\/\/[^\s]+\.(?:mp3|wav|ogg|m4a)(?:\?[^\s]*)?$/i.test(raw) ? raw : '';
+}
+
+function sanitizeNotificationPayload(payload = {}) {
+  const position = NOTIFICATION_POSITIONS.has(payload.position) ? payload.position : notificationPosition;
+  notificationPosition = position;
+  return {
+    id: text(payload.id, 80) || `n-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    title: text(payload.title, 160),
+    body: text(payload.body, 400),
+    itemTitle: text(payload.itemTitle, 280),
+    imageUrl: /^https?:\/\//i.test(text(payload.imageUrl, 2048)) ? text(payload.imageUrl, 2048) : '',
+    price: text(payload.price, 40),
+    details: text(payload.details, 200),
+    monitorName: text(payload.monitorName, 120),
+    time: text(payload.time, 60),
+    url: safeNotificationUrl(payload.url),
+    position,
+    duration: Math.round(clampNumber(payload.duration, 3, 30, 8)),
+    requireInteraction: Boolean(payload.requireInteraction),
+    sound: payload.sound !== false,
+    soundStyle: NOTIFICATION_SOUNDS.has(payload.soundStyle) ? payload.soundStyle : 'chime',
+    customSoundUrl: safeAudioUrl(payload.customSoundUrl),
+    volume: clampNumber(payload.volume, 0, 1, 0.7),
+    language: payload.language === 'en' ? 'en' : 'fr',
+    test: Boolean(payload.test),
+    system: Boolean(payload.system),
+  };
+}
+
+function notificationDisplay() {
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      return screen.getDisplayMatching(mainWindow.getBounds());
+    }
+  } catch {}
+  return screen.getPrimaryDisplay();
+}
+
+function notificationBounds(height) {
+  const area = notificationDisplay().workArea;
+  const width = Math.min(NOTIFICATION_WIDTH, Math.max(260, area.width - NOTIFICATION_MARGIN * 2));
+  const boundedHeight = Math.max(1, Math.min(NOTIFICATION_MAX_HEIGHT, Math.round(Number(height) || 120)));
+  const x = notificationPosition.endsWith('left')
+    ? area.x + NOTIFICATION_MARGIN
+    : area.x + area.width - width - NOTIFICATION_MARGIN;
+  const y = notificationPosition.startsWith('top')
+    ? area.y + NOTIFICATION_MARGIN
+    : Math.max(area.y + NOTIFICATION_MARGIN, area.y + area.height - boundedHeight - NOTIFICATION_MARGIN);
+  return {
+    x: Math.round(x),
+    y: Math.round(y),
+    width: Math.round(width),
+    height: boundedHeight,
+  };
+}
+
+function isNotificationSender(event) {
+  return Boolean(
+    notificationWindow &&
+      !notificationWindow.isDestroyed() &&
+      event.sender === notificationWindow.webContents,
+  );
+}
+
+function flushNotificationQueue() {
+  if (!notificationReady || !notificationWindow || notificationWindow.isDestroyed()) return;
+  const queued = notificationQueue.splice(0);
+  for (const payload of queued) {
+    notificationWindow.webContents.send('znk:notification:add', payload);
+  }
+}
+
+function ensureNotificationWindow() {
+  if (notificationWindow && !notificationWindow.isDestroyed()) return notificationWindow;
+  notificationReady = false;
+  notificationWindow = new BrowserWindow({
+    width: NOTIFICATION_WIDTH,
+    height: 120,
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    focusable: false,
+    hasShadow: false,
+    alwaysOnTop: true,
+    type: 'toolbar',
+    backgroundColor: '#00000000',
+    title: 'ZNK COP',
+    webPreferences: {
+      preload: path.join(__dirname, 'notification-preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required',
+      spellcheck: false,
+    },
+  });
+  notificationWindow.setAlwaysOnTop(true, 'screen-saver');
+  notificationWindow.setSkipTaskbar(true);
+  try {
+    notificationWindow.setFocusable(false);
+  } catch {}
+  try {
+    notificationWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  } catch {}
+  notificationWindow.webContents.on('did-finish-load', () => {
+    notificationReady = true;
+    flushNotificationQueue();
+  });
+  notificationWindow.on('closed', () => {
+    notificationWindow = null;
+    notificationReady = false;
+    notificationQueue = [];
+    notificationHeight = 0;
+  });
+  notificationWindow.loadFile(path.join(__dirname, 'notification.html'));
+  return notificationWindow;
+}
+
+function resizeNotificationWindow(height) {
+  if (!notificationWindow || notificationWindow.isDestroyed()) return;
+  const bounded = Math.max(0, Math.min(NOTIFICATION_MAX_HEIGHT, Math.round(Number(height) || 0)));
+  notificationHeight = bounded;
+  if (bounded <= 4) {
+    notificationWindow.hide();
+    return;
+  }
+  notificationWindow.setBounds(notificationBounds(bounded), false);
+  if (!notificationWindow.isVisible()) notificationWindow.showInactive();
+}
+
+function showDesktopNotification(payload) {
+  const safe = sanitizeNotificationPayload(payload);
+  if (!safe.title) return;
+  ensureNotificationWindow();
+  if (notificationReady) {
+    notificationWindow.webContents.send('znk:notification:add', safe);
+  } else {
+    notificationQueue.push(safe);
+  }
+}
+
+function openNotificationUrl(value) {
+  const url = text(value, 2048);
+  if (!url) return;
+  if (/^https?:\/\//i.test(url)) {
+    try {
+      const target = new URL(url);
+      if (target.origin === APP_ORIGIN) {
+        openInApp(`${target.pathname}${target.search}${target.hash}`);
+        return;
+      }
+    } catch {}
+    void shell.openExternal(url);
+    return;
+  }
+  if (url.startsWith('/')) openInApp(url);
+}
+
 function createWindow() {
   const state = readWindowState();
   mainWindow = new BrowserWindow({
@@ -147,13 +343,18 @@ function createWindow() {
     event.preventDefault();
     saveWindowState();
     mainWindow.hide();
-    if (!trayHintShown && Notification.isSupported()) {
+    if (!trayHintShown) {
       trayHintShown = true;
-      new Notification({
+      showDesktopNotification({
+        id: 'tray-hint',
         title: 'ZNK COP continue en arrière-plan',
         body: 'Les notifications restent actives. Cliquez sur l’icône ZNK COP près de l’horloge pour rouvrir l’application.',
-        silent: true,
-      }).show();
+        url: '/',
+        position: notificationPosition,
+        duration: 7,
+        sound: false,
+        system: true,
+      });
     }
   });
   mainWindow.on('closed', () => {
@@ -310,25 +511,28 @@ function createApplicationMenu() {
 
 ipcMain.on('znk:notify', (event, payload) => {
   if (!isTrustedSender(event)) return;
-  if (!payload || typeof payload.title !== 'string' || !Notification.isSupported()) return;
-  const title = String(payload.title).slice(0, 160);
-  const body = String(payload.body || '').slice(0, 400);
-  const url = typeof payload.url === 'string' ? payload.url : '/annonces';
-  const notification = new Notification({
-    title,
-    body,
-    silent: Boolean(payload.silent),
-    timeoutType: 'default',
-    icon: APP_ICON,
-  });
-  notification.on('click', () => {
-    if (/^https?:\/\//i.test(url) && isExternal(url)) {
-      void shell.openExternal(url);
-      return;
-    }
-    openInApp(url);
-  });
-  notification.show();
+  showDesktopNotification(payload);
+});
+
+ipcMain.on('znk:notification:ready', (event) => {
+  if (!isNotificationSender(event)) return;
+  notificationReady = true;
+  flushNotificationQueue();
+});
+
+ipcMain.on('znk:notification:resize', (event, height) => {
+  if (!isNotificationSender(event)) return;
+  resizeNotificationWindow(height);
+});
+
+ipcMain.on('znk:notification:dismiss', (event) => {
+  if (!isNotificationSender(event)) return;
+  // The overlay reports its new height right after this; the window hides at zero.
+});
+
+ipcMain.on('znk:notification:open', (event, payload) => {
+  if (!isNotificationSender(event)) return;
+  openNotificationUrl(payload?.url);
 });
 
 ipcMain.on('znk:open-external', (event, url) => {
@@ -392,6 +596,7 @@ if (!gotLock) {
     createApplicationMenu();
     createWindow();
     createTray();
+    ensureNotificationWindow();
     if (process.argv.includes('--hidden')) {
       mainWindow.once('ready-to-show', () => mainWindow.hide());
     }

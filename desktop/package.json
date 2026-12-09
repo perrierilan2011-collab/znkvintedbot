@@ -1,7 +1,7 @@
 {
   "name": "znk-cop-desktop",
   "productName": "ZNK COP",
-  "version": "1.19.1",
+  "version": "1.19.3",
   "description": "Application de bureau ZNK COP — recherches Vinted et notifications Windows",
   "main": "main.cjs",
   "author": "ZNK COP",
@@ -26,6 +26,8 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "notification.html",
+      "notification-preload.cjs",
       "build/icon.png"
     ],
     "win": {

@@ -626,9 +626,9 @@ function applyPreferenceElement(element, { rerender = false } = {}) {
     const label = $('#pref-duration-value');
     if (label) label.textContent = `${Number(value) || 8} s`;
   }
-  if (key === 'soundStyle' && value !== previous) playNotificationSound(value, state.notificationPrefs.volume);
+  if (key === 'soundStyle' && value !== previous) playNotificationSound(value, state.notificationPrefs.volume, state.notificationPrefs.customSoundUrl);
   if ((key === 'sound' || key === 'enabled') && value === true) {
-    if (state.notificationPrefs.sound) playNotificationSound(state.notificationPrefs.soundStyle, state.notificationPrefs.volume);
+    if (state.notificationPrefs.sound) playNotificationSound(state.notificationPrefs.soundStyle, state.notificationPrefs.volume, state.notificationPrefs.customSoundUrl);
   }
 }
 
@@ -653,8 +653,10 @@ function handleServiceWorkerMessage(event) {
   if (!data?.type) return;
   if (data.type === 'push:received') {
     const prefs = state.notificationPrefs;
-    const handled =
-      state.installed && prefs?.enabled && prefs.inApp && !data.payload?.test;
+    const desktop = Boolean(window.znkDesktop?.isDesktop);
+    const handled = desktop
+      ? state.installed && Boolean(prefs?.enabled)
+      : state.installed && prefs?.enabled && prefs.inApp && !data.payload?.test;
     if (handled) {
       const message = { type: 'push:ack', notificationId: data.notificationId };
       const controller = navigator.serviceWorker.controller;
@@ -664,7 +666,23 @@ function handleServiceWorkerMessage(event) {
           .then((registration) => registration.active?.postMessage(message))
           .catch(() => {});
       }
-      if (!state.sseOpen) showPushNotification(data.payload, prefs);
+      if (desktop) {
+        if (prefs.system && !state.sseOpen) {
+          window.znkDesktop.notify(
+            desktopNotificationOptions(prefs, {
+              title: data.payload?.title || 'ZNK COP',
+              body: data.payload?.body || '',
+              url: data.payload?.url || '/annonces',
+              imageUrl: data.payload?.image || '',
+              monitorName: data.payload?.monitorName || '',
+              test: false,
+              system: true,
+            }),
+          );
+        }
+      } else if (!state.sseOpen) {
+        showPushNotification(data.payload, prefs);
+      }
       void backgroundRefresh({ render: true });
     }
     return;
@@ -686,17 +704,19 @@ async function enablePush(button = null) {
   if (window.znkDesktop?.isDesktop) {
     saveNotificationPreferences({ enabled: true, system: true });
     if (window.znkDesktop.notify) {
-      window.znkDesktop.notify({
-        title: 'ZNK COP',
-        body: 'Les notifications Windows sont activées.',
-        url: '/notifications',
-        silent: !state.notificationPrefs.sound,
-      });
+      window.znkDesktop.notify(
+        desktopNotificationOptions(state.notificationPrefs, {
+          title: 'ZNK COP',
+          body: t('Les notifications apparaissent par-dessus vos fenêtres, à la position configurée.'),
+          url: '/notifications',
+          test: true,
+        }),
+      );
     }
     toast({
       type: 'success',
-      title: 'Notifications de bureau activées',
-      message: 'Les alertes s’affichent dans Windows, même fenêtre réduite.',
+      title: t('Alertes à l’écran activées'),
+      message: t('Les notifications apparaissent par-dessus vos fenêtres, à la position configurée.'),
     });
     return;
   }
@@ -804,16 +824,23 @@ async function disablePush({ all = false } = {}) {
 async function testNotification(button = null) {
   if (button) button.disabled = true;
   try {
-    showTestNotification(state.notificationPrefs);
-    const desktopNative = Boolean(window.znkDesktop?.notify);
-    if (desktopNative) {
-      window.znkDesktop.notify({
-        title: t('ZNK COP — test'),
-        body: t('Notification Windows : tout fonctionne.'),
-        url: '/notifications',
-        silent: !state.notificationPrefs.sound,
+    if (window.znkDesktop?.isDesktop && window.znkDesktop.notify) {
+      window.znkDesktop.notify(
+        desktopNotificationOptions(state.notificationPrefs, {
+          title: t('ZNK COP — test'),
+          body: t('Surcouche ZNK COP : tout fonctionne.'),
+          url: '/notifications',
+          test: true,
+        }),
+      );
+      toast({
+        type: 'success',
+        title: 'Aperçu affiché',
+        message: t('Aperçu affiché dans la surcouche ZNK COP.'),
       });
+      return;
     }
+    showTestNotification(state.notificationPrefs);
     let pushed = null;
     if (state.pushConfig?.subscriptions && state.notificationPrefs.system) {
       try {
@@ -827,11 +854,9 @@ async function testNotification(button = null) {
     toast({
       type: 'success',
       title: 'Aperçu affiché',
-      message: desktopNative
-        ? t('Aperçu affiché et notification Windows envoyée.')
-        : pushed?.sent
-          ? `${pushed.sent} ${t(pushed.sent > 1 ? 'notifications système envoyées' : 'notification système envoyée')}.`
-          : t('Le son, la position et le contenu sont prévisualisés sur cet écran.'),
+      message: pushed?.sent
+        ? `${pushed.sent} ${t(pushed.sent > 1 ? 'notifications système envoyées' : 'notification système envoyée')}.`
+        : t('Le son, la position et le contenu sont prévisualisés sur cet écran.'),
     });
   } catch (error) {
     if (error.code !== 'AUTH_REQUIRED') {
@@ -844,6 +869,67 @@ async function testNotification(button = null) {
 
 function isWindowsDevice() {
   return /Windows/i.test(navigator.userAgent || '');
+}
+
+function openMyInstants() {
+  const url = 'https://www.myinstants.com/';
+  if (window.znkDesktop?.openExternal) {
+    window.znkDesktop.openExternal(url);
+    return;
+  }
+  const opened = window.open(url, '_blank', 'noopener');
+  if (!opened) {
+    toast({ type: 'error', title: t('Impossible d’ouvrir MyInstants.'), message: '' });
+  }
+}
+
+async function useMyInstantsSound(button) {
+  const input = $('#pref-custom-sound');
+  const hint = $('#custom-sound-hint');
+  const raw = String(input?.value || '').trim();
+  if (!raw) {
+    saveNotificationPreferences({ customSoundUrl: '' });
+    if (input) input.value = '';
+    if (hint) {
+      hint.textContent = t('La sonorité choisie sera utilisée.');
+      hint.classList.remove('is-error', 'is-ok');
+    }
+    toast({ type: 'success', title: t('Son personnalisé retiré'), message: t('La sonorité choisie sera utilisée.') });
+    return;
+  }
+  const previous = button.innerHTML;
+  button.disabled = true;
+  button.classList.add('is-loading');
+  if (hint) {
+    hint.textContent = t('Récupération du son MyInstants…');
+    hint.classList.remove('is-error', 'is-ok');
+  }
+  try {
+    const data = await api(`/api/sounds/myinstants?url=${encodeURIComponent(raw)}`);
+    if (!data?.url) throw new Error(t('Impossible de récupérer ce son.'));
+    saveNotificationPreferences({ customSoundUrl: data.url });
+    if (input) input.value = data.url;
+    if (hint) {
+      hint.textContent = data.title
+        ? `${t('Son MyInstants activé')} · ${data.title}`
+        : t('Le son sera joué à chaque alerte.');
+      hint.classList.add('is-ok');
+    }
+    playNotificationSound(state.notificationPrefs.soundStyle, state.notificationPrefs.volume, data.url);
+    toast({ type: 'success', title: t('Son MyInstants activé'), message: data.title || t('Le son sera joué à chaque alerte.') });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      if (hint) {
+        hint.textContent = error.message || t('Impossible de récupérer ce son.');
+        hint.classList.add('is-error');
+      }
+      toast({ type: 'error', title: t('Lien MyInstants invalide'), message: error.message });
+    }
+  } finally {
+    button.innerHTML = previous;
+    button.disabled = false;
+    button.classList.remove('is-loading');
+  }
 }
 
 async function installApp() {
@@ -1426,7 +1512,17 @@ async function handleAction(action, element) {
       await testNotification(element);
       break;
     case 'test-sound':
-      playNotificationSound(state.notificationPrefs.soundStyle, state.notificationPrefs.volume);
+      playNotificationSound(
+        state.notificationPrefs.soundStyle,
+        state.notificationPrefs.volume,
+        state.notificationPrefs.customSoundUrl,
+      );
+      break;
+    case 'open-myinstants':
+      openMyInstants();
+      break;
+    case 'use-myinstants-sound':
+      await useMyInstantsSound(element);
       break;
     default:
       break;
@@ -2698,15 +2794,11 @@ function onLiveItem(item) {
     if (!items.length || !prefs?.enabled) return;
     const matching = items.filter((entry) => notificationMatchesItem(prefs, entry));
     if (!matching.length) return;
-    if (state.installed && prefs.inApp) {
+    if (state.installed && prefs.inApp && !window.znkDesktop?.isDesktop) {
       matching.slice(0, 4).forEach((entry) => showListingNotification(entry, prefs));
     }
-    const showNative =
-      prefs.system &&
-      window.znkDesktop?.notify &&
-      !inQuietHours(prefs) &&
-      (!document.hasFocus() || !prefs.inApp);
-    if (showNative) {
+    const showDesktop = Boolean(window.znkDesktop?.isDesktop) && prefs.system && !inQuietHours(prefs);
+    if (showDesktop) {
       matching.forEach((entry) => notifyDesktop(entry, prefs));
     }
   }, 900);
@@ -2714,16 +2806,40 @@ function onLiveItem(item) {
   scheduleBackgroundSync();
 }
 
+function desktopNotificationOptions(prefs, payload = {}) {
+  return {
+    ...payload,
+    position: prefs.position,
+    duration: prefs.duration,
+    requireInteraction: Boolean(prefs.requireInteraction),
+    sound: Boolean(prefs.sound),
+    soundStyle: prefs.soundStyle,
+    customSoundUrl: prefs.sound ? prefs.customSoundUrl : '',
+    volume: prefs.volume,
+    language: getLanguage() === 'en' ? 'en' : 'fr',
+  };
+}
+
 function notifyDesktop(item, prefs) {
   if (!window.znkDesktop?.notify) return;
   const copy = buildNotificationCopy(prefs, item);
-  window.znkDesktop.notify({
-    title: copy.title,
-    body: copy.body,
-    url: prefs.clickOpensVinted && item.url ? item.url : '/annonces',
-    silent: !prefs.sound,
-    tag: String(item.vintedId || item.id || ''),
-  });
+  const details = prefs.showBrand
+    ? [item.brand, item.size, item.condition].filter(Boolean).join(' · ')
+    : '';
+  window.znkDesktop.notify(
+    desktopNotificationOptions(prefs, {
+      title: copy.title,
+      body: copy.body,
+      url: prefs.clickOpensVinted && item.url ? item.url : '/annonces',
+      itemTitle: item.title || '',
+      imageUrl: prefs.showImage ? item.imageUrl || '' : '',
+      price: prefs.showPrice ? formatPrice(item.priceCents, item.currency) : '',
+      details,
+      monitorName: prefs.showMonitor ? item.monitor?.name || '' : '',
+      time: prefs.showTime ? relativeTime(item.discoveredAt || new Date().toISOString()) : '',
+      test: false,
+    }),
+  );
 }
 
 function scheduleBackgroundSync() {

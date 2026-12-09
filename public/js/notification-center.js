@@ -10,6 +10,7 @@ const POSITION_CLASSES = {
 
 let layer = null;
 let audioContext = null;
+let customAudio = null;
 
 export function unlockNotificationAudio() {
   if (!audioContext) {
@@ -36,8 +37,31 @@ function tone(context, { frequency, start, duration, type = 'sine', volume = 0.5
   oscillator.stop(start + duration + 0.02);
 }
 
-export function playNotificationSound(style = 'chime', volume = 0.7) {
+function playCustomSound(url, volume) {
+  try {
+    if (!customAudio) customAudio = new Audio();
+    if (customAudio.src !== url) {
+      customAudio.src = url;
+      customAudio.preload = 'auto';
+    }
+    customAudio.volume = Math.min(1, Math.max(0, Number(volume) || 0.7));
+    customAudio.currentTime = 0;
+    const attempt = customAudio.play();
+    if (attempt?.catch) {
+      attempt.catch(() => {
+        customAudio = null;
+      });
+    }
+    return true;
+  } catch {
+    customAudio = null;
+    return false;
+  }
+}
+
+export function playNotificationSound(style = 'chime', volume = 0.7, customUrl = '') {
   if (!style || style === 'none') return;
+  if (customUrl && playCustomSound(customUrl, volume)) return;
   unlockNotificationAudio();
   if (!audioContext) return;
   const level = Math.min(1, Math.max(0, Number(volume) || 0.7)) * 0.32;
@@ -164,7 +188,7 @@ export function showListingNotification(item, prefs, { onActivate = null } = {})
   element.addEventListener('mouseleave', () => {
     timer = setTimeout(() => dismiss(element), 2600);
   });
-  if (prefs.sound) playNotificationSound(prefs.soundStyle, prefs.volume);
+  if (prefs.sound) playNotificationSound(prefs.soundStyle, prefs.volume, prefs.customSoundUrl);
   return element;
 }
 
@@ -205,12 +229,12 @@ export function showPushNotification(payload, prefs) {
   while (stack.children.length > 4) stack.firstElementChild.remove();
   const duration = Math.max(3, Math.min(30, Number(prefs?.duration) || 8)) * 1000;
   setTimeout(() => dismiss(element), duration);
-  if (prefs?.sound) playNotificationSound(prefs.soundStyle, prefs.volume);
+  if (prefs?.sound) playNotificationSound(prefs.soundStyle, prefs.volume, prefs.customSoundUrl);
   return element;
 }
 
 export function showTestNotification(prefs) {
-  if (prefs?.sound) playNotificationSound(prefs.soundStyle, prefs.volume);
+  if (prefs?.sound) playNotificationSound(prefs.soundStyle, prefs.volume, prefs.customSoundUrl);
   const stack = ensureLayer(prefs?.position || 'top-right');
   const element = document.createElement('article');
   element.className = 'app-notification is-test';

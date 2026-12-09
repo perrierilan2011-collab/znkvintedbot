@@ -1158,6 +1158,45 @@ const FR_TO_EN = {
   'Notification Windows : tout fonctionne.': 'Windows notification: everything works.',
   'Aperçu affiché et notification Windows envoyée.':
     'Preview shown and Windows notification sent.',
+  'Alertes à l’écran': 'On-screen alerts',
+  'Surcouche active': 'Overlay active',
+  'Surcouche en pause': 'Overlay paused',
+  'Surcouche ZNK COP': 'ZNK COP overlay',
+  'Surcouche ZNK COP active': 'ZNK COP overlay active',
+  'Par-dessus toutes les fenêtres, à la position choisie.':
+    'Above every window, at the chosen position.',
+  'Alertes par-dessus les fenêtres': 'Alerts above other windows',
+  'Les cartes apparaissent au-dessus de vos applications, à la position choisie, sans passer par le centre de notifications Windows.':
+    'Cards appear above your apps, at the chosen position, without going through the Windows notification center.',
+  'Les alertes s’affichent à la position choisie, par-dessus toutes vos fenêtres, même quand ZNK COP est réduite.':
+    'Alerts appear at the chosen position, above all your windows, even when ZNK COP is minimized.',
+  'Alertes par-dessus vos fenêtres, sonorités, position, contenu et recherches : tout se règle ici.':
+    'Alerts above your windows, sounds, position, content and searches: everything is configured here.',
+  'Au-dessus de vos fenêtres': 'Above your windows',
+  'Le son joue avec la surcouche ZNK COP, au volume choisi.':
+    'Sound plays with the ZNK COP overlay, at the chosen volume.',
+  'Son MyInstants': 'MyInstants sound',
+  'Son personnalisé MyInstants': 'Custom MyInstants sound',
+  'Parcourir MyInstants': 'Browse MyInstants',
+  Utiliser: 'Use',
+  'Collez un lien MyInstants : le son MP3 est récupéré automatiquement. Laissez vide pour garder la sonorité ci-dessus.':
+    'Paste a MyInstants link: the MP3 is fetched automatically. Leave empty to keep the sound style above.',
+  'Son MyInstants activé': 'MyInstants sound enabled',
+  'Récupération du son MyInstants…': 'Fetching MyInstants sound…',
+  'Le son sera joué à chaque alerte.': 'The sound will play on every alert.',
+  'Lien MyInstants invalide': 'Invalid MyInstants link',
+  'Impossible de récupérer ce son.': 'Could not fetch that sound.',
+  'Son personnalisé retiré': 'Custom sound removed',
+  'La sonorité choisie sera utilisée.': 'The selected sound style will be used.',
+  'Ouvrez MyInstants pour trouver un son, puis collez son lien ici.':
+    'Open MyInstants to find a sound, then paste its link here.',
+  'Impossible d’ouvrir MyInstants.': 'Could not open MyInstants.',
+  'Alertes à l’écran activées': 'On-screen alerts enabled',
+  'Les notifications apparaissent par-dessus vos fenêtres, à la position configurée.':
+    'Notifications appear above your windows, at the configured position.',
+  'Notification de test envoyée sur la surcouche.': 'Test notification sent to the overlay.',
+  'Surcouche ZNK COP : tout fonctionne.': 'ZNK COP overlay: everything works.',
+  'Aperçu affiché dans la surcouche ZNK COP.': 'Preview shown in the ZNK COP overlay.',
   'Safari : bouton Partager, puis « Sur l’écran d’accueil ».':
     'Safari: Share button, then “Add to Home Screen”.',
   'Navigateur : menu ou icône d’installation, puis « Installer l’application ».':

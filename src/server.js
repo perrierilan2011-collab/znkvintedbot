@@ -45,6 +45,7 @@ import { filtersToPublic, parsePriceToCents } from './lib/filters.js';
 import { startOfToday } from './lib/util.js';
 import { notifications } from './notification.js';
 import { push } from './push.js';
+import { resolveMyInstantsSound, SoundError } from './myinstants.js';
 import { clearScrapeCache } from './lib/vinted.js';
 import { persistence } from './persistence.js';
 import {
@@ -743,6 +744,18 @@ app.get('/api/push/config', (req, res) => {
 
 app.get('/api/push/preferences', (req, res) => {
   res.json({ preferences: push.preferences(req.actor.id) });
+});
+
+app.get('/api/sounds/myinstants', async (req, res) => {
+  try {
+    const result = await resolveMyInstantsSound(req.query.url);
+    res.json(result);
+  } catch (error) {
+    if (error instanceof SoundError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    sendApiError(res, error);
+  }
 });
 
 app.put('/api/push/preferences', (req, res) => {

@@ -61,6 +61,20 @@ test('notification preferences are normalized and clamped', () => {
   assert.equal(prefs.language, 'fr');
   assert.equal(prefs.inApp, true);
   assert.equal(prefs.system, true);
+  assert.equal(prefs.customSoundUrl, '');
+
+  const customSound = normalizeNotificationPrefs({
+    customSoundUrl: 'https://www.myinstants.com/media/sounds/vine-boom.mp3',
+  });
+  assert.equal(customSound.customSoundUrl, 'https://www.myinstants.com/media/sounds/vine-boom.mp3');
+  assert.equal(
+    normalizeNotificationPrefs({ customSoundUrl: 'javascript:alert(1)' }).customSoundUrl,
+    '',
+  );
+  assert.equal(
+    normalizeNotificationPrefs({ customSoundUrl: 'http://www.myinstants.com/sound.mp3' }).customSoundUrl,
+    '',
+  );
 });
 
 test('notification filters respect searches, prices, keywords and quiet hours', () => {
@@ -157,14 +171,15 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.match(serviceWorker, /push:ack/);
   assert.match(serviceWorker, /notificationId/);
   const index = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
+  const packageVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version.replace(/\./g, '\\.');
   assert.match(index, /manifest\.webmanifest/);
   assert.match(index, /data-action="install-app"/);
   assert.match(index, /data-install-only/);
   assert.match(index, /data-nav="app"[^>]*data-app-only[^>]*hidden/);
   assert.match(index, /data-nav="alerts"[^>]*data-app-only[^>]*hidden/);
   assert.match(index, /Télécharger l’app/);
-  assert.match(index, /styles\.css\?v=1\.19\.2/);
-  assert.match(index, /app\.js\?v=1\.19\.2/);
+  assert.match(index, new RegExp(`styles\\.css\\?v=${packageVersion}`));
+  assert.match(index, new RegExp(`app\\.js\\?v=${packageVersion}`));
   assert.doesNotMatch(index, /<img[^>]+src="\/logo\.png"/);
   assert.match(index, /class="boot-wordmark wordmark"/);
   assert.match(index, /class="wordmark sidebar-wordmark"/);
@@ -192,6 +207,8 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   );
   assert.equal(desktopPackage.build.appId, 'app.znkcop.desktop');
   assert.equal(desktopPackage.build.nsis.artifactName, 'ZNK-COP-Setup.${ext}');
+  assert.ok(desktopPackage.build.files.includes('notification.html'));
+  assert.ok(desktopPackage.build.files.includes('notification-preload.cjs'));
   assert.ok(desktopPackage.build.win.target.some((target) => target.target === 'nsis'));
   assert.ok(desktopPackage.build.win.target.some((target) => target.target === 'portable'));
   const desktopMain = fs.readFileSync(path.join(root, 'desktop', 'main.cjs'), 'utf8');
@@ -199,6 +216,16 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.match(desktopMain, /isTrustedSender/);
   assert.match(desktopMain, /setPermissionRequestHandler/);
   assert.match(desktopMain, /znk:window-toggle-maximize/);
+  assert.doesNotMatch(desktopMain, /new Notification/);
+  assert.match(desktopMain, /notification\.html/);
+  assert.match(desktopMain, /alwaysOnTop: true/);
+  assert.match(desktopMain, /showInactive/);
+  assert.match(desktopMain, /znk:notification:add/);
+  const overlay = fs.readFileSync(path.join(root, 'desktop', 'notification.html'), 'utf8');
+  assert.match(overlay, /znkNotification/);
+  assert.match(overlay, /customSoundUrl/);
+  assert.match(overlay, /alwaysOnTop|card-out/);
+  assert.ok(fs.statSync(path.join(root, 'desktop', 'notification-preload.cjs')).size > 0);
   const preload = fs.readFileSync(path.join(root, 'desktop', 'preload.cjs'), 'utf8');
   assert.match(preload, /toggleMaximizeWindow/);
   assert.match(preload, /getWindowState/);
@@ -206,6 +233,9 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.doesNotMatch(views, /logo\.png/);
   assert.match(views, /app-phone-top[\s\S]*class="wordmark"/);
   assert.match(views, /app-phone-appicon">\$\{ICON\('radar'\)\}/);
+  assert.match(views, /data-action="use-myinstants-sound"/);
+  assert.match(views, /data-pref="customSoundUrl"/);
+  assert.match(server, /\/api\/sounds\/myinstants/);
   assert.ok(fs.statSync(path.join(root, 'desktop', 'main.cjs')).size > 0);
   assert.ok(fs.statSync(path.join(root, 'desktop', 'preload.cjs')).size > 0);
 });
