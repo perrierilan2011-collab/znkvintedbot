@@ -22,8 +22,8 @@ export const ROUTES = {
   '/favoris': { key: 'favorites', label: 'Favoris', title: 'Favoris' },
   '/recherches': { key: 'monitors', label: 'Recherches', title: 'Recherches' },
   '/publiques': { key: 'public', label: 'Publiques', title: 'Recherches publiques' },
-  '/notifications': { key: 'notifications', label: 'Notifications', title: 'Notifications Discord' },
-  '/application': { key: 'app', label: 'Application', title: 'Application & notifications' },
+  '/notifications': { key: 'notifications', label: 'Notifications', title: 'Notifications' },
+  '/application': { key: 'app', label: 'Réglages', title: 'Réglages des notifications' },
   '/admin': { key: 'admin', label: 'Panel admin', title: 'Panel administrateur' },
 };
 
@@ -550,7 +550,7 @@ const LEGACY_ROUTES = {
   '/app': '/application',
 };
 
-// Notifications et réglages de l'application ne sont accessibles que dans la PWA installée.
+// Notifications et réglages ne sont accessibles que dans l'application installée.
 export const APP_ONLY_ROUTES = new Set(['/notifications', '/application']);
 
 export function isAppMode() {

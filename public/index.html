@@ -9,16 +9,28 @@
       content="ZNK COP — your Vinted searches. Get every new listing on Discord."
     />
     <title>ZNK COP — Vinted search</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308070a'/%3E%3Cpath d='M15 17h12v5H21v20h6v5H15V17Zm22 0h12v30H37v-5h6V22h-6v-5Z' fill='%23a78bfa'/%3E%3C/svg%3E" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <meta property="og:image" content="/logo.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ZNK COP" />
-    <link rel="stylesheet" href="/styles.css?v=1.18.0" />
+    <link rel="stylesheet" href="/styles.css?v=1.19.0" />
   </head>
   <body>
+    <div class="desktop-titlebar" id="desktop-titlebar" aria-hidden="true">
+      <div class="desktop-titlebar-brand">
+        <img class="desktop-titlebar-logo" src="/logo.png" alt="" />
+        <span class="desktop-titlebar-name">ZNK <em>COP</em></span>
+        <span class="desktop-titlebar-divider"></span>
+        <span class="desktop-titlebar-caption">Centre d'opérations Vinted</span>
+      </div>
+      <span class="desktop-titlebar-live"><span class="live-dot"></span>DESKTOP</span>
+    </div>
+
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
       <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.6 11 23.2a2 2 0 0 1-2.8 0L1.4 16.4a2 2 0 0 1-.6-1.4V4a2 2 0 0 1 2-2h11a2 2 0 0 1 1.4.6l5.4 5.4a4 4 0 0 1 0 5.6Z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
@@ -78,7 +90,7 @@
     </svg>
 
     <div class="boot-screen" id="boot-screen" aria-live="polite">
-      <div class="boot-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></div>
+      <img class="boot-logo" src="/logo.png" alt="ZNK COP" />
       <div class="boot-line"><span></span></div>
       <p>Initialisation de ZNK COP</p>
     </div>
@@ -86,7 +98,7 @@
     <section class="auth-screen" id="auth-screen" hidden>
       <div class="auth-layout">
         <div class="auth-panel">
-          <div class="auth-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></div>
+          <img class="auth-logo" src="/logo.png" alt="ZNK COP" />
           <div class="auth-content">
             <div class="eyebrow"><span class="eyebrow-line"></span>Accès privé</div>
             <h1>Le bon article.<br /><span>Avant tout le monde.</span></h1>
@@ -140,8 +152,8 @@
       <div class="mobile-overlay" id="mobile-overlay" hidden></div>
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-head">
-          <a class="wordmark sidebar-wordmark" href="/" data-nav="home" aria-label="ZNK COP — vue d'ensemble">
-            <span>ZNK</span><span class="wordmark-accent">COP</span>
+          <a class="sidebar-brand" href="/" data-nav="home" aria-label="ZNK COP — vue d'ensemble">
+            <img class="sidebar-logo" src="/logo.png" alt="ZNK COP" />
           </a>
           <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="Fermer le menu">
             <svg class="icon"><use href="#i-x"></use></svg>
@@ -182,11 +194,6 @@
             <svg class="icon"><use href="#i-bell"></use></svg>
             <span>Notifications</span>
             <span class="nav-alert-dot" id="nav-alerts-dot" hidden></span>
-          </a>
-          <a class="nav-item" href="/application" data-nav="app" data-app-only hidden>
-            <svg class="icon"><use href="#i-smartphone"></use></svg>
-            <span>Application</span>
-            <span class="nav-count nav-count-accent">APP</span>
           </a>
           <a class="nav-item" href="/admin" data-nav="admin" id="nav-admin" hidden>
             <svg class="icon"><use href="#i-shield"></use></svg>
@@ -258,6 +265,9 @@
               <svg class="icon"><use href="#i-download"></use></svg>
               <span>Télécharger l’app</span>
             </button>
+            <a class="icon-btn topbar-settings" href="/application" data-nav="app" data-app-only hidden aria-label="Réglages des notifications" title="Réglages des notifications">
+              <svg class="icon"><use href="#i-sliders"></use></svg>
+            </a>
             <button class="icon-btn topbar-help" type="button" data-action="open-guide" aria-label="Ouvrir le guide">
               <svg class="icon"><use href="#i-help"></use></svg>
             </button>
@@ -657,6 +667,6 @@
 
     <input type="file" id="import-monitors-file" accept="application/json,.json" hidden />
 
-    <script type="module" src="/app.js?v=1.18.0"></script>
+    <script type="module" src="/app.js?v=1.19.0"></script>
   </body>
 </html>

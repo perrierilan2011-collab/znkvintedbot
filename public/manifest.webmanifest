@@ -51,12 +51,6 @@
       "short_name": "Favoris",
       "url": "/favoris",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Application",
-      "short_name": "Réglages",
-      "url": "/application",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

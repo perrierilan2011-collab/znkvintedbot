@@ -60,7 +60,7 @@ function buildPushPayload(preferences, item, { test = false } = {}) {
     requireInteraction: Boolean(preferences.requireInteraction),
     silent: !preferences.sound,
     timestamp: Date.now(),
-    url: test ? '/application' : notificationUrl(preferences, item),
+    url: test ? '/notifications' : notificationUrl(preferences, item),
     siteUrl: '/annonces',
     vintedUrl: item?.url || '',
     itemId: item?.id || null,

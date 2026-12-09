@@ -512,7 +512,9 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 function applyAppMode() {
+  const desktop = Boolean(window.znkDesktop?.isDesktop);
   document.body.classList.toggle('is-app', state.installed);
+  document.body.classList.toggle('is-desktop', desktop);
   $$('[data-app-only]').forEach((element) => {
     element.hidden = !state.installed;
   });
@@ -668,7 +670,7 @@ async function enablePush(button = null) {
       window.znkDesktop.notify({
         title: 'ZNK COP',
         body: 'Les notifications Windows sont activées.',
-        url: '/application',
+        url: '/notifications',
         silent: !state.notificationPrefs.sound,
       });
     }
@@ -789,7 +791,7 @@ async function testNotification(button = null) {
       window.znkDesktop.notify({
         title: t('ZNK COP — test'),
         body: t('Notification Windows : tout fonctionne.'),
-        url: '/application',
+        url: '/notifications',
         silent: !state.notificationPrefs.sound,
       });
     }

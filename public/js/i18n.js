@@ -933,6 +933,11 @@ const FR_TO_EN = {
   Application: 'App',
   'Application & notifications': 'App & notifications',
   'Application ZNK COP': 'ZNK COP app',
+  Réglages: 'Settings',
+  'Réglages des notifications': 'Notification settings',
+  'Réglages des alertes': 'Alert settings',
+  'Vos alertes, exactement comme vous voulez.': 'Your alerts, exactly how you want them.',
+  'Tester une notification': 'Test a notification',
   'Le bot, directement sur votre écran.': 'The bot, right on your screen.',
   'Installez ZNK COP comme une vraie application et choisissez exactement comment le bot vous prévient.':
     'Install ZNK COP like a real app and choose exactly how the bot alerts you.',

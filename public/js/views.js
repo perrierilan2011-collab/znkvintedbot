@@ -1072,7 +1072,16 @@ export function renderAlertsPage() {
         <h1>Chaque trouvaille, au bon endroit.</h1>
         <p>Quand une annonce apparaît, ZNK COP l'envoie sur Discord avec sa photo, son prix et un lien direct — sans jamais noyer le salon.</p>
       </div>
-      ${pageActions({ primary: 'Nouvelle recherche' })}
+      <div class="page-actions">
+        <a class="btn btn-quiet" href="/application" data-nav="app">
+          ${ICON('sliders')}
+          <span>Réglages des alertes</span>
+        </a>
+        <button class="btn btn-primary" type="button" data-action="add-monitor">
+          ${ICON('plus')}
+          <span>Nouvelle recherche</span>
+        </button>
+      </div>
     </div>
     <div class="alerts-grid">
       <aside class="alerts-side">
@@ -1754,8 +1763,8 @@ export function renderApplicationPage() {
   main.innerHTML = `
     <div class="page-head app-page-head">
       <div class="page-head-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span>${esc(t('Application ZNK COP'))} ${eyebrowDate()}</div>
-        <h1>${esc(t('Le bot, directement sur votre écran.'))}</h1>
+        <div class="eyebrow"><span class="eyebrow-line"></span>${esc(t('Réglages des notifications'))} ${eyebrowDate()}</div>
+        <h1>${esc(t('Vos alertes, exactement comme vous voulez.'))}</h1>
         <p class="page-subtitle">${esc(
           desktop
             ? t('Votre application de bureau est installée. Choisissez comment le bot vous prévient sur ce PC.')
@@ -1763,9 +1772,9 @@ export function renderApplicationPage() {
         )}</p>
       </div>
       <div class="page-actions">
-        <button class="btn btn-primary" type="button" data-action="install-app">
-          ${ICON('download')}
-          <span>${installed ? esc(t('Application installée')) : esc(t('Installer l’application'))}</span>
+        <button class="btn btn-primary" type="button" data-action="test-notification">
+          ${ICON('play')}
+          <span>${esc(t('Tester une notification'))}</span>
         </button>
       </div>
     </div>
@@ -1801,7 +1810,7 @@ export function renderApplicationPage() {
         <span class="app-phone-speaker"></span>
         <div class="app-phone-screen">
           <div class="app-phone-top">
-            <span class="wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></span>
+            <img class="app-phone-logo" src="/logo.png" alt="" />
             <span class="live-dot"></span>
           </div>
           <div class="app-phone-notification">
@@ -2134,7 +2143,10 @@ export function renderApplicationPage() {
       </div>
     </section>
 
-    <section class="panel settings-panel install-panel">
+    ${
+      desktop
+        ? ''
+        : `<section class="panel settings-panel install-panel">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">${ICON('download')}${esc(t('Installer l’application'))}</h2>
@@ -2163,7 +2175,8 @@ export function renderApplicationPage() {
         </button>
         <p class="field-hint">${esc(t('Aucune boutique d’applications : le site s’installe directement depuis votre navigateur.'))}</p>
       </div>
-    </section>
+    </section>`
+    }
   `;
 }
 

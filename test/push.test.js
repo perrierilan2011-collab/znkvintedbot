@@ -135,7 +135,7 @@ test('push payload opens Vinted or the dashboard and keeps the image setting', (
   const noImage = buildPushPayload(normalizeNotificationPrefs({ ...prefs, showImage: false }), makeItem());
   assert.equal(noImage.image, undefined);
   const testPayload = buildPushPayload(prefs, null, { test: true });
-  assert.equal(testPayload.url, '/application');
+  assert.equal(testPayload.url, '/notifications');
   assert.equal(testPayload.test, true);
 });
 
@@ -163,8 +163,11 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.match(index, /data-nav="app"[^>]*data-app-only[^>]*hidden/);
   assert.match(index, /data-nav="alerts"[^>]*data-app-only[^>]*hidden/);
   assert.match(index, /Télécharger l’app/);
-  assert.match(index, /styles\.css\?v=1\.18\.0/);
-  assert.match(index, /app\.js\?v=1\.18\.0/);
+  assert.match(index, /styles\.css\?v=1\.19\.0/);
+  assert.match(index, /app\.js\?v=1\.19\.0/);
+  assert.match(index, /src="\/logo\.png"/);
+  assert.match(index, /class="desktop-titlebar"/);
+  assert.doesNotMatch(index, /class="nav-item" href="\/application"/);
   const core = fs.readFileSync(path.join(root, 'public', 'js', 'core.js'), 'utf8');
   assert.match(core, /APP_ONLY_ROUTES/);
   assert.match(core, /isAppMode/);

@@ -106,6 +106,12 @@ function createWindow() {
     title: 'ZNK COP',
     backgroundColor: '#08070a',
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#08070a',
+      symbolColor: '#c4b5fd',
+      height: 44,
+    },
     icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -222,7 +228,8 @@ function createTray() {
     tray.setToolTip('ZNK COP');
     const menu = Menu.buildFromTemplate([
       { label: 'Ouvrir ZNK COP', click: showWindow },
-      { label: 'Notifications', click: () => openInApp('/application') },
+      { label: 'Notifications', click: () => openInApp('/notifications') },
+      { label: 'Réglages des alertes', click: () => openInApp('/application') },
       { type: 'separator' },
       {
         label: 'Lancer au démarrage',
@@ -258,7 +265,8 @@ function createApplicationMenu() {
       label: 'Application',
       submenu: [
         { label: 'Ouvrir ZNK COP', click: showWindow },
-        { label: 'Notifications', click: () => openInApp('/application') },
+        { label: 'Notifications', click: () => openInApp('/notifications') },
+        { label: 'Réglages des alertes', click: () => openInApp('/application') },
         { type: 'separator' },
         { label: 'Actualiser', accelerator: 'F5', click: () => mainWindow?.webContents.reload() },
         { type: 'separator' },
