@@ -1108,8 +1108,16 @@ const FR_TO_EN = {
   'ZNK COP rejoint votre écran d’accueil.': 'ZNK COP is joining your home screen.',
   'Installation annulée': 'Installation cancelled',
   'Vous pouvez réessayer plus tard depuis cette page.': 'You can try again later from this page.',
+  'Vous pouvez réessayer avec le bouton en haut à droite.':
+    'You can try again with the button in the top right.',
   'Installation impossible': 'Installation failed',
   'Installer ZNK COP': 'Install ZNK COP',
+  'Télécharger l’app': 'Get the app',
+  'Application requise': 'App required',
+  'Les notifications sont disponibles uniquement dans l’application installée.':
+    'Notifications are only available in the installed app.',
+  'Les notifications et leurs réglages sont disponibles uniquement dans l’application installée.':
+    'Notifications and their settings are only available in the installed app.',
   'Safari : bouton Partager, puis « Sur l’écran d’accueil ».':
     'Safari: Share button, then “Add to Home Screen”.',
   'Navigateur : menu ou icône d’installation, puis « Installer l’application ».':

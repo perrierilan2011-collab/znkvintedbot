@@ -550,9 +550,25 @@ const LEGACY_ROUTES = {
   '/app': '/application',
 };
 
+// Notifications et réglages de l'application ne sont accessibles que dans la PWA installée.
+export const APP_ONLY_ROUTES = new Set(['/notifications', '/application']);
+
+export function isAppMode() {
+  try {
+    return Boolean(
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+        window.matchMedia?.('(display-mode: window-controls-overlay)').matches ||
+        window.navigator?.standalone === true,
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function routeInfo() {
   const requested = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
-  const path = LEGACY_ROUTES[requested] || requested;
+  let path = LEGACY_ROUTES[requested] || requested;
+  if (APP_ONLY_ROUTES.has(path) && !isAppMode()) path = '/';
   return { path: ROUTES[path] ? path : '/', ...(ROUTES[path] || ROUTES['/']) };
 }
 

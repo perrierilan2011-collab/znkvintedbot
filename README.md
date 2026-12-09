@@ -20,8 +20,8 @@ ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. 
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et notifications dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des recherches, journal des envois, statistiques 7 jours, activité en temps réel (SSE). Chaque carte d'annonce indique depuis combien de temps elle a été reçue sur ZNK COP.
 - **Favoris d'annonces** : un cœur sur chaque carte enregistre l'annonce dans la page **Favoris**, avec son compteur dans la navigation. Les favoris sont personnels, conservés dans Supabase et restent consultables même après la suppression de la recherche d'origine.
-- **Application installable (PWA)** : un bouton **Installer l'app** dans la barre supérieure, un manifeste, des icônes et un service worker permettent d'installer ZNK COP sur ordinateur, Android et iPhone, en plein écran, avec un accès hors ligne minimal.
-- **Notifications personnalisables** : la page `/application` règle les notifications système Web Push (même application fermée), les alertes dans la page, six sonorités avec volume, la position et la durée d'affichage, le contenu (photo, prix, marque, recherche, temps), l'ouverture Vinted, les recherches autorisées, les prix, les mots-clés inclus/exclus et les heures calmes.
+- **Application installable (PWA)** : un bouton **Télécharger l'app** en haut à droite installe directement ZNK COP sur ordinateur, Android et iPhone, en plein écran, avec un accès hors ligne minimal.
+- **Notifications personnalisables, uniquement dans l'app** : la page `/application` (visible seulement une fois l'application installée) règle les notifications système Web Push (même application fermée), les alertes dans la page, six sonorités avec volume, la position et la durée d'affichage, le contenu (photo, prix, marque, recherche, temps), l'ouverture Vinted, les recherches autorisées, les prix, les mots-clés inclus/exclus et les heures calmes. Le site dans un navigateur n'affiche aucune notification.
 - **Push privé et fiable** : chaque abonnement est lié au compte connecté, les clés VAPID sont générées automatiquement sur le serveur, les filtres et les heures calmes sont appliqués côté serveur, et les abonnements expirés sont nettoyés.
 - **Filtres façon Vinted** : catégorie, état, marque, taille, couleur et prix, en multi-sélection avec compteurs et recherche dans les listes. Les facettes sont alimentées par les annonces réellement captées ; la recherche libre, le filtre par recherche et le tri restent disponibles.
 - **Types d'objets exclus par recherche** : bannissez des types (chaussures, bas, sacs…) pour un lien donné. Les annonces correspondantes sont écartées avant l'enregistrement : elles n'apparaissent ni sur le site ni dans les webhooks.
@@ -113,9 +113,9 @@ Chaque carte d'annonce possède un bouton **cœur** pour l'ajouter aux **Favoris
 
 ### Application et notifications
 
-Le bouton **Installer l'app** de la barre supérieure ouvre l'application installable. Sur ordinateur et Android, le navigateur propose l'installation directement ; sur iPhone et iPad, ouvrez le site dans Safari, touchez **Partager**, puis **Sur l'écran d'accueil**. L'application utilise le même compte Discord et retrouve les recherches, favoris et réglages.
+Le site reste utilisable dans un navigateur classique, mais les notifications sont réservées à l'application installée. Le bouton **Télécharger l'app** en haut à droite lance directement l'installation : sur ordinateur et Android, le navigateur affiche sa fenêtre d'installation ; sur iPhone et iPad, ouvrez le site dans Safari, touchez **Partager**, puis **Sur l'écran d'accueil**. Une fois installée, l'application utilise le même compte Discord et retrouve les recherches, favoris et réglages. Les onglets **Notifications** et **Application** n'apparaissent que dans l'application installée.
 
-La page **Application** (`/application`) centralise les notifications :
+La page **Application** (`/application`, uniquement dans l'app) centralise les notifications :
 
 - **Notifications système** : activez-les sur chaque appareil. Le navigateur demande l'autorisation, puis ZNK COP envoie un Web Push même lorsque l'application est fermée. Les clés VAPID sont créées automatiquement et conservées dans les réglages Supabase.
 - **Alertes dans l'application** : une carte animée apparaît quand la page est ouverte, avec la photo, le prix, la marque, la recherche et le temps écoulé. La position (quatre coins), la durée (3 à 30 secondes) et le contenu se règlent séparément.
@@ -140,6 +140,8 @@ Supabase conserve l'état complet de SQLite dans une seule ligne JSONB. C'est la
 2. Ouvrez le **SQL Editor** et exécutez [`supabase/schema.sql`](supabase/schema.sql).
 3. Renseignez `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et éventuellement `SUPABASE_STATE_TABLE`.
 4. Déployez.
+
+Le fichier [`supabase/recovery.sql`](supabase/recovery.sql) crée la même table, vérifie le nombre de recherches, comptes, annonces et favoris sauvegardés, liste les recherches et crée une copie de sécurité horodatée. Exécutez-le si vous devez contrôler ou restaurer une sauvegarde existante.
 
 Au démarrage, ZNK COP restaure la sauvegarde distante si la base locale est vide. Si une base locale contient déjà des données, elle est conservée en priorité. L'état est ensuite sauvegardé quelques secondes après chaque modification et une dernière fois à l'arrêt du serveur. La table `znk_state` doit contenir la ligne `id = 1` ; le schéma fourni s'en charge.
 
@@ -273,5 +275,6 @@ scripts/
   generate-icons.mjs   régénère les icônes PWA
 supabase/
   schema.sql           table znk_state et RLS
+  recovery.sql         vérification et copie de sécurité des sauvegardes
 test/                  tests unitaires
 ```

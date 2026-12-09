@@ -2,6 +2,7 @@ import {
   $,
   $$,
   AGE_FEATURE,
+  APP_ONLY_ROUTES,
   ICON,
   INTERVAL_FEATURE,
   MAX_INTERVAL_SECONDS,
@@ -20,6 +21,7 @@ import {
   guideDialog,
   hideBoot,
   intervalFeatureKey,
+  isAppMode,
   isEditableElement,
   main,
   monitorDialog,
@@ -201,7 +203,8 @@ function startTimers() {
 
 async function init() {
   bindStaticEvents();
-  state.installed = isStandaloneApp();
+  state.installed = isAppMode();
+  applyAppMode();
   try {
     const auth = await api('/api/auth/status', { authAware: false });
     applyAuthMode(auth);
@@ -247,7 +250,10 @@ async function startApp() {
   document.body.classList.remove('is-login');
 
   try {
-    await Promise.all([loadOverviewData(), loadPushConfig({ silent: true })]);
+    await Promise.all([
+      loadOverviewData(),
+      state.installed ? loadPushConfig({ silent: true }) : Promise.resolve(),
+    ]);
   } catch (error) {
     if (error.code === 'AUTH_REQUIRED') return;
     renderFatal(error);
@@ -510,12 +516,14 @@ function isIosDevice() {
   );
 }
 
-function isStandaloneApp() {
-  return (
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    window.matchMedia?.('(display-mode: window-controls-overlay)').matches ||
-    window.navigator.standalone === true
-  );
+function applyAppMode() {
+  document.body.classList.toggle('is-app', state.installed);
+  $$('[data-app-only]').forEach((element) => {
+    element.hidden = !state.installed;
+  });
+  $$('[data-install-only]').forEach((element) => {
+    element.hidden = state.installed;
+  });
 }
 
 function updateNotificationPermission() {
@@ -523,6 +531,7 @@ function updateNotificationPermission() {
 }
 
 async function loadPushConfig({ silent = false } = {}) {
+  if (!state.installed) return null;
   state.pushLoading = true;
   try {
     const data = await api('/api/push/config');
@@ -627,9 +636,21 @@ function handleServiceWorkerMessage(event) {
   const data = event.data;
   if (!data?.type) return;
   if (data.type === 'push:received') {
-    if (data.payload?.test) return;
-    if (!state.sseOpen) showPushNotification(data.payload, state.notificationPrefs);
-    void backgroundRefresh({ render: true });
+    const prefs = state.notificationPrefs;
+    const handled =
+      state.installed && prefs?.enabled && prefs.inApp && !data.payload?.test;
+    if (handled) {
+      const message = { type: 'push:ack', notificationId: data.notificationId };
+      const controller = navigator.serviceWorker.controller;
+      if (controller) controller.postMessage(message);
+      else {
+        navigator.serviceWorker.ready
+          .then((registration) => registration.active?.postMessage(message))
+          .catch(() => {});
+      }
+      if (!state.sseOpen) showPushNotification(data.payload, prefs);
+      void backgroundRefresh({ render: true });
+    }
     return;
   }
   if (data.type === 'push:clicked') {
@@ -638,6 +659,14 @@ function handleServiceWorkerMessage(event) {
 }
 
 async function enablePush(button = null) {
+  if (!state.installed) {
+    toast({
+      type: 'error',
+      title: 'Application requise',
+      message: 'Les notifications sont disponibles uniquement dans l’application installée.',
+    });
+    return;
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
     toast({
       type: 'error',
@@ -786,15 +815,12 @@ async function installApp() {
       if (choice.outcome === 'accepted') {
         toast({ type: 'success', title: 'Installation lancée', message: 'ZNK COP rejoint votre écran d’accueil.' });
       } else {
-        toast({ title: 'Installation annulée', message: 'Vous pouvez réessayer plus tard depuis cette page.' });
+        toast({ title: 'Installation annulée', message: 'Vous pouvez réessayer avec le bouton en haut à droite.' });
       }
     } catch (error) {
       toast({ type: 'error', title: 'Installation impossible', message: error.message });
     }
     return;
-  }
-  if (state.route !== '/application') {
-    navigate('/application');
   }
   toast({
     title: 'Installer ZNK COP',
@@ -825,7 +851,14 @@ async function loadDeliveries({ skeleton = true, silent = false } = {}) {
 }
 
 function navigate(path, { replace = false } = {}) {
-  const clean = path.replace(/\/+$/, '') || '/';
+  let clean = path.replace(/\/+$/, '') || '/';
+  if (APP_ONLY_ROUTES.has(clean) && !state.installed) {
+    toast({
+      title: 'Application requise',
+      message: 'Les notifications et leurs réglages sont disponibles uniquement dans l’application installée.',
+    });
+    clean = '/';
+  }
   if (
     !['/', '/annonces', '/favoris', '/recherches', '/publiques', '/notifications', '/application', '/admin'].includes(
       clean,
@@ -875,6 +908,7 @@ function bindStaticEvents() {
   window.addEventListener('appinstalled', () => {
     state.installed = true;
     state.installPrompt = null;
+    applyAppMode();
     if (state.route === '/application' && state.overview) renderRoute();
     toast({ type: 'success', title: 'Application installée', message: 'ZNK COP est prêt sur votre écran d’accueil.' });
   });
@@ -2613,7 +2647,7 @@ function onLiveItem(item) {
     const prefs = state.notificationPrefs;
     const items = [...state.liveItemBuffer];
     state.liveItemBuffer = [];
-    if (!items.length) return;
+    if (!items.length || !state.installed) return;
     if (prefs?.enabled && prefs.inApp) {
       items
         .filter((entry) => notificationMatchesItem(prefs, entry))

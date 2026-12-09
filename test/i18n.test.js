@@ -53,6 +53,16 @@ test('the interface defaults to English', () => {
   assert.equal(t('Mots-clés à inclure'), 'Keywords to include');
   assert.equal(t('Aperçu affiché'), 'Preview shown');
   assert.equal(t('Application installée'), 'App installed');
+  assert.equal(t('Télécharger l’app'), 'Get the app');
+  assert.equal(t('Application requise'), 'App required');
+  assert.equal(
+    t('Les notifications sont disponibles uniquement dans l’application installée.'),
+    'Notifications are only available in the installed app.',
+  );
+  assert.equal(
+    t('Les notifications et leurs réglages sont disponibles uniquement dans l’application installée.'),
+    'Notifications and their settings are only available in the installed app.',
+  );
   assert.equal(t('Tout est prêt.'), 'Everything is ready.');
   assert.equal(t('Ce délai est réservé au compte administrateur.'), 'This delay is reserved for the administrator account.');
   assert.equal(t('Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.'), 'Type a delay between 5 and 3600 seconds. Vinted may rate-limit requests.');

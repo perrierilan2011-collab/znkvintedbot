@@ -154,12 +154,23 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.match(serviceWorker, /addEventListener\('notificationclick'/);
   assert.match(serviceWorker, /showNotification/);
   assert.match(serviceWorker, /pushsubscriptionchange/);
+  assert.match(serviceWorker, /push:ack/);
+  assert.match(serviceWorker, /notificationId/);
   const index = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
   assert.match(index, /manifest\.webmanifest/);
   assert.match(index, /data-action="install-app"/);
-  assert.match(index, /data-nav="app"/);
-  assert.match(index, /styles\.css\?v=1\.16\.0/);
-  assert.match(index, /app\.js\?v=1\.16\.0/);
+  assert.match(index, /data-install-only/);
+  assert.match(index, /data-nav="app"[^>]*data-app-only[^>]*hidden/);
+  assert.match(index, /data-nav="alerts"[^>]*data-app-only[^>]*hidden/);
+  assert.match(index, /Télécharger l’app/);
+  assert.match(index, /styles\.css\?v=1\.17\.0/);
+  assert.match(index, /app\.js\?v=1\.17\.0/);
+  const core = fs.readFileSync(path.join(root, 'public', 'js', 'core.js'), 'utf8');
+  assert.match(core, /APP_ONLY_ROUTES/);
+  assert.match(core, /isAppMode/);
+  const app = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
+  assert.match(app, /state\.installed && prefs\?\.enabled && prefs\.inApp/);
+  assert.match(app, /data-app-only/);
 });
 
 test('push subscriptions and preferences are stored per account and exported', () => {

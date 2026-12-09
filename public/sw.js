@@ -1,4 +1,4 @@
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 const CACHE = `znk-cop-${VERSION}`;
 const SHELL = [
   '/',
@@ -115,6 +115,8 @@ self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(resubscribe(event.oldSubscription));
 });
 
+const pendingPushAcks = new Map();
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -145,16 +147,29 @@ self.addEventListener('push', (event) => {
     vibrate: data.silent ? [] : [80, 40, 80],
     actions: Array.isArray(data.actions) && data.actions.length ? data.actions : undefined,
   };
+  const notificationId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   event.waitUntil(
     (async () => {
       const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const visible = clientsList.filter((client) => client.visibilityState === 'visible');
-      if (visible.length) {
-        // L'application affiche la notification personnalisée dans la page.
-        for (const client of visible) {
-          client.postMessage({ type: 'push:received', payload: data });
-        }
-        return;
+      // Une notification de test doit toujours apparaître dans le système.
+      if (visible.length && !data.test) {
+        const handled = await new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            pendingPushAcks.delete(notificationId);
+            resolve(false);
+          }, 900);
+          pendingPushAcks.set(notificationId, () => {
+            clearTimeout(timer);
+            pendingPushAcks.delete(notificationId);
+            resolve(true);
+          });
+          for (const client of visible) {
+            client.postMessage({ type: 'push:received', payload: data, notificationId });
+          }
+        });
+        // L'application installée affiche déjà la carte personnalisée dans la page.
+        if (handled) return;
       }
       await self.registration.showNotification(title, options);
     })(),
@@ -190,4 +205,8 @@ self.addEventListener('notificationclick', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'push:ack' && event.data.notificationId) {
+    const resolve = pendingPushAcks.get(event.data.notificationId);
+    if (resolve) resolve();
+  }
 });
