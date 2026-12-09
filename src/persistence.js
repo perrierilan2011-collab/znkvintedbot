@@ -12,12 +12,23 @@ function safeTableName() {
     : 'znk_state';
 }
 
-function headers() {
-  return {
-    apikey: config.supabaseServiceKey,
-    authorization: `Bearer ${config.supabaseServiceKey}`,
+export function supabaseHeaders(key) {
+  const value = String(key || '').trim();
+  const result = {
+    apikey: value,
     'content-type': 'application/json',
   };
+  // New Supabase secret keys (sb_secret_...) are opaque, not JWTs. Supabase
+  // recommends sending them on the apikey header only. Legacy service_role
+  // keys are JWTs and still use both headers.
+  if (value && !value.startsWith('sb_')) {
+    result.authorization = `Bearer ${value}`;
+  }
+  return result;
+}
+
+function headers() {
+  return supabaseHeaders(config.supabaseServiceKey);
 }
 
 function isMissingTableError(error) {
@@ -35,12 +46,12 @@ function normalizeSupabaseError(error) {
   }
   if (/row-level security|new row violates|permission denied|42501/i.test(message)) {
     return new Error(
-      'Supabase refuse la sauvegarde. Utilisez la clé service_role (et non anon ou publishable) dans SUPABASE_SERVICE_ROLE_KEY, puis exécutez supabase/schema.sql.',
+      'Supabase refuse la sauvegarde. Utilisez la clé secret (sb_secret_...) ou service_role, jamais la clé publishable/anon, puis exécutez supabase/schema.sql.',
     );
   }
   if (/Invalid API key|JWT|401|403|No API key/i.test(message)) {
     return new Error(
-      'Clé Supabase refusée. Vérifiez SUPABASE_SERVICE_ROLE_KEY et utilisez la clé service_role du projet.',
+      'Clé Supabase refusée. Copiez la clé secret (sb_secret_...) dans Supabase → Project Settings → API Keys, puis collez-la dans SUPABASE_SERVICE_ROLE_KEY sur Railway.',
     );
   }
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|timed out|aborted/i.test(message)) {
