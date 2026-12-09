@@ -16,9 +16,10 @@ ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. 
 - **Comptes Discord** : connexion OAuth2 (`identify` + `guilds.join`). Chaque compte ne voit et ne gère que ses propres recherches ; l'administrateur voit tout.
 - **Ajout automatique au serveur** : chaque connexion Discord ajoute le compte au serveur `DISCORD_GUILD_ID`. La commande `/add` reste disponible pour rattraper les comptes existants.
 - **Niveaux d'accès et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, et choix du niveau **Libre**, **VIP** ou **Admin uniquement** pour chaque fonctionnalité. L'état Discord et Supabase reste visible.
-- **Persistance Supabase** : les comptes, recherches, annonces, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
+- **Persistance Supabase** : les comptes, recherches, annonces, favoris, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et notifications dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des recherches, journal des envois, statistiques 7 jours, activité en temps réel (SSE). Chaque carte d'annonce indique depuis combien de temps elle a été reçue sur ZNK COP.
+- **Favoris d'annonces** : un cœur sur chaque carte enregistre l'annonce dans la page **Favoris**, avec son compteur dans la navigation. Les favoris sont personnels, conservés dans Supabase et restent consultables même après la suppression de la recherche d'origine.
 - **Filtres façon Vinted** : catégorie, état, marque, taille, couleur et prix, en multi-sélection avec compteurs et recherche dans les listes. Les facettes sont alimentées par les annonces réellement captées ; la recherche libre, le filtre par recherche et le tri restent disponibles.
 - **Types d'objets exclus par recherche** : bannissez des types (chaussures, bas, sacs…) pour un lien donné. Les annonces correspondantes sont écartées avant l'enregistrement : elles n'apparaissent ni sur le site ni dans les webhooks.
 - **Recherches publiques** : un onglet dédié rassemble les recherches publiées par l'administrateur. Un clic sur une recherche ouvre directement ses annonces dans le flux, avec une bannière pour consulter les détails, l'ajouter à ses recherches sous forme de copie personnelle, puis la modifier librement avec ses propres filtres, son délai et son webhook.
@@ -105,6 +106,8 @@ Chaque rang dispose aussi d'un quota de **recherches** et de **URLs par recherch
 
 Les recherches sont rattachées à leur propriétaire. Un compte standard ne voit que ses recherches, ses annonces et son activité. L'administrateur voit l'ensemble du serveur.
 
+Chaque carte d'annonce possède un bouton **cœur** pour l'ajouter aux **Favoris**. La page `/favoris` rassemble ces annonces pour le compte connecté, avec le compteur dans la navigation. Un favori est un instantané personnel : il conserve le titre, le prix, la photo, l'URL Vinted et le nom de la recherche d'origine, et reste disponible même si cette recherche est supprimée ou si l'annonce sort de la rétention habituelle. Deux comptes ont des favoris indépendants.
+
 L'onglet **Publiques** est visible par tous. L'administrateur y publie une recherche avec le bouton **Publier une recherche** ou depuis le panel admin. Plusieurs recherches publiques peuvent utiliser la même URL Vinted avec des filtres différents, par exemple **Stone Island 50 €** et **Stone Island 100 €**. Un clic sur une recherche publique ouvre le flux d'annonces filtré sur cette recherche, sans l'ajouter à votre compte. Utilisez le bouton **+** pour créer votre copie personnelle, puis le **cœur** pour la modifier. La bannière affiche son auteur, sa fréquence et ses filtres, avec les boutons **Détails**, **Ajouter à mes recherches** ou **Modifier**. Les annonces publiques n'apparaissent pas dans le flux général : elles restent visibles uniquement lorsqu'une recherche publique est ouverte explicitement. Une fois ajoutée, la copie personnelle apparaît dans **Recherches**, porte un badge **Favori** et reste entièrement modifiable. Supprimer cette copie retire le favori. Plusieurs comptes peuvent suivre la même URL Vinted sans conflit.
 
 Chaque recherche personnelle peut être **dupliquée** depuis sa carte. La copie reprend les liens, la fréquence, l'âge maximum et les filtres autorisés par votre niveau d'accès, mais reste privée et sans notifications Discord pour éviter les doubles envois. Vous pouvez ensuite la personnaliser et lui ajouter son propre webhook. La duplication d'une recherche publique se fait avec le bouton **+** du catalogue.
@@ -190,6 +193,9 @@ Toutes les routes `/api/*` sont protégées par Discord OAuth. Les mutations exi
 | `POST` | `/api/monitors/:id/scan` | Lancer un scan immédiat. |
 | `POST` | `/api/monitors/:id/test` | Envoyer un message de test au webhook/salon. |
 | `GET` | `/api/items` | Pagination, recherche, tri, filtres par recherche, prix, état, marque et taille. |
+| `GET` | `/api/favorites` | Liste personnelle des annonces mises en favori. |
+| `POST` | `/api/favorites` | Ajouter une annonce (`itemId`) à ses favoris. |
+| `DELETE` | `/api/favorites/:vintedId` | Retirer une annonce de ses favoris. |
 | `GET` | `/api/deliveries` | Journal des notifications. |
 | `POST` | `/api/deliveries/:id/retry` | Réessayer un envoi échoué. |
 | `GET` | `/api/admin/overview` | Statistiques serveur, fonctionnalités, modèle, persistance (admin). |

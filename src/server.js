@@ -358,6 +358,50 @@ function publicMonitorResponse(monitor, actor = null) {
   };
 }
 
+function favoriteIdsFor(actor) {
+  return new Set(actor?.id ? db.getFavoriteVintedIds(actor.id) : []);
+}
+
+function publicItemResponse(row, favoriteIds = null) {
+  return {
+    ...toPublicItem(row),
+    isFavorite: Boolean(favoriteIds?.has(row.vinted_id)),
+  };
+}
+
+function toPublicFavorite(row) {
+  return {
+    id: row.item_id || `fav-${row.id}`,
+    favoriteId: row.id,
+    vintedId: row.vinted_id,
+    title: row.title,
+    brand: row.brand,
+    size: row.size,
+    condition: row.condition,
+    priceCents: row.price_cents,
+    totalPriceCents: row.total_price_cents,
+    currency: row.currency,
+    imageUrl: row.image_url,
+    url: row.url,
+    domain: row.domain,
+    favouriteCount: row.favourite_count,
+    discoveredAt: row.discovered_at || row.created_at,
+    postedAt: null,
+    postedAgeMinutes: null,
+    isBaseline: false,
+    notificationStatus: 'none',
+    isNew: false,
+    isFavorite: true,
+    favoritedAt: row.created_at,
+    monitor: {
+      id: null,
+      name: row.monitor_name || '',
+      domain: row.domain,
+      isPublic: false,
+    },
+  };
+}
+
 function featureWithLevel(feature, flags) {
   const level = FEATURE_LEVELS.includes(flags[feature.key]) ? flags[feature.key] : 'free';
   return {
@@ -391,7 +435,8 @@ app.get('/api/overview', (req, res) => {
   const publicMonitors = db
     .listPublicMonitorsWithCounts(today, req.actor?.id || null)
     .map((monitor) => publicMonitorResponse(monitor, req.actor));
-  const items = db.getLatestItems(9, ownerId).map(toPublicItem);
+  const favoriteIds = favoriteIdsFor(req.actor);
+  const items = db.getLatestItems(9, ownerId).map((row) => publicItemResponse(row, favoriteIds));
   const activity = db.getActivity(9, ownerId).map(toPublicActivity);
   const days = db.getItemsByDay(7, ownerId);
   const errors = monitors.filter((monitor) => monitor.status === 'error').length;
@@ -407,6 +452,7 @@ app.get('/api/overview', (req, res) => {
     monitors,
     publicMonitors,
     items,
+    favoritesCount: db.countFavorites(req.actor.id),
     activity,
     days,
     serverTime: new Date().toISOString(),
@@ -598,8 +644,9 @@ app.get('/api/items', (req, res) => {
     category,
     color,
   });
+  const favoriteIds = favoriteIdsFor(req.actor);
   res.json({
-    items: rows.map(toPublicItem),
+    items: rows.map((row) => publicItemResponse(row, favoriteIds)),
     facets: db.getItemFacets(ownerId, monitorId),
     page,
     limit,
@@ -619,7 +666,43 @@ app.get('/api/items/:id', (req, res) => {
   ) {
     return res.status(404).json({ error: 'Annonce introuvable.' });
   }
-  res.json({ item: toPublicItem(item) });
+  res.json({ item: publicItemResponse(item, favoriteIdsFor(req.actor)) });
+});
+
+app.get('/api/favorites', (req, res) => {
+  res.json({
+    favorites: db.listFavorites(req.actor.id).map(toPublicFavorite),
+  });
+});
+
+app.post('/api/favorites', (req, res) => {
+  try {
+    const itemId = Number.parseInt(req.body?.itemId, 10);
+    const item = Number.isInteger(itemId) ? db.getItem(itemId) : null;
+    if (!item) return res.status(404).json({ error: 'Annonce introuvable.' });
+    if (!req.actor.isAdmin && item.monitor_owner_id !== req.actor.id && !item.monitor_is_public) {
+      return res.status(404).json({ error: 'Annonce introuvable.' });
+    }
+    const favorite = db.addFavorite(req.actor.id, item);
+    if (!favorite) return res.status(400).json({ error: 'Annonce invalide.' });
+    res.status(201).json({
+      favorite: toPublicFavorite(favorite),
+      count: db.countFavorites(req.actor.id),
+    });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+app.delete('/api/favorites/:vintedId', (req, res) => {
+  try {
+    const vintedId = String(req.params.vintedId || '').trim().slice(0, 100);
+    if (!vintedId) return res.status(400).json({ error: 'Annonce invalide.' });
+    db.removeFavorite(req.actor.id, vintedId);
+    res.json({ ok: true, favorited: false, count: db.countFavorites(req.actor.id) });
+  } catch (error) {
+    sendApiError(res, error);
+  }
 });
 
 app.get('/api/activity', (req, res) => {

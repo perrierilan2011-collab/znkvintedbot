@@ -29,6 +29,12 @@ test('the interface defaults to English', () => {
   assert.equal(t('Limite de recherches atteinte'), 'Search limit reached');
   assert.equal(t('Votre niveau autorise {max} recherches.'), 'Your plan allows {max} searches.');
   assert.equal(t('Envoyé sur ZNK COP'), 'Sent to ZNK COP');
+  assert.equal(t('Favoris'), 'Favourites');
+  assert.equal(t('Ajouter aux favoris'), 'Add to favourites');
+  assert.equal(t('Retirer des favoris'), 'Remove from favourites');
+  assert.equal(t('Favori ajouté'), 'Added to favourites');
+  assert.equal(t('Favori retiré'), 'Removed from favourites');
+  assert.equal(t('Aucun favori pour le moment.'), 'No favourites yet.');
   assert.equal(t('Quotas par grade'), 'Plan quotas');
   assert.equal(t('URLs / recherche'), 'URLs / search');
   assert.equal(t('Enregistrer les quotas'), 'Save quotas');

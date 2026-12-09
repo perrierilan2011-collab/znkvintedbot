@@ -217,6 +217,23 @@ const FR_TO_EN = {
   'Aucun webhook configuré': 'No webhook configured',
   'configuré': 'configured',
 
+  // Favourites
+  Favoris: 'Favourites',
+  Favori: 'Favourite',
+  'Vos favoris.': 'Your favourites.',
+  'Toutes les annonces que vous gardez de côté, au même endroit.':
+    'Every listing you save, all in one place.',
+  'Ajouter aux favoris': 'Add to favourites',
+  'Retirer des favoris': 'Remove from favourites',
+  'Favori ajouté': 'Added to favourites',
+  'Favori retiré': 'Removed from favourites',
+  'Favori impossible': 'Could not update favourite',
+  'Favoris indisponibles': 'Favourites unavailable',
+  'Aucun favori pour le moment.': 'No favourites yet.',
+  'Cliquez sur le cœur d’une annonce pour la garder de côté. Vous la retrouverez ici.':
+    'Click the heart on a listing to save it. You will find it here.',
+  'Parcourir les annonces': 'Browse listings',
+
   // Searches
   'Vos recherches, sous contrôle.': 'Your searches, under control.',
   'Recherches, dressings, marques : chaque recherche est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.':

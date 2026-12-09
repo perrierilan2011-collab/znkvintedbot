@@ -578,6 +578,38 @@ function publicListingBanner(monitor) {
   `;
 }
 
+export function renderFavoritesPage() {
+  const favorites = state.favorites || [];
+  const loading = !state.favoritesLoaded || (state.favoritesLoading && !favorites.length);
+  main.innerHTML = `
+    <div class="page-head">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-line"></span>${esc(t('Favoris'))} <span class="meta-separator"></span> ${eyebrowDate()}</div>
+        <h1>${esc(t('Vos favoris.'))}</h1>
+        <p>${esc(t('Toutes les annonces que vous gardez de côté, au même endroit.'))}</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-ghost" href="/annonces" data-nav="listings">${ICON('tag')}<span>${esc(t('Voir les annonces'))}</span></a>
+      </div>
+    </div>
+    ${
+      loading
+        ? `<div class="listing-grid favorites-grid">${listingSkeleton(8)}</div>`
+        : favorites.length
+          ? `<div class="listings-layout">
+              <div class="listing-grid favorites-grid" id="favorites-grid">${favorites.map((item) => itemCard(item)).join('')}</div>
+              <p class="favorites-summary">${formatNumber(favorites.length)} ${plural(favorites.length, 'annonce')}</p>
+            </div>`
+          : emptyState({
+              icon: 'heart',
+              title: 'Aucun favori pour le moment.',
+              copy: 'Cliquez sur le cœur d’une annonce pour la garder de côté. Vous la retrouverez ici.',
+              action: `<a class="btn btn-primary" href="/annonces" data-nav="listings">${ICON('tag')}<span>${esc(t('Parcourir les annonces'))}</span></a>`,
+            })
+    }
+  `;
+}
+
 export function renderListingsPage() {
   const monitors = state.overview?.monitors || [];
   const publicMonitors = state.overview?.publicMonitors || [];
@@ -1636,6 +1668,7 @@ export function renderRoute() {
   }
   if (route.key === 'overview') renderOverviewPage();
   else if (route.key === 'listings') renderListingsPage();
+  else if (route.key === 'favorites') renderFavoritesPage();
   else if (route.key === 'monitors') renderMonitorsPage();
   else if (route.key === 'public') renderPublicPage();
   else if (route.key === 'notifications') renderAlertsPage();
@@ -1663,6 +1696,7 @@ export function updateChrome() {
       'active',
       (target === 'overview' && route.key === 'overview') ||
         (target === 'listings' && route.key === 'listings') ||
+        (target === 'favorites' && route.key === 'favorites') ||
         (target === 'monitors' && route.key === 'monitors') ||
         (target === 'public' && route.key === 'public') ||
         (target === 'alerts' && route.key === 'notifications') ||
@@ -1674,6 +1708,8 @@ export function updateChrome() {
 
   const listCount = $('#nav-listings-count');
   if (listCount) listCount.textContent = formatCompact(stats?.totalItems || 0);
+  const favoriteCount = $('#nav-favorites-count');
+  if (favoriteCount) favoriteCount.textContent = formatCompact(state.favoriteCount || 0);
   const monitorCount = $('#nav-monitors-count');
   if (monitorCount) monitorCount.textContent = formatCompact(monitors.length);
   const publicCount = $('#nav-public-count');

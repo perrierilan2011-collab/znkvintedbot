@@ -18,6 +18,7 @@ export const toastStack = $('#toast-stack');
 export const ROUTES = {
   '/': { key: 'overview', label: "Vue d'ensemble", title: "Vue d'ensemble" },
   '/annonces': { key: 'listings', label: 'Annonces', title: 'Annonces captées' },
+  '/favoris': { key: 'favorites', label: 'Favoris', title: 'Favoris' },
   '/recherches': { key: 'monitors', label: 'Recherches', title: 'Recherches' },
   '/publiques': { key: 'public', label: 'Publiques', title: 'Recherches publiques' },
   '/notifications': { key: 'notifications', label: 'Notifications', title: 'Notifications Discord' },
@@ -71,10 +72,14 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.14.1' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.15.0' },
   access: null,
   overview: null,
   monitors: [],
+  favorites: [],
+  favoritesLoaded: false,
+  favoritesLoading: false,
+  favoriteCount: 0,
   deliveries: [],
   deliveriesLoading: false,
   route: '/',
@@ -377,8 +382,10 @@ export function itemCard(item, { compact = false, arriving = false } = {}) {
     : '';
   const openLabel =
     getLanguage() === 'en' ? `View ${title} on Vinted` : `Voir ${title} sur Vinted`;
+  const favorite = Boolean(item.isFavorite);
+  const favoriteLabel = favorite ? t('Retirer des favoris') : t('Ajouter aux favoris');
   return `
-    <article class="listing-card${arriving ? ' is-arriving' : ''}${compact ? ' is-compact' : ''}" data-item-id="${item.id}">
+    <article class="listing-card${arriving ? ' is-arriving' : ''}${compact ? ' is-compact' : ''}" data-item-id="${esc(String(item.id ?? ''))}">
       <a class="listing-media" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(openLabel)}">
         <div class="listing-image-fallback">${ICON('tag')}<span>${esc(t('Image indisponible'))}</span></div>
         ${image}
@@ -386,6 +393,9 @@ export function itemCard(item, { compact = false, arriving = false } = {}) {
         ${item.favouriteCount ? `<span class="listing-fav">${ICON('heart')}${formatCompact(item.favouriteCount)}</span>` : ''}
         <span class="listing-source" data-i18n-skip>${esc(monitorName)}</span>
       </a>
+      <button class="listing-save${favorite ? ' is-active' : ''}" type="button" data-action="toggle-favorite" data-item-id="${esc(String(item.id ?? ''))}" data-vinted-id="${esc(item.vintedId || '')}" aria-pressed="${favorite ? 'true' : 'false'}" aria-label="${esc(favoriteLabel)}" title="${esc(favoriteLabel)}">
+        ${ICON('heart')}
+      </button>
       <div class="listing-body">
         <div class="listing-heading">
           <h3 class="listing-title" title="${esc(title)}" data-i18n-skip>${esc(title)}</h3>
@@ -525,6 +535,7 @@ export function hideBoot() {
 const LEGACY_ROUTES = {
   '/surveillances': '/recherches',
   '/alertes': '/notifications',
+  '/favorites': '/favoris',
 };
 
 export function routeInfo() {

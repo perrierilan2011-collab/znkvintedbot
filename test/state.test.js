@@ -177,6 +177,13 @@ test('state snapshot round-trips accounts, links, flags and settings', () => {
     });
     db.setFeatureVipOnly('interval_300', true);
     db.setWebhookTemplate({ ...db.getWebhookTemplate(), content: 'Notification {titre}' });
+    db.addFavorite('12345678901234567', {
+      vinted_id: 'snapshot-item',
+      title: 'Annonce snapshot',
+      url: 'https://www.vinted.fr/items/snapshot-item',
+      domain: 'www.vinted.fr',
+      monitor_name: 'Recherche snapshot',
+    });
     assert.equal(db.hasLocalState(), true);
 
     const state = db.exportState();
@@ -184,6 +191,7 @@ test('state snapshot round-trips accounts, links, flags and settings', () => {
     assert.equal(state.tables.monitors.length, 1);
     assert.equal(state.tables.monitor_links.length, 2);
     assert.equal(state.tables.users.length, 1);
+    assert.equal(state.tables.favorites.length, 1);
 
     closeDatabase();
 
@@ -198,6 +206,8 @@ test('state snapshot round-trips accounts, links, flags and settings', () => {
     assert.equal(db.getUserOAuth('12345678901234567').oauth_scopes, 'identify guilds.join');
     assert.equal(db.getFeatureFlags().interval_300, 'vip');
     assert.equal(db.getWebhookTemplate().content, 'Notification {titre}');
+    assert.equal(db.listFavorites('12345678901234567').length, 1);
+    assert.equal(db.listFavorites('12345678901234567')[0].title, 'Annonce snapshot');
     assert.equal(db.hasLocalState(), true);
   } finally {
     closeDatabase();

@@ -47,6 +47,7 @@ import {
 
 let started = false;
 let overviewPromise = null;
+let favoritesPromise = null;
 let deliveryRequest = 0;
 
 const VINTED_HOSTS = new Set([
@@ -247,6 +248,7 @@ async function startApp() {
   hideBoot();
 
   if (state.route === '/annonces') await loadListings({ reset: true });
+  if (state.route === '/favoris') await loadFavorites();
   if (state.route === '/notifications') await loadDeliveries({ skeleton: true });
   if (state.route === '/admin') await loadAdmin();
 
@@ -273,6 +275,7 @@ async function loadOverviewData() {
       state.overview = data;
       state.monitors = data.monitors || [];
       state.access = data.access || state.access;
+      state.favoriteCount = Number(data.favoritesCount) || 0;
       state.lastOverviewFetch = Date.now();
       updateChrome();
       return data;
@@ -385,6 +388,99 @@ async function loadListings({ reset = false, page = null } = {}) {
   }
 }
 
+async function loadFavorites({ silent = false } = {}) {
+  if (favoritesPromise) return favoritesPromise;
+  state.favoritesLoading = true;
+  if (state.route === '/favoris' && !state.favoritesLoaded) renderRoute();
+  favoritesPromise = api('/api/favorites')
+    .then((data) => {
+      state.favorites = data.favorites || [];
+      state.favoritesLoaded = true;
+      state.favoriteCount = state.favorites.length;
+    })
+    .catch((error) => {
+      state.favoritesLoaded = true;
+      if (!silent && error.code !== 'AUTH_REQUIRED') {
+        toast({ type: 'error', title: 'Favoris indisponibles', message: error.message });
+      }
+    })
+    .finally(() => {
+      state.favoritesLoading = false;
+      favoritesPromise = null;
+      if (state.route === '/favoris') {
+        renderRoute();
+        updateChrome();
+      }
+    });
+  return favoritesPromise;
+}
+
+function updateFavoriteButtons(vintedId, favorite) {
+  const label = favorite ? t('Retirer des favoris') : t('Ajouter aux favoris');
+  $$('[data-action="toggle-favorite"]').forEach((button) => {
+    if (button.dataset.vintedId !== vintedId) return;
+    button.classList.toggle('is-active', favorite);
+    button.setAttribute('aria-pressed', String(favorite));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  });
+}
+
+function applyFavoriteState(vintedId, favorite, favoriteEntry = null) {
+  const updateItem = (item) => (item.vintedId === vintedId ? { ...item, isFavorite: favorite } : item);
+  state.listingItems = (state.listingItems || []).map(updateItem);
+  if (state.overview?.items) state.overview.items = state.overview.items.map(updateItem);
+  if (state.favoritesLoaded) {
+    if (favorite) {
+      const known = state.favorites.some((item) => item.vintedId === vintedId);
+      if (known) {
+        state.favorites = state.favorites.map(updateItem);
+      } else if (favoriteEntry) {
+        state.favorites = [favoriteEntry, ...state.favorites];
+      }
+    } else {
+      state.favorites = state.favorites.filter((item) => item.vintedId !== vintedId);
+    }
+  }
+  updateFavoriteButtons(vintedId, favorite);
+  updateChrome();
+  if (state.route === '/favoris') renderRoute();
+}
+
+async function toggleFavorite(button) {
+  const vintedId = button.dataset.vintedId;
+  const itemId = Number.parseInt(button.dataset.itemId, 10);
+  if (!vintedId) return;
+  const wasFavorite = button.classList.contains('is-active') || button.getAttribute('aria-pressed') === 'true';
+  const title = button.closest('.listing-card')?.querySelector('.listing-title')?.textContent || '';
+  button.disabled = true;
+  try {
+    let data;
+    if (wasFavorite) {
+      data = await api(`/api/favorites/${encodeURIComponent(vintedId)}`, { method: 'DELETE' });
+    } else {
+      if (!Number.isInteger(itemId)) {
+        toast({ type: 'error', title: 'Favori impossible', message: 'Annonce introuvable.' });
+        return;
+      }
+      data = await api('/api/favorites', { method: 'POST', body: { itemId } });
+    }
+    state.favoriteCount = Number(data.count) || 0;
+    applyFavoriteState(vintedId, !wasFavorite, data.favorite || null);
+    toast({
+      type: 'success',
+      title: wasFavorite ? 'Favori retiré' : 'Favori ajouté',
+      message: title,
+    });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Favori impossible', message: error.message });
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadDeliveries({ skeleton = true, silent = false } = {}) {
   const requestId = ++deliveryRequest;
   state.deliveriesLoading = skeleton;
@@ -407,7 +503,7 @@ async function loadDeliveries({ skeleton = true, silent = false } = {}) {
 
 function navigate(path, { replace = false } = {}) {
   const clean = path.replace(/\/+$/, '') || '/';
-  if (!['/', '/annonces', '/recherches', '/publiques', '/notifications', '/admin'].includes(clean)) return;
+  if (!['/', '/annonces', '/favoris', '/recherches', '/publiques', '/notifications', '/admin'].includes(clean)) return;
   if (clean === '/admin' && !state.auth.user?.isAdmin && !state.access?.isAdmin) {
     toast({ type: 'error', title: 'Accès refusé', message: 'Le panel admin est réservé à l’administrateur.' });
     return;
@@ -415,6 +511,7 @@ function navigate(path, { replace = false } = {}) {
   if (clean === state.route) {
     closeMobileMenu();
     if (clean === '/annonces') void loadListings({ reset: true });
+    if (clean === '/favoris') void loadFavorites();
     if (clean === '/notifications') void loadDeliveries({ skeleton: true });
     if (clean === '/admin') void loadAdmin();
     return;
@@ -427,6 +524,7 @@ function navigate(path, { replace = false } = {}) {
   renderRoute();
   updateChrome();
   if (clean === '/annonces') void loadListings({ reset: true });
+  if (clean === '/favoris') void loadFavorites();
   if (clean === '/notifications') void loadDeliveries({ skeleton: true });
   if (clean === '/admin') void loadAdmin();
   if (clean === '/' && Date.now() - state.lastOverviewFetch > 15_000) {
@@ -586,6 +684,7 @@ function bindStaticEvents() {
     renderRoute();
     updateChrome();
     if (state.route === '/annonces' && !state.listingLoaded) void loadListings({ reset: true });
+    if (state.route === '/favoris' && !state.favoritesLoaded) void loadFavorites();
     if (state.route === '/notifications') void loadDeliveries({ skeleton: true });
   });
 
@@ -790,6 +889,9 @@ async function handleAction(action, element) {
     case 'refresh-admin':
       await loadAdmin();
       toast({ type: 'success', title: 'Panel actualisé' });
+      break;
+    case 'toggle-favorite':
+      await toggleFavorite(element);
       break;
     case 'load-more':
       await loadListings();
@@ -2090,6 +2192,9 @@ function insertLiveListing(item) {
 
 function onLiveItem(item) {
   if (!item) return;
+  if (state.favoritesLoaded && state.favorites.some((favorite) => favorite.vintedId === item.vintedId)) {
+    item.isFavorite = true;
+  }
   const overview = state.overview;
   if (overview?.stats) {
     overview.stats.totalItems = (overview.stats.totalItems || 0) + 1;

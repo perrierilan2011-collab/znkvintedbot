@@ -14,6 +14,7 @@ const SNAPSHOT_TABLES = [
   'monitors',
   'monitor_links',
   'items',
+  'favorites',
   'deliveries',
   'activity',
   'feature_flags',
@@ -127,6 +128,29 @@ export function initDatabase(dataDir) {
     );
     CREATE INDEX IF NOT EXISTS idx_items_discovered ON items(discovered_at DESC);
     CREATE INDEX IF NOT EXISTS idx_items_monitor ON items(monitor_id, discovered_at DESC);
+
+    CREATE TABLE IF NOT EXISTS favorites (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      vinted_id TEXT NOT NULL,
+      item_id INTEGER,
+      title TEXT NOT NULL,
+      brand TEXT,
+      size TEXT,
+      condition TEXT,
+      price_cents INTEGER,
+      total_price_cents INTEGER,
+      currency TEXT NOT NULL DEFAULT 'EUR',
+      image_url TEXT,
+      url TEXT NOT NULL,
+      domain TEXT NOT NULL,
+      favourite_count INTEGER,
+      monitor_name TEXT,
+      discovered_at TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE(user_id, vinted_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id, created_at DESC);
 
     CREATE TABLE IF NOT EXISTS deliveries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1275,6 +1299,108 @@ export const db = {
     return getDb()
       .prepare('SELECT * FROM items WHERE monitor_id = ? ORDER BY discovered_at DESC LIMIT ?')
       .all(monitorId, limit);
+  },
+
+  listFavorites(userId) {
+    if (!userId) return [];
+    return getDb()
+      .prepare('SELECT * FROM favorites WHERE user_id = ? ORDER BY created_at DESC, id DESC')
+      .all(userId);
+  },
+
+  countFavorites(userId) {
+    if (!userId) return 0;
+    return getDb()
+      .prepare('SELECT COUNT(*) AS count FROM favorites WHERE user_id = ?')
+      .get(userId).count;
+  },
+
+  getFavorite(userId, vintedId) {
+    if (!userId || !vintedId) return null;
+    return (
+      getDb()
+        .prepare('SELECT * FROM favorites WHERE user_id = ? AND vinted_id = ?')
+        .get(userId, String(vintedId)) || null
+    );
+  },
+
+  getFavoriteVintedIds(userId) {
+    if (!userId) return [];
+    return getDb()
+      .prepare('SELECT vinted_id FROM favorites WHERE user_id = ?')
+      .all(userId)
+      .map((row) => row.vinted_id);
+  },
+
+  addFavorite(userId, item) {
+    if (!userId || !item) return null;
+    const vintedId = item.vinted_id ?? item.vintedId;
+    if (!vintedId) return null;
+    getDb()
+      .prepare(
+        `INSERT INTO favorites (
+          user_id, vinted_id, item_id, title, brand, size, condition, price_cents,
+          total_price_cents, currency, image_url, url, domain, favourite_count, monitor_name,
+          discovered_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, vinted_id) DO UPDATE SET
+          item_id = excluded.item_id,
+          title = excluded.title,
+          brand = excluded.brand,
+          size = excluded.size,
+          condition = excluded.condition,
+          price_cents = excluded.price_cents,
+          total_price_cents = excluded.total_price_cents,
+          currency = excluded.currency,
+          image_url = excluded.image_url,
+          url = excluded.url,
+          domain = excluded.domain,
+          favourite_count = excluded.favourite_count,
+          monitor_name = excluded.monitor_name,
+          discovered_at = excluded.discovered_at`,
+      )
+      .run(
+        userId,
+        String(vintedId),
+        item.id ?? null,
+        item.title || 'Annonce Vinted',
+        item.brand ?? null,
+        item.size ?? null,
+        item.condition ?? null,
+        item.price_cents ?? null,
+        item.total_price_cents ?? null,
+        item.currency || 'EUR',
+        item.image_url ?? null,
+        item.url || '',
+        item.domain || '',
+        item.favourite_count ?? null,
+        item.monitor_name ?? item.monitor?.name ?? null,
+        item.discovered_at ?? null,
+        nowIso(),
+      );
+    touch();
+    return this.getFavorite(userId, vintedId);
+  },
+
+  removeFavorite(userId, vintedId) {
+    if (!userId || !vintedId) return false;
+    const changed =
+      getDb()
+        .prepare('DELETE FROM favorites WHERE user_id = ? AND vinted_id = ?')
+        .run(userId, String(vintedId)).changes > 0;
+    if (changed) touch();
+    return changed;
+  },
+
+  toggleFavorite(userId, item) {
+    const vintedId = item?.vinted_id ?? item?.vintedId;
+    if (!userId || !vintedId) return { favorited: false, favorite: null };
+    if (this.getFavorite(userId, vintedId)) {
+      this.removeFavorite(userId, vintedId);
+      return { favorited: false, favorite: null };
+    }
+    const favorite = this.addFavorite(userId, item);
+    return { favorited: Boolean(favorite), favorite };
   },
 
   addActivity(type, message, monitor = null, ownerId = null) {
