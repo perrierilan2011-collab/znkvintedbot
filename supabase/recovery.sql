@@ -167,7 +167,7 @@ select
     when coalesce(sum(jsonb_array_length(monitors)), 0) = 0 then
       'La sauvegarde existe mais ne contient aucune recherche. Vérifiez que Railway utilise bien cette table et la clé service_role.'
     else
-      'Sauvegarde lisible. Les recherches sont listées dans apercu_recherches. Pour restaurer, redéployez ZNK COP avec une base locale vide.'
+      'Sauvegarde lisible. Les recherches sont listées dans apercu_recherches. Pour restaurer, redéployez ZNK COP : si la base locale ne contient aucune recherche, la sauvegarde distante est restaurée automatiquement.'
   end as message
 from arrays;
 
