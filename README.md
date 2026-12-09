@@ -150,15 +150,17 @@ Depuis **Recherches**, le bouton **Exporter** télécharge un fichier JSON conte
 Supabase conserve l'état complet de SQLite dans une seule ligne JSONB. C'est la solution recommandée sur Railway si le volume persistant n'est pas disponible.
 
 1. Créez un projet Supabase.
-2. Ouvrez le **SQL Editor** et exécutez [`supabase/schema.sql`](supabase/schema.sql).
-3. Renseignez `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et éventuellement `SUPABASE_STATE_TABLE`.
+2. Ouvrez le **SQL Editor** et exécutez **tout** [`supabase/schema.sql`](supabase/schema.sql), une seule fois. Le script est idempotent : il peut être relancé sans perdre les données et répare aussi une ancienne table incomplète.
+3. Renseignez `SUPABASE_URL` (par exemple `https://xxxx.supabase.co`, sans `/rest/v1`), `SUPABASE_SERVICE_ROLE_KEY` (la clé **service_role**, jamais la clé anon/publishable) et éventuellement `SUPABASE_STATE_TABLE`.
 4. Déployez.
 
-Le fichier [`supabase/recovery.sql`](supabase/recovery.sql) crée la même table, vérifie le nombre de recherches, comptes, annonces et favoris sauvegardés, liste les recherches et crée une copie de sécurité horodatée. Il se termine par un diagnostic unique et visible : `etat`, `recherches`, `apercu_recherches` et `message`. Exécutez-le si vous devez contrôler ou restaurer une sauvegarde existante.
+Le script `schema.sql` prépare la table, les permissions et le rechargement de l'API. Il se termine par un résultat visible : `etat`, `lignes`, `derniere_sauvegarde`, `recherches`, `comptes` et `message`. **Il n'y a plus besoin de renvoyer du SQL quand vous ajoutez des recherches** : ZNK COP crée la ligne `id = 1` et la met à jour automatiquement.
 
-Au démarrage, ZNK COP restaure la sauvegarde distante si la base locale est vide. Si une base locale contient déjà des données, elle est conservée en priorité. L'état est ensuite sauvegardé quelques secondes après chaque modification et une dernière fois à l'arrêt du serveur. La table `znk_state` doit contenir la ligne `id = 1` ; le schéma fourni s'en charge.
+Le fichier [`supabase/recovery.sql`](supabase/recovery.sql) sert uniquement à contrôler ou restaurer une sauvegarde existante. Il vérifie le nombre de recherches, comptes, annonces et favoris sauvegardés, liste les recherches et crée une copie de sécurité horodatée.
 
-La clé `service_role` contourne les policies RLS : gardez-la uniquement dans les variables du serveur. Le schéma active RLS sans policy publique, donc la clé anonyme ne peut rien lire.
+Au démarrage, ZNK COP restaure la sauvegarde distante si la base locale ne contient aucune recherche. Une simple connexion Discord ne bloque donc plus la restauration des recherches : si la base locale est vide mais que Supabase contient des recherches, elles sont récupérées avant la première sauvegarde. Si des recherches existent déjà en local, elles sont conservées en priorité. L'état est ensuite sauvegardé quelques secondes après chaque modification, avec une sauvegarde de contrôle toutes les minutes et une dernière fois à l'arrêt du serveur.
+
+La clé `service_role` contourne les policies RLS : gardez-la uniquement dans les variables du serveur. Le schéma active RLS avec une policy réservée à `service_role`, donc la clé anonyme ne peut rien lire ni écrire.
 
 ## Déploiement Railway
 

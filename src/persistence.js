@@ -1,7 +1,9 @@
 import { config } from './config.js';
 import { db } from './db.js';
+import { chooseRestoreSource } from './restore-policy.js';
 
-const SAVE_INTERVAL_MS = 10000;
+const SAVE_INTERVAL_MS = 5000;
+const SAVE_HEARTBEAT_MS = 60000;
 const RESTORE_RETRY_MS = 30000;
 
 function safeTableName() {
@@ -18,15 +20,33 @@ function headers() {
   };
 }
 
+function isMissingTableError(error) {
+  return /relation .* does not exist|42P01|PGRST205|Could not find the table/i.test(
+    String(error?.message || error || ''),
+  );
+}
+
 function normalizeSupabaseError(error) {
   const message = String(error?.message || error || 'Erreur Supabase inconnue.');
-  if (/relation .* does not exist|42P01|Could not find the table/i.test(message)) {
+  if (isMissingTableError(message)) {
     return new Error(
-      'La table Supabase de sauvegarde est absente. Exécutez le fichier supabase/schema.sql dans Supabase.',
+      'La table Supabase de sauvegarde est absente. Exécutez supabase/schema.sql une seule fois dans Supabase.',
     );
   }
-  if (/Invalid API key|JWT|401|403/i.test(message)) {
-    return new Error('Clé Supabase refusée. Vérifiez SUPABASE_SERVICE_ROLE_KEY.');
+  if (/row-level security|new row violates|permission denied|42501/i.test(message)) {
+    return new Error(
+      'Supabase refuse la sauvegarde. Utilisez la clé service_role (et non anon ou publishable) dans SUPABASE_SERVICE_ROLE_KEY, puis exécutez supabase/schema.sql.',
+    );
+  }
+  if (/Invalid API key|JWT|401|403|No API key/i.test(message)) {
+    return new Error(
+      'Clé Supabase refusée. Vérifiez SUPABASE_SERVICE_ROLE_KEY et utilisez la clé service_role du projet.',
+    );
+  }
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|timed out|aborted/i.test(message)) {
+    return new Error(
+      'Connexion Supabase impossible. Vérifiez SUPABASE_URL : elle doit ressembler à https://xxxx.supabase.co, sans /rest/v1.',
+    );
   }
   return new Error(message);
 }
@@ -77,17 +97,12 @@ class PersistenceService {
       }
       const rows = await response.json();
       const row = Array.isArray(rows) ? rows[0] : null;
-      const localState = db.hasLocalState();
+      const localHasData = db.hasLocalState();
+      const localMonitors = db.countMonitors();
       if (row?.payload) {
         const state = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-        if (localState) {
-          this.restoreInfo = {
-            source: 'local',
-            remoteUpdatedAt: row.updated_at || null,
-            message: 'Base locale conservée, sauvegarde distante ignorée.',
-          };
-          this.lastSavedRevision = -1;
-        } else {
+        const source = chooseRestoreSource({ localHasData, localMonitors, remoteState: state });
+        if (source === 'remote') {
           db.importState(state);
           this.restoreInfo = {
             source: 'supabase',
@@ -96,8 +111,22 @@ class PersistenceService {
           };
           this.restoredAt = new Date().toISOString();
           this.lastSavedRevision = db.revision;
+        } else if (source === 'local') {
+          this.restoreInfo = {
+            source: 'local',
+            remoteUpdatedAt: row.updated_at || null,
+            message: 'Base locale conservée, sauvegarde distante ignorée.',
+          };
+          this.lastSavedRevision = -1;
+        } else {
+          this.restoreInfo = {
+            source: 'empty',
+            remoteUpdatedAt: row.updated_at || null,
+            message: 'Aucune recherche locale ou distante pour le moment.',
+          };
+          this.lastSavedRevision = db.revision;
         }
-      } else if (localState) {
+      } else if (localHasData) {
         this.restoreInfo = { source: 'local', message: 'Aucune sauvegarde distante, base locale utilisée.' };
         this.lastSavedRevision = -1;
       } else {
@@ -137,7 +166,9 @@ class PersistenceService {
     if (!this.ready) return;
     if (this.saving) return;
     const revision = db.revision;
-    if (revision === this.lastSavedRevision) return;
+    const heartbeatDue =
+      !this.lastSavedAt || Date.now() - Date.parse(this.lastSavedAt) >= SAVE_HEARTBEAT_MS;
+    if (revision === this.lastSavedRevision && !heartbeatDue) return;
     await this.save(revision);
   }
 
@@ -170,6 +201,7 @@ class PersistenceService {
       return true;
     } catch (error) {
       this.lastError = normalizeSupabaseError(error).message;
+      if (isMissingTableError(error)) this.ready = false;
       console.error(`[persistence] ${this.lastError}`);
       return false;
     } finally {

@@ -27,6 +27,23 @@ function normalizeBaseUrl(value) {
   }
 }
 
+function normalizeSupabaseUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    url.pathname = url.pathname
+      .replace(/\/rest\/v1(?:\/.*)?$/i, '')
+      .replace(/\/+$/, '');
+    url.search = '';
+    url.hash = '';
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
 function isLocalHostname(hostname) {
   const host = String(hostname || '')
     .toLowerCase()
@@ -107,9 +124,11 @@ export const config = {
   discordRedirectUri:
     process.env.DISCORD_REDIRECT_URI || `${publicUrl}/api/auth/discord/callback`,
   adminDiscord: process.env.ADMIN_DISCORD || process.env.ADMIN_DISCORD_ID || '',
-  supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
-  supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-  supabaseStateTable: process.env.SUPABASE_STATE_TABLE || 'znk_state',
+  supabaseUrl: normalizeSupabaseUrl(process.env.SUPABASE_URL),
+  supabaseServiceKey: (process.env.SUPABASE_SERVICE_ROLE_KEY || '')
+    .trim()
+    .replace(/^Bearer\s+/i, ''),
+  supabaseStateTable: (process.env.SUPABASE_STATE_TABLE || 'znk_state').trim() || 'znk_state',
   desktopDownloadUrl:
     process.env.DESKTOP_DOWNLOAD_URL ||
     'https://github.com/perrierilan2011-collab/znkvintedbot/releases/latest/download/ZNK-COP-Setup.exe',

@@ -244,6 +244,7 @@ app.get('/api/health', (req, res) => {
     ok: databaseOk,
     version: config.version,
     database: databaseOk,
+    persistence: persistence.configured ? (persistence.ready ? 'ready' : 'error') : 'local',
     discord: discordService.isReady() ? 'connected' : config.discordToken ? 'configured' : 'disabled',
     desktopDownload: config.desktopDownloadUrl,
     uptime: Math.round(process.uptime()),

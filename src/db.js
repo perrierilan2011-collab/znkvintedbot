@@ -494,6 +494,10 @@ export const db = {
     return revision;
   },
 
+  countMonitors() {
+    return getDb().prepare('SELECT COUNT(*) AS count FROM monitors').get().count;
+  },
+
   hasLocalState() {
     const conn = getDb();
     const monitors = conn.prepare('SELECT COUNT(*) AS count FROM monitors').get().count;
