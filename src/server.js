@@ -245,9 +245,15 @@ app.get('/api/health', (req, res) => {
     version: config.version,
     database: databaseOk,
     discord: discordService.isReady() ? 'connected' : config.discordToken ? 'configured' : 'disabled',
+    desktopDownload: config.desktopDownloadUrl,
     uptime: Math.round(process.uptime()),
     time: new Date().toISOString(),
   });
+});
+
+app.get(['/telecharger', '/download/windows'], (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.redirect(302, config.desktopDownloadUrl);
 });
 
 app.get('/api/auth/status', (req, res) => {

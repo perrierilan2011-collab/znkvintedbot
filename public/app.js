@@ -37,6 +37,8 @@ import {
 import { initI18n } from './js/i18n.js';
 import {
   DEFAULT_NOTIFICATION_PREFS,
+  buildNotificationCopy,
+  inQuietHours,
   normalizeNotificationPrefs,
   notificationMatchesItem,
   writeLocalPrefs,
@@ -509,13 +511,6 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...raw].map((character) => character.charCodeAt(0)));
 }
 
-function isIosDevice() {
-  return (
-    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  );
-}
-
 function applyAppMode() {
   document.body.classList.toggle('is-app', state.installed);
   $$('[data-app-only]').forEach((element) => {
@@ -667,6 +662,23 @@ async function enablePush(button = null) {
     });
     return;
   }
+  if (window.znkDesktop?.isDesktop) {
+    saveNotificationPreferences({ enabled: true, system: true });
+    if (window.znkDesktop.notify) {
+      window.znkDesktop.notify({
+        title: 'ZNK COP',
+        body: 'Les notifications Windows sont activées.',
+        url: '/application',
+        silent: !state.notificationPrefs.sound,
+      });
+    }
+    toast({
+      type: 'success',
+      title: 'Notifications de bureau activées',
+      message: 'Les alertes s’affichent dans Windows, même fenêtre réduite.',
+    });
+    return;
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
     toast({
       type: 'error',
@@ -772,6 +784,15 @@ async function testNotification(button = null) {
   if (button) button.disabled = true;
   try {
     showTestNotification(state.notificationPrefs);
+    const desktopNative = Boolean(window.znkDesktop?.notify);
+    if (desktopNative) {
+      window.znkDesktop.notify({
+        title: t('ZNK COP — test'),
+        body: t('Notification Windows : tout fonctionne.'),
+        url: '/application',
+        silent: !state.notificationPrefs.sound,
+      });
+    }
     let pushed = null;
     if (state.pushConfig?.subscriptions && state.notificationPrefs.system) {
       try {
@@ -785,9 +806,11 @@ async function testNotification(button = null) {
     toast({
       type: 'success',
       title: 'Aperçu affiché',
-      message: pushed?.sent
-        ? `${pushed.sent} ${t(pushed.sent > 1 ? 'notifications système envoyées' : 'notification système envoyée')}.`
-        : t('Le son, la position et le contenu sont prévisualisés sur cet écran.'),
+      message: desktopNative
+        ? t('Aperçu affiché et notification Windows envoyée.')
+        : pushed?.sent
+          ? `${pushed.sent} ${t(pushed.sent > 1 ? 'notifications système envoyées' : 'notification système envoyée')}.`
+          : t('Le son, la position et le contenu sont prévisualisés sur cet écran.'),
     });
   } catch (error) {
     if (error.code !== 'AUTH_REQUIRED') {
@@ -798,36 +821,31 @@ async function testNotification(button = null) {
   }
 }
 
+function isWindowsDevice() {
+  return /Windows/i.test(navigator.userAgent || '');
+}
+
 async function installApp() {
   if (state.installed) {
     toast({
       title: 'Application déjà installée',
-      message: 'Ouvrez ZNK COP depuis votre écran d’accueil ou votre bureau.',
+      message: 'Ouvrez ZNK COP depuis votre bureau ou la zone de notification Windows.',
     });
     return;
   }
-  const prompt = state.installPrompt;
-  if (prompt) {
-    try {
-      await prompt.prompt();
-      const choice = await prompt.userChoice;
-      state.installPrompt = null;
-      if (choice.outcome === 'accepted') {
-        toast({ type: 'success', title: 'Installation lancée', message: 'ZNK COP rejoint votre écran d’accueil.' });
-      } else {
-        toast({ title: 'Installation annulée', message: 'Vous pouvez réessayer avec le bouton en haut à droite.' });
-      }
-    } catch (error) {
-      toast({ type: 'error', title: 'Installation impossible', message: error.message });
-    }
+  if (!isWindowsDevice()) {
+    toast({
+      title: 'Application Windows',
+      message: 'ZNK COP s’installe sur PC Windows. Sur mobile, continuez avec le site ou ajoutez-le à votre écran d’accueil.',
+    });
     return;
   }
   toast({
-    title: 'Installer ZNK COP',
-    message: isIosDevice()
-      ? 'Safari : bouton Partager, puis « Sur l’écran d’accueil ».'
-      : 'Navigateur : menu ou icône d’installation, puis « Installer l’application ».',
+    type: 'success',
+    title: 'Téléchargement de l’installateur',
+    message: 'ZNK-COP-Setup.exe — ouvrez-le puis suivez l’installation.',
   });
+  window.location.href = '/telecharger';
 }
 
 async function loadDeliveries({ skeleton = true, silent = false } = {}) {
@@ -2647,16 +2665,35 @@ function onLiveItem(item) {
     const prefs = state.notificationPrefs;
     const items = [...state.liveItemBuffer];
     state.liveItemBuffer = [];
-    if (!items.length || !state.installed) return;
-    if (prefs?.enabled && prefs.inApp) {
-      items
-        .filter((entry) => notificationMatchesItem(prefs, entry))
-        .slice(0, 4)
-        .forEach((entry) => showListingNotification(entry, prefs));
+    if (!items.length || !prefs?.enabled) return;
+    const matching = items.filter((entry) => notificationMatchesItem(prefs, entry));
+    if (!matching.length) return;
+    if (state.installed && prefs.inApp) {
+      matching.slice(0, 4).forEach((entry) => showListingNotification(entry, prefs));
+    }
+    const showNative =
+      prefs.system &&
+      window.znkDesktop?.notify &&
+      !inQuietHours(prefs) &&
+      (!document.hasFocus() || !prefs.inApp);
+    if (showNative) {
+      matching.forEach((entry) => notifyDesktop(entry, prefs));
     }
   }, 900);
   updateChrome();
   scheduleBackgroundSync();
+}
+
+function notifyDesktop(item, prefs) {
+  if (!window.znkDesktop?.notify) return;
+  const copy = buildNotificationCopy(prefs, item);
+  window.znkDesktop.notify({
+    title: copy.title,
+    body: copy.body,
+    url: prefs.clickOpensVinted && item.url ? item.url : '/annonces',
+    silent: !prefs.sound,
+    tag: String(item.vintedId || item.id || ''),
+  });
 }
 
 function scheduleBackgroundSync() {

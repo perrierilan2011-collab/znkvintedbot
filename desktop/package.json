@@ -1,0 +1,59 @@
+{
+  "name": "znk-cop-desktop",
+  "productName": "ZNK COP",
+  "version": "1.18.0",
+  "description": "Application de bureau ZNK COP — recherches Vinted et notifications Windows",
+  "main": "main.cjs",
+  "author": "ZNK COP",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.znkcop.desktop",
+    "productName": "ZNK COP",
+    "copyright": "ZNK COP",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "ZNK-COP-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ZNK COP",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "ZNK-COP-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "ZNK-COP-Portable.${ext}"
+    }
+  }
+}

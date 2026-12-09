@@ -163,14 +163,34 @@ test('the PWA exposes installable icons, a manifest and push handlers', () => {
   assert.match(index, /data-nav="app"[^>]*data-app-only[^>]*hidden/);
   assert.match(index, /data-nav="alerts"[^>]*data-app-only[^>]*hidden/);
   assert.match(index, /Télécharger l’app/);
-  assert.match(index, /styles\.css\?v=1\.17\.0/);
-  assert.match(index, /app\.js\?v=1\.17\.0/);
+  assert.match(index, /styles\.css\?v=1\.18\.0/);
+  assert.match(index, /app\.js\?v=1\.18\.0/);
   const core = fs.readFileSync(path.join(root, 'public', 'js', 'core.js'), 'utf8');
   assert.match(core, /APP_ONLY_ROUTES/);
   assert.match(core, /isAppMode/);
+  assert.match(core, /window\.znkDesktop\?\.isDesktop/);
   const app = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
-  assert.match(app, /state\.installed && prefs\?\.enabled && prefs\.inApp/);
+  assert.match(app, /function notifyDesktop/);
+  assert.match(app, /window\.znkDesktop\?\.notify/);
+  assert.match(app, /window\.location\.href = '\/telecharger'/);
   assert.match(app, /data-app-only/);
+  const server = fs.readFileSync(path.join(root, 'src', 'server.js'), 'utf8');
+  assert.match(server, /'\/telecharger'/);
+  assert.match(server, /res\.redirect\(302, config\.desktopDownloadUrl\)/);
+  const config = fs.readFileSync(path.join(root, 'src', 'config.js'), 'utf8');
+  assert.match(config, /desktopDownloadUrl/);
+  const desktopPackage = JSON.parse(
+    fs.readFileSync(path.join(root, 'desktop', 'package.json'), 'utf8'),
+  );
+  assert.equal(desktopPackage.build.appId, 'app.znkcop.desktop');
+  assert.equal(desktopPackage.build.nsis.artifactName, 'ZNK-COP-Setup.${ext}');
+  assert.ok(desktopPackage.build.win.target.some((target) => target.target === 'nsis'));
+  assert.ok(desktopPackage.build.win.target.some((target) => target.target === 'portable'));
+  const desktopMain = fs.readFileSync(path.join(root, 'desktop', 'main.cjs'), 'utf8');
+  assert.match(desktopMain, /isTrustedSender/);
+  assert.match(desktopMain, /setPermissionRequestHandler/);
+  assert.ok(fs.statSync(path.join(root, 'desktop', 'main.cjs')).size > 0);
+  assert.ok(fs.statSync(path.join(root, 'desktop', 'preload.cjs')).size > 0);
 });
 
 test('push subscriptions and preferences are stored per account and exported', () => {

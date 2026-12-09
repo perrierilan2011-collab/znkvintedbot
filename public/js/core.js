@@ -555,6 +555,7 @@ export const APP_ONLY_ROUTES = new Set(['/notifications', '/application']);
 
 export function isAppMode() {
   try {
+    if (window.znkDesktop?.isDesktop === true) return true;
     return Boolean(
       window.matchMedia?.('(display-mode: standalone)').matches ||
         window.matchMedia?.('(display-mode: window-controls-overlay)').matches ||

@@ -20,9 +20,9 @@ ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. 
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et notifications dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des recherches, journal des envois, statistiques 7 jours, activité en temps réel (SSE). Chaque carte d'annonce indique depuis combien de temps elle a été reçue sur ZNK COP.
 - **Favoris d'annonces** : un cœur sur chaque carte enregistre l'annonce dans la page **Favoris**, avec son compteur dans la navigation. Les favoris sont personnels, conservés dans Supabase et restent consultables même après la suppression de la recherche d'origine.
-- **Application installable (PWA)** : un bouton **Télécharger l'app** en haut à droite installe directement ZNK COP sur ordinateur, Android et iPhone, en plein écran, avec un accès hors ligne minimal.
-- **Notifications personnalisables, uniquement dans l'app** : la page `/application` (visible seulement une fois l'application installée) règle les notifications système Web Push (même application fermée), les alertes dans la page, six sonorités avec volume, la position et la durée d'affichage, le contenu (photo, prix, marque, recherche, temps), l'ouverture Vinted, les recherches autorisées, les prix, les mots-clés inclus/exclus et les heures calmes. Le site dans un navigateur n'affiche aucune notification.
-- **Push privé et fiable** : chaque abonnement est lié au compte connecté, les clés VAPID sont générées automatiquement sur le serveur, les filtres et les heures calmes sont appliqués côté serveur, et les abonnements expirés sont nettoyés.
+- **Application de bureau Windows** : un bouton **Télécharger l'app** en haut à droite télécharge l'installateur `ZNK-COP-Setup.exe`. ZNK COP s'installe comme une vraie application Windows (Electron), avec sa propre fenêtre, son icône, son raccourci bureau et sa zone de notification. Une version portable est aussi publiée.
+- **Notifications personnalisables, uniquement dans l'application** : la page `/application` (visible seulement dans l'application de bureau) règle les notifications Windows natives (même fenêtre réduite), les alertes dans la page, six sonorités avec volume, la position et la durée d'affichage, le contenu (photo, prix, marque, recherche, temps), l'ouverture Vinted, les recherches autorisées, les prix, les mots-clés inclus/exclus et les heures calmes. Le site dans un navigateur n'affiche aucune notification.
+- **Web Push conservé en secours** : les anciennes installations PWA et les appareils mobiles peuvent toujours recevoir les alertes via le service worker, avec des abonnements privés liés au compte, des clés VAPID générées automatiquement et des filtres appliqués côté serveur.
 - **Filtres façon Vinted** : catégorie, état, marque, taille, couleur et prix, en multi-sélection avec compteurs et recherche dans les listes. Les facettes sont alimentées par les annonces réellement captées ; la recherche libre, le filtre par recherche et le tri restent disponibles.
 - **Types d'objets exclus par recherche** : bannissez des types (chaussures, bas, sacs…) pour un lien donné. Les annonces correspondantes sont écartées avant l'enregistrement : elles n'apparaissent ni sur le site ni dans les webhooks.
 - **Recherches publiques** : un onglet dédié rassemble les recherches publiées par l'administrateur. Un clic sur une recherche ouvre directement ses annonces dans le flux, avec une bannière pour consulter les détails, l'ajouter à ses recherches sous forme de copie personnelle, puis la modifier librement avec ses propres filtres, son délai et son webhook.
@@ -38,6 +38,7 @@ ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. 
 - Frontend autonome en HTML/CSS/JS (aucun build, aucune dépendance front)
 - SQLite en fichier local ou volume persistant
 - Supabase (PostgREST + JSONB) pour la sauvegarde distante
+- Electron 45 + electron-builder pour l'application Windows
 
 ## Démarrage local
 
@@ -111,18 +112,28 @@ Les recherches sont rattachées à leur propriétaire. Un compte standard ne voi
 
 Chaque carte d'annonce possède un bouton **cœur** pour l'ajouter aux **Favoris**. La page `/favoris` rassemble ces annonces pour le compte connecté, avec le compteur dans la navigation. Un favori est un instantané personnel : il conserve le titre, le prix, la photo, l'URL Vinted et le nom de la recherche d'origine, et reste disponible même si cette recherche est supprimée ou si l'annonce sort de la rétention habituelle. Deux comptes ont des favoris indépendants.
 
-### Application et notifications
+### Application de bureau et notifications
 
-Le site reste utilisable dans un navigateur classique, mais les notifications sont réservées à l'application installée. Le bouton **Télécharger l'app** en haut à droite lance directement l'installation : sur ordinateur et Android, le navigateur affiche sa fenêtre d'installation ; sur iPhone et iPad, ouvrez le site dans Safari, touchez **Partager**, puis **Sur l'écran d'accueil**. Une fois installée, l'application utilise le même compte Discord et retrouve les recherches, favoris et réglages. Les onglets **Notifications** et **Application** n'apparaissent que dans l'application installée.
+Le bouton **Télécharger l'app** en haut à droite télécharge l'installateur Windows `ZNK-COP-Setup.exe`. L'application de bureau (Electron) s'installe en un clic dans le profil de l'utilisateur, crée un raccourci sur le bureau et dans le menu Démarrer, puis s'ouvre dans sa propre fenêtre. Elle utilise le même compte Discord et retrouve les recherches, favoris et réglages. Les onglets **Notifications** et **Application** n'apparaissent que dans l'application. Le site reste utilisable dans un navigateur classique et sur mobile, sans aucune notification.
 
-La page **Application** (`/application`, uniquement dans l'app) centralise les notifications :
+L'installateur est publié dans les releases GitHub du dépôt et téléchargé via la route `/telecharger`. Pour le compiler soi-même :
 
-- **Notifications système** : activez-les sur chaque appareil. Le navigateur demande l'autorisation, puis ZNK COP envoie un Web Push même lorsque l'application est fermée. Les clés VAPID sont créées automatiquement et conservées dans les réglages Supabase.
+```bash
+cd desktop
+npm install
+npm run dist
+```
+
+Les fichiers `desktop/dist/ZNK-COP-Setup.exe` (installateur) et `desktop/dist/ZNK-COP-Portable.exe` (portable) sont générés. La variable `DESKTOP_DOWNLOAD_URL` permet de pointer `/telecharger` vers un autre hébergement.
+
+La page **Application** (`/application`, uniquement dans l'application de bureau) centralise les notifications :
+
+- **Notifications Windows** : l'application affiche une notification native Windows via son processus principal, même lorsque la fenêtre est réduite dans la barre des tâches. Fermer la fenêtre place ZNK COP dans la zone de notification : les alertes continuent tant que l'application tourne. Le menu de la zone de notification permet de la rouvrir ou de quitter complètement.
 - **Alertes dans l'application** : une carte animée apparaît quand la page est ouverte, avec la photo, le prix, la marque, la recherche et le temps écoulé. La position (quatre coins), la durée (3 à 30 secondes) et le contenu se règlent séparément.
-- **Son** : six sonorités (carillon, ping, pop, arcade, triple note, silencieux), volume réglable et bouton d'écoute. Le son personnalisé joue dans l'application ; une notification système utilise le son du téléphone.
-- **Recherches** : notifier toutes les recherches ou seulement certaines. Les filtres de prix et les mots-clés inclus/exclus sont appliqués côté serveur, avant l'envoi push.
+- **Son** : six sonorités (carillon, ping, pop, arcade, triple note, silencieux), volume réglable et bouton d'écoute. Le son personnalisé joue dans l'application ; Windows garde son propre son pour les notifications système.
+- **Recherches** : notifier toutes les recherches ou seulement certaines. Les filtres de prix et les mots-clés inclus/exclus sont appliqués côté serveur, avant l'envoi.
 - **Heures calmes** : une plage horaire pendant laquelle aucune alerte n'est envoyée.
-- **Test** : le bouton **Tester maintenant** affiche l'aperçu local et envoie un push de test aux appareils abonnés.
+- **Test** : le bouton **Tester maintenant** affiche l'aperçu local et envoie une notification Windows de test.
 
 Les notifications sont strictement personnelles : elles partent vers les appareils du propriétaire de la recherche, jamais vers les autres comptes. Un abonnement push expiré (désinstallation, navigateur réinitialisé) est supprimé automatiquement au premier envoi en erreur.
 
@@ -273,6 +284,10 @@ public/
   js/notification-center.js  cartes animées et sonorités Web Audio
 scripts/
   generate-icons.mjs   régénère les icônes PWA
+desktop/
+  main.cjs             fenêtre Electron, zone de notification, notifications Windows
+  preload.cjs          pont sécurisé window.znkDesktop
+  package.json         configuration electron-builder (NSIS + portable)
 supabase/
   schema.sql           table znk_state et RLS
   recovery.sql         vérification et copie de sécurité des sauvegardes

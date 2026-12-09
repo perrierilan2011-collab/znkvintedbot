@@ -110,6 +110,9 @@ export const config = {
   supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
   supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   supabaseStateTable: process.env.SUPABASE_STATE_TABLE || 'znk_state',
+  desktopDownloadUrl:
+    process.env.DESKTOP_DOWNLOAD_URL ||
+    'https://github.com/perrierilan2011-collab/znkvintedbot/releases/latest/download/ZNK-COP-Setup.exe',
   maxMonitorLinks,
   rankLimits: {
     free: { monitors: freeMaxMonitors, links: freeMaxMonitorLinks },
@@ -120,5 +123,5 @@ export const config = {
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.17.0',
+  version: '1.18.0',
 };

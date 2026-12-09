@@ -63,6 +63,18 @@ test('the interface defaults to English', () => {
     t('Les notifications et leurs réglages sont disponibles uniquement dans l’application installée.'),
     'Notifications and their settings are only available in the installed app.',
   );
+  assert.equal(t('Notifications de bureau'), 'Desktop notifications');
+  assert.equal(t('Notifications Windows'), 'Windows notifications');
+  assert.equal(t('Même fenêtre réduite'), 'Even when minimized');
+  assert.equal(t('Application de bureau installée.'), 'Desktop app installed.');
+  assert.equal(
+    t('Téléchargement de l’installateur'),
+    'Downloading the installer',
+  );
+  assert.equal(
+    t('ZNK-COP-Setup.exe — ouvrez-le puis suivez l’installation.'),
+    'ZNK-COP-Setup.exe — open it and follow the installation.',
+  );
   assert.equal(t('Tout est prêt.'), 'Everything is ready.');
   assert.equal(t('Ce délai est réservé au compte administrateur.'), 'This delay is reserved for the administrator account.');
   assert.equal(t('Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.'), 'Type a delay between 5 and 3600 seconds. Vinted may rate-limit requests.');

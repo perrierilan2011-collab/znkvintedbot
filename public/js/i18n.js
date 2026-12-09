@@ -1102,8 +1102,14 @@ const FR_TO_EN = {
   'Le son, la position et le contenu sont prévisualisés sur cet écran.':
     'Sound, position and content are previewed on this screen.',
   'Application déjà installée': 'App already installed',
-  'Ouvrez ZNK COP depuis votre écran d’accueil ou votre bureau.':
-    'Open ZNK COP from your home screen or desktop.',
+  'Ouvrez ZNK COP depuis votre bureau ou la zone de notification Windows.':
+    'Open ZNK COP from your desktop or the Windows notification area.',
+  'Application Windows': 'Windows app',
+  'ZNK COP s’installe sur PC Windows. Sur mobile, continuez avec le site ou ajoutez-le à votre écran d’accueil.':
+    'ZNK COP installs on Windows PCs. On mobile, keep using the website or add it to your home screen.',
+  'Téléchargement de l’installateur': 'Downloading the installer',
+  'ZNK-COP-Setup.exe — ouvrez-le puis suivez l’installation.':
+    'ZNK-COP-Setup.exe — open it and follow the installation.',
   'Installation lancée': 'Installation started',
   'ZNK COP rejoint votre écran d’accueil.': 'ZNK COP is joining your home screen.',
   'Installation annulée': 'Installation cancelled',
@@ -1118,6 +1124,30 @@ const FR_TO_EN = {
     'Notifications are only available in the installed app.',
   'Les notifications et leurs réglages sont disponibles uniquement dans l’application installée.':
     'Notifications and their settings are only available in the installed app.',
+  'Votre application de bureau est installée. Choisissez comment le bot vous prévient sur ce PC.':
+    'Your desktop app is installed. Choose how the bot alerts you on this PC.',
+  'Notifications Windows, alertes dans la page, sonorités, position, contenu et recherches : tout se règle ici.':
+    'Windows notifications, in-page alerts, sounds, position, content and searches: everything is configured here.',
+  'Même fenêtre réduite': 'Even when minimized',
+  'Notifications de bureau': 'Desktop notifications',
+  'Les alertes s’affichent dans Windows, même fenêtre réduite.':
+    'Alerts appear in Windows, even when the window is minimized.',
+  'Gérée par l’application Windows.': 'Managed by the Windows app.',
+  'Application de bureau installée.': 'Desktop app installed.',
+  'Notifications de bureau actives': 'Desktop notifications active',
+  'Les alertes s’affichent dans Windows, même quand la fenêtre est réduite dans la barre des tâches.':
+    'Alerts appear in Windows even when the window is minimized to the taskbar.',
+  'Notifications Windows': 'Windows notifications',
+  'Même fenêtre réduite, l’application continue de vous prévenir.':
+    'Even when minimized, the app keeps alerting you.',
+  'Le son joue dans l’application. Les notifications Windows gardent le son de Windows.':
+    'Sound plays in the app. Windows notifications keep the Windows sound.',
+  'Les notifications Windows sont activées.': 'Windows notifications are enabled.',
+  'Notifications de bureau activées': 'Desktop notifications enabled',
+  'ZNK COP — test': 'ZNK COP — test',
+  'Notification Windows : tout fonctionne.': 'Windows notification: everything works.',
+  'Aperçu affiché et notification Windows envoyée.':
+    'Preview shown and Windows notification sent.',
   'Safari : bouton Partager, puis « Sur l’écran d’accueil ».':
     'Safari: Share button, then “Add to Home Screen”.',
   'Navigateur : menu ou icône d’installation, puis « Installer l’application ».':

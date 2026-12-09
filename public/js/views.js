@@ -1701,13 +1701,15 @@ function prefCheck({ pref, label, checked }) {
 export function renderApplicationPage() {
   const prefs = state.notificationPrefs || {};
   const push = state.pushConfig || { subscriptions: 0, devices: [], monitors: [], publicKey: '' };
+  const desktop = Boolean(window.znkDesktop?.isDesktop);
   const installed = state.installed;
   const permission = state.pushPermission;
   const supported =
-    typeof Notification !== 'undefined' &&
-    'serviceWorker' in navigator &&
-    'PushManager' in window &&
-    window.isSecureContext !== false;
+    desktop ||
+    (typeof Notification !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      'PushManager' in window &&
+      window.isSecureContext !== false);
   const devices = Array.isArray(push.devices) ? push.devices : [];
   const monitors = Array.isArray(push.monitors) ? push.monitors : [];
   const selected = new Set(prefs.monitorIds || []);
@@ -1719,23 +1721,34 @@ export function renderApplicationPage() {
     triple: t('Triple note'),
     none: t('Silencieux'),
   };
-  const pushValue = devices.length
-    ? `${devices.length} ${plural(devices.length, 'appareil')}`
-    : supported
-      ? t('Désactivées')
-      : t('Non prises en charge');
-  const permissionValue =
-    permission === 'granted'
+  const pushValue = desktop
+    ? t('Notifications de bureau')
+    : devices.length
+      ? `${devices.length} ${plural(devices.length, 'appareil')}`
+      : supported
+        ? t('Désactivées')
+        : t('Non prises en charge');
+  const permissionValue = desktop
+    ? t('Autorisées')
+    : permission === 'granted'
       ? t('Autorisées')
       : permission === 'denied'
         ? t('Refusées')
         : permission === 'unsupported'
           ? t('Non prises en charge')
           : t('À demander');
-  const installValue = installed ? t('Installée') : state.installPrompt ? t('Prête à installer') : t('Navigateur');
-  const installDetail = installed
-    ? t('Ouvrez-la depuis votre écran d’accueil.')
-    : t('Installez-la pour un accès en plein écran.');
+  const installValue = desktop
+    ? t('Installée')
+    : installed
+      ? t('Installée')
+      : state.installPrompt
+        ? t('Prête à installer')
+        : t('Navigateur');
+  const installDetail = desktop
+    ? t('Application de bureau installée.')
+    : installed
+      ? t('Ouvrez-la depuis votre écran d’accueil.')
+      : t('Installez-la pour un accès en plein écran.');
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   main.innerHTML = `
@@ -1743,7 +1756,11 @@ export function renderApplicationPage() {
       <div class="page-head-copy">
         <div class="eyebrow"><span class="eyebrow-line"></span>${esc(t('Application ZNK COP'))} ${eyebrowDate()}</div>
         <h1>${esc(t('Le bot, directement sur votre écran.'))}</h1>
-        <p class="page-subtitle">${esc(t('Installez ZNK COP comme une vraie application et choisissez exactement comment le bot vous prévient.'))}</p>
+        <p class="page-subtitle">${esc(
+          desktop
+            ? t('Votre application de bureau est installée. Choisissez comment le bot vous prévient sur ce PC.')
+            : t('Installez ZNK COP comme une vraie application et choisissez exactement comment le bot vous prévient.'),
+        )}</p>
       </div>
       <div class="page-actions">
         <button class="btn btn-primary" type="button" data-action="install-app">
@@ -1757,17 +1774,25 @@ export function renderApplicationPage() {
       <div class="app-hero-copy">
         <span class="pill pill-accent">${ICON('smartphone')} ${esc(t('SUR MESURE'))}</span>
         <h2>${esc(t('Votre bot ne dort jamais.'))}</h2>
-        <p>${esc(t('Notifications système même application fermée, alertes dans la page, sonorités, position, contenu et recherches : tout se règle ici.'))}</p>
+        <p>${esc(
+          desktop
+            ? t('Notifications Windows, alertes dans la page, sonorités, position, contenu et recherches : tout se règle ici.')
+            : t('Notifications système même application fermée, alertes dans la page, sonorités, position, contenu et recherches : tout se règle ici.'),
+        )}</p>
         <div class="app-hero-actions">
-          <button class="btn btn-primary" type="button" data-action="enable-push">
+          ${
+            desktop
+              ? ''
+              : `<button class="btn btn-primary" type="button" data-action="enable-push">
             ${ICON('bell')}<span>${devices.length ? esc(t('Ajouter cet appareil')) : esc(t('Activer les notifications'))}</span>
-          </button>
+          </button>`
+          }
           <button class="btn btn-quiet" type="button" data-action="test-notification">
             ${ICON('play')}<span>${esc(t('Tester maintenant'))}</span>
           </button>
         </div>
         <div class="app-benefits">
-          <span>${ICON('check')} ${esc(t('Même application fermée'))}</span>
+          <span>${ICON('check')} ${esc(desktop ? t('Même fenêtre réduite') : t('Même application fermée'))}</span>
           <span>${ICON('check')} ${esc(t('Filtres par recherche'))}</span>
           <span>${ICON('check')} ${esc(t('Heures calmes'))}</span>
         </div>
@@ -1807,17 +1832,25 @@ export function renderApplicationPage() {
       })}
       ${appStatusCard({
         icon: 'bell',
-        label: t('Notifications système'),
-        value: pushValue,
-        detail: devices.length ? t('Le bot peut vous réveiller.') : t('Activez-les pour être prévenu.'),
-        tone: devices.length ? 'is-ok' : '',
+        label: desktop ? t('Notifications Windows') : t('Notifications système'),
+        value: desktop ? t('Notifications de bureau') : pushValue,
+        detail: desktop
+          ? t('Les alertes s’affichent dans Windows, même fenêtre réduite.')
+          : devices.length
+            ? t('Le bot peut vous réveiller.')
+            : t('Activez-les pour être prévenu.'),
+        tone: desktop || devices.length ? 'is-ok' : '',
       })}
       ${appStatusCard({
         icon: 'shield',
         label: t('Autorisation'),
         value: permissionValue,
-        detail: permission === 'denied' ? t('À réautoriser dans les réglages du navigateur.') : t('Contrôlée par votre navigateur.'),
-        tone: permission === 'granted' ? 'is-ok' : permission === 'denied' ? 'is-error' : '',
+        detail: desktop
+          ? t('Gérée par l’application Windows.')
+          : permission === 'denied'
+            ? t('À réautoriser dans les réglages du navigateur.')
+            : t('Contrôlée par votre navigateur.'),
+        tone: permission === 'granted' || desktop ? 'is-ok' : permission === 'denied' ? 'is-error' : '',
       })}
       ${appStatusCard({
         icon: 'volume',
@@ -1856,13 +1889,30 @@ export function renderApplicationPage() {
           })}
           ${prefSwitch({
             pref: 'system',
-            label: t('Notifications système'),
-            hint: t('Même application fermée, sur cet appareil et vos autres écrans.'),
+            label: desktop ? t('Notifications Windows') : t('Notifications système'),
+            hint: desktop
+              ? t('Même fenêtre réduite, l’application continue de vous prévenir.')
+              : t('Même application fermée, sur cet appareil et vos autres écrans.'),
             checked: prefs.system,
             icon: 'smartphone',
           })}
         </div>
-        <div class="push-device-box">
+        ${
+          desktop
+            ? `<div class="push-device-box">
+          <div class="push-device-head">
+            <span class="status-dot is-online"></span>
+            <strong>${esc(t('Notifications de bureau actives'))}</strong>
+            <span class="pill">PC</span>
+          </div>
+          <p class="field-hint">${esc(t('Les alertes s’affichent dans Windows, même quand la fenêtre est réduite dans la barre des tâches.'))}</p>
+          <div class="push-device-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-action="test-notification">
+              ${ICON('play')}<span>${esc(t('Tester maintenant'))}</span>
+            </button>
+          </div>
+        </div>`
+            : `<div class="push-device-box">
           <div class="push-device-head">
             <span class="status-dot ${devices.length ? 'is-online' : 'is-idle'}"></span>
             <strong>${esc(devices.length ? t('Notifications système actives') : t('Aucun appareil abonné'))}</strong>
@@ -1902,14 +1952,19 @@ export function renderApplicationPage() {
                   .join('')}</div>`
               : ''
           }
-        </div>
+        </div>`
+        }
       </section>
 
       <section class="panel settings-panel">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">${ICON('volume')}${esc(t('Son et durée'))}</h2>
-            <p class="panel-subtitle">${esc(t('Le son joue quand l’application est ouverte. Les notifications système gardent le son du téléphone.'))}</p>
+            <p class="panel-subtitle">${esc(
+              desktop
+                ? t('Le son joue dans l’application. Les notifications Windows gardent le son de Windows.')
+                : t('Le son joue quand l’application est ouverte. Les notifications système gardent le son du téléphone.'),
+            )}</p>
           </div>
         </div>
         <div class="settings-list">
