@@ -15,6 +15,8 @@ const SNAPSHOT_TABLES = [
   'monitor_links',
   'items',
   'favorites',
+  'push_subscriptions',
+  'push_preferences',
   'deliveries',
   'activity',
   'feature_flags',
@@ -151,6 +153,27 @@ export function initDatabase(dataDir) {
       UNIQUE(user_id, vinted_id)
     );
     CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      endpoint TEXT NOT NULL,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      user_agent TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      last_success_at TEXT,
+      last_error TEXT,
+      UNIQUE(user_id, endpoint)
+    );
+    CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id, id);
+
+    CREATE TABLE IF NOT EXISTS push_preferences (
+      user_id TEXT PRIMARY KEY,
+      preferences TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 
     CREATE TABLE IF NOT EXISTS deliveries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1401,6 +1424,114 @@ export const db = {
     }
     const favorite = this.addFavorite(userId, item);
     return { favorited: Boolean(favorite), favorite };
+  },
+
+  listPushSubscriptions(userId) {
+    if (!userId) return [];
+    return getDb()
+      .prepare('SELECT * FROM push_subscriptions WHERE user_id = ? ORDER BY id ASC')
+      .all(userId);
+  },
+
+  countPushSubscriptions(userId) {
+    if (!userId) return 0;
+    return getDb()
+      .prepare('SELECT COUNT(*) AS count FROM push_subscriptions WHERE user_id = ?')
+      .get(userId).count;
+  },
+
+  getPushSubscription(userId, endpoint) {
+    if (!userId || !endpoint) return null;
+    return (
+      getDb()
+        .prepare('SELECT * FROM push_subscriptions WHERE user_id = ? AND endpoint = ?')
+        .get(userId, String(endpoint)) || null
+    );
+  },
+
+  upsertPushSubscription(userId, subscription) {
+    if (!userId || !subscription?.endpoint) return null;
+    const endpoint = String(subscription.endpoint).slice(0, 2048);
+    const p256dh = String(subscription.keys?.p256dh || subscription.p256dh || '').slice(0, 512);
+    const auth = String(subscription.keys?.auth || subscription.auth || '').slice(0, 512);
+    if (!p256dh || !auth) return null;
+    const now = nowIso();
+    getDb()
+      .prepare(
+        `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, endpoint) DO UPDATE SET
+           p256dh = excluded.p256dh,
+           auth = excluded.auth,
+           user_agent = excluded.user_agent,
+           updated_at = excluded.updated_at,
+           last_error = NULL`,
+      )
+      .run(userId, endpoint, p256dh, auth, String(subscription.userAgent || '').slice(0, 400) || null, now, now);
+    touch();
+    return this.getPushSubscription(userId, endpoint);
+  },
+
+  deletePushSubscription(userId, endpoint) {
+    if (!userId || !endpoint) return false;
+    const changed =
+      getDb()
+        .prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?')
+        .run(userId, String(endpoint)).changes > 0;
+    if (changed) touch();
+    return changed;
+  },
+
+  deleteAllPushSubscriptions(userId) {
+    if (!userId) return 0;
+    const changed = getDb().prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(userId).changes;
+    if (changed) touch();
+    return Number(changed);
+  },
+
+  markPushSubscriptionSent(id) {
+    if (!id) return false;
+    const changed =
+      getDb()
+        .prepare(
+          'UPDATE push_subscriptions SET last_success_at = ?, last_error = NULL, updated_at = ? WHERE id = ?',
+        )
+        .run(nowIso(), nowIso(), id).changes > 0;
+    if (changed) touch();
+    return changed;
+  },
+
+  markPushSubscriptionError(id, message) {
+    if (!id) return false;
+    const changed =
+      getDb()
+        .prepare('UPDATE push_subscriptions SET last_error = ?, updated_at = ? WHERE id = ?')
+        .run(String(message || '').slice(0, 500), nowIso(), id).changes > 0;
+    if (changed) touch();
+    return changed;
+  },
+
+  getPushPreferences(userId) {
+    if (!userId) return null;
+    const row = getDb().prepare('SELECT preferences FROM push_preferences WHERE user_id = ?').get(userId);
+    if (!row) return null;
+    try {
+      return JSON.parse(row.preferences);
+    } catch {
+      return null;
+    }
+  },
+
+  setPushPreferences(userId, preferences) {
+    if (!userId) return null;
+    getDb()
+      .prepare(
+        `INSERT INTO push_preferences (user_id, preferences, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET preferences = excluded.preferences, updated_at = excluded.updated_at`,
+      )
+      .run(userId, JSON.stringify(preferences || {}), nowIso());
+    touch();
+    return this.getPushPreferences(userId);
   },
 
   addActivity(type, message, monitor = null, ownerId = null) {

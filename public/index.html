@@ -10,7 +10,13 @@
     />
     <title>ZNK COP — Vinted search</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308070a'/%3E%3Cpath d='M15 17h12v5H21v20h6v5H15V17Zm22 0h12v30H37v-5h6V22h-6v-5Z' fill='%23a78bfa'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/styles.css?v=1.15.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ZNK COP" />
+    <link rel="stylesheet" href="/styles.css?v=1.16.0" />
   </head>
   <body>
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -67,6 +73,8 @@
       <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
       <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 21h16"/></symbol>
+      <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.2"/><path d="M10.8 18h2.4"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
     </svg>
 
     <div class="boot-screen" id="boot-screen" aria-live="polite">
@@ -175,6 +183,11 @@
             <span>Notifications</span>
             <span class="nav-alert-dot" id="nav-alerts-dot" hidden></span>
           </a>
+          <a class="nav-item" href="/application" data-nav="app">
+            <svg class="icon"><use href="#i-smartphone"></use></svg>
+            <span>Application</span>
+            <span class="nav-count nav-count-accent">APP</span>
+          </a>
           <a class="nav-item" href="/admin" data-nav="admin" id="nav-admin" hidden>
             <svg class="icon"><use href="#i-shield"></use></svg>
             <span>Panel admin</span>
@@ -210,7 +223,7 @@
             </button>
           </div>
           <div class="sidebar-version">
-            <span>ZNK COP <span id="app-version">v1.15.0</span></span>
+            <span>ZNK COP <span id="app-version">v1.16.0</span></span>
             <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
           </div>
         </div>
@@ -240,6 +253,10 @@
             <button class="btn btn-quiet btn-sm topbar-scan" type="button" data-action="scan-all" id="global-scan-btn">
               <svg class="icon"><use href="#i-scan"></use></svg>
               <span>Scanner</span>
+            </button>
+            <button class="btn btn-quiet btn-sm topbar-install" type="button" data-action="install-app" id="install-app-btn" aria-label="Installer l’application ZNK COP">
+              <svg class="icon"><use href="#i-download"></use></svg>
+              <span>Installer l’app</span>
             </button>
             <button class="icon-btn topbar-help" type="button" data-action="open-guide" aria-label="Ouvrir le guide">
               <svg class="icon"><use href="#i-help"></use></svg>
@@ -640,6 +657,6 @@
 
     <input type="file" id="import-monitors-file" accept="application/json,.json" hidden />
 
-    <script type="module" src="/app.js?v=1.15.0"></script>
+    <script type="module" src="/app.js?v=1.16.0"></script>
   </body>
 </html>

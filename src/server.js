@@ -44,6 +44,7 @@ import {
 import { filtersToPublic, parsePriceToCents } from './lib/filters.js';
 import { startOfToday } from './lib/util.js';
 import { notifications } from './notification.js';
+import { push } from './push.js';
 import { clearScrapeCache } from './lib/vinted.js';
 import { persistence } from './persistence.js';
 import {
@@ -66,6 +67,10 @@ const OAUTH_STATE_COOKIE = 'znk_oauth_state';
 
 const discordService = createDiscordService();
 notifications.setDiscordService(discordService);
+
+engine.events.on('item:new', (item) => {
+  void push.notifyNewItem(item);
+});
 
 function autoJoinGuildId() {
   return config.discordGuildId || discordService.getGuildId();
@@ -700,6 +705,89 @@ app.delete('/api/favorites/:vintedId', (req, res) => {
     if (!vintedId) return res.status(400).json({ error: 'Annonce invalide.' });
     db.removeFavorite(req.actor.id, vintedId);
     res.json({ ok: true, favorited: false, count: db.countFavorites(req.actor.id) });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+function validPushSubscription(input) {
+  const endpoint = typeof input?.endpoint === 'string' ? input.endpoint.trim() : '';
+  const p256dh = typeof input?.keys?.p256dh === 'string' ? input.keys.p256dh.trim() : '';
+  const auth = typeof input?.keys?.auth === 'string' ? input.keys.auth.trim() : '';
+  if (!endpoint || endpoint.length > 2048 || !/^https:\/\//i.test(endpoint)) {
+    return { error: 'Abonnement push invalide.' };
+  }
+  if (!p256dh || p256dh.length > 512 || !auth || auth.length > 512) {
+    return { error: 'Clés de notification invalides.' };
+  }
+  return { subscription: { endpoint, keys: { p256dh, auth } } };
+}
+
+app.get('/api/push/config', (req, res) => {
+  res.json({
+    ...push.status(req.actor.id),
+    devices: push.list(req.actor.id),
+    monitors: db
+      .listMonitors()
+      .filter((monitor) => monitor.owner_id === req.actor.id)
+      .map((monitor) => ({ id: monitor.id, name: monitor.name, enabled: Boolean(monitor.enabled) })),
+  });
+});
+
+app.get('/api/push/preferences', (req, res) => {
+  res.json({ preferences: push.preferences(req.actor.id) });
+});
+
+app.put('/api/push/preferences', (req, res) => {
+  try {
+    const preferences = push.savePreferences(req.actor.id, req.body || {});
+    res.json({ preferences });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+app.post('/api/push/subscribe', (req, res) => {
+  try {
+    const { subscription, error } = validPushSubscription(req.body?.subscription || req.body);
+    if (error) return res.status(400).json({ error });
+    const saved = push.subscribe(req.actor.id, subscription, req.get('user-agent') || '');
+    if (!saved) return res.status(400).json({ error: 'Abonnement push invalide.' });
+    if (req.body?.preferences && typeof req.body.preferences === 'object') {
+      push.savePreferences(req.actor.id, req.body.preferences);
+    }
+    res.status(201).json({
+      subscription: { endpoint: saved.endpoint },
+      subscriptions: db.countPushSubscriptions(req.actor.id),
+      preferences: push.preferences(req.actor.id),
+    });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+app.delete('/api/push/subscribe', (req, res) => {
+  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint.trim() : '';
+  if (!endpoint) return res.status(400).json({ error: 'Abonnement push invalide.' });
+  push.unsubscribe(req.actor.id, endpoint);
+  res.json({ ok: true, subscriptions: db.countPushSubscriptions(req.actor.id) });
+});
+
+app.delete('/api/push/subscriptions', (req, res) => {
+  const removed = push.unsubscribeAll(req.actor.id);
+  res.json({ ok: true, removed, subscriptions: 0 });
+});
+
+app.post('/api/push/test', async (req, res) => {
+  try {
+    const result = await push.test(req.actor.id);
+    if (!result.subscriptions) {
+      return res.status(400).json({
+        error: 'Activez d’abord les notifications sur cet appareil.',
+        subscriptions: 0,
+      });
+    }
+    res.json({ ok: result.sent > 0, ...result });
   } catch (error) {
     sendApiError(res, error);
   }

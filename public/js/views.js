@@ -1659,6 +1659,459 @@ export function serializeTemplateForm() {
   };
 }
 
+function appStatusCard({ icon, label, value, detail, tone = '' }) {
+  return `
+    <article class="app-status-card${tone ? ` ${tone}` : ''}">
+      <span class="app-status-icon">${ICON(icon)}</span>
+      <span class="app-status-label">${esc(label)}</span>
+      <strong>${esc(value)}</strong>
+      <span class="app-status-detail">${esc(detail)}</span>
+    </article>
+  `;
+}
+
+function prefSwitch({ pref, label, hint, checked, disabled = false, icon = '' }) {
+  return `
+    <label class="settings-row${disabled ? ' is-disabled' : ''}">
+      <span class="settings-row-icon">${icon ? ICON(icon) : ''}</span>
+      <span class="settings-row-copy">
+        <strong>${esc(label)}</strong>
+        ${hint ? `<span>${esc(hint)}</span>` : ''}
+      </span>
+      <span class="switch">
+        <input type="checkbox" data-pref="${esc(pref)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+        <span class="switch-track"><span></span></span>
+      </span>
+    </label>
+  `;
+}
+
+function prefCheck({ pref, label, checked }) {
+  return `
+    <label class="settings-check">
+      <span class="switch">
+        <input type="checkbox" data-pref="${esc(pref)}" ${checked ? 'checked' : ''} />
+        <span class="switch-track"><span></span></span>
+      </span>
+      <span>${esc(label)}</span>
+    </label>
+  `;
+}
+
+export function renderApplicationPage() {
+  const prefs = state.notificationPrefs || {};
+  const push = state.pushConfig || { subscriptions: 0, devices: [], monitors: [], publicKey: '' };
+  const installed = state.installed;
+  const permission = state.pushPermission;
+  const supported =
+    typeof Notification !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    window.isSecureContext !== false;
+  const devices = Array.isArray(push.devices) ? push.devices : [];
+  const monitors = Array.isArray(push.monitors) ? push.monitors : [];
+  const selected = new Set(prefs.monitorIds || []);
+  const soundNames = {
+    chime: t('Carillon'),
+    ping: t('Ping'),
+    pop: t('Pop'),
+    arcade: t('Arcade'),
+    triple: t('Triple note'),
+    none: t('Silencieux'),
+  };
+  const pushValue = devices.length
+    ? `${devices.length} ${plural(devices.length, 'appareil')}`
+    : supported
+      ? t('Désactivées')
+      : t('Non prises en charge');
+  const permissionValue =
+    permission === 'granted'
+      ? t('Autorisées')
+      : permission === 'denied'
+        ? t('Refusées')
+        : permission === 'unsupported'
+          ? t('Non prises en charge')
+          : t('À demander');
+  const installValue = installed ? t('Installée') : state.installPrompt ? t('Prête à installer') : t('Navigateur');
+  const installDetail = installed
+    ? t('Ouvrez-la depuis votre écran d’accueil.')
+    : t('Installez-la pour un accès en plein écran.');
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  main.innerHTML = `
+    <div class="page-head app-page-head">
+      <div class="page-head-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span>${esc(t('Application ZNK COP'))} ${eyebrowDate()}</div>
+        <h1>${esc(t('Le bot, directement sur votre écran.'))}</h1>
+        <p class="page-subtitle">${esc(t('Installez ZNK COP comme une vraie application et choisissez exactement comment le bot vous prévient.'))}</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-primary" type="button" data-action="install-app">
+          ${ICON('download')}
+          <span>${installed ? esc(t('Application installée')) : esc(t('Installer l’application'))}</span>
+        </button>
+      </div>
+    </div>
+
+    <section class="app-hero">
+      <div class="app-hero-copy">
+        <span class="pill pill-accent">${ICON('smartphone')} ${esc(t('SUR MESURE'))}</span>
+        <h2>${esc(t('Votre bot ne dort jamais.'))}</h2>
+        <p>${esc(t('Notifications système même application fermée, alertes dans la page, sonorités, position, contenu et recherches : tout se règle ici.'))}</p>
+        <div class="app-hero-actions">
+          <button class="btn btn-primary" type="button" data-action="enable-push">
+            ${ICON('bell')}<span>${devices.length ? esc(t('Ajouter cet appareil')) : esc(t('Activer les notifications'))}</span>
+          </button>
+          <button class="btn btn-quiet" type="button" data-action="test-notification">
+            ${ICON('play')}<span>${esc(t('Tester maintenant'))}</span>
+          </button>
+        </div>
+        <div class="app-benefits">
+          <span>${ICON('check')} ${esc(t('Même application fermée'))}</span>
+          <span>${ICON('check')} ${esc(t('Filtres par recherche'))}</span>
+          <span>${ICON('check')} ${esc(t('Heures calmes'))}</span>
+        </div>
+      </div>
+      <div class="app-phone" aria-hidden="true">
+        <span class="app-phone-speaker"></span>
+        <div class="app-phone-screen">
+          <div class="app-phone-top">
+            <span class="wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></span>
+            <span class="live-dot"></span>
+          </div>
+          <div class="app-phone-notification">
+            <span class="app-phone-appicon">${ICON('radar')}</span>
+            <div>
+              <strong>${esc(t('Nouvelle annonce'))} · Nike</strong>
+              <span>Veste Nike · 18,00 €</span>
+              <em>${esc(t('il y a 12 secondes'))}</em>
+            </div>
+          </div>
+          <div class="app-phone-list">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="app-phone-nav">
+            <span>${ICON('grid')}</span><span class="is-active">${ICON('bell')}</span><span>${ICON('heart')}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="app-status-grid">
+      ${appStatusCard({
+        icon: 'smartphone',
+        label: t('Installation'),
+        value: installValue,
+        detail: installDetail,
+        tone: installed ? 'is-ok' : '',
+      })}
+      ${appStatusCard({
+        icon: 'bell',
+        label: t('Notifications système'),
+        value: pushValue,
+        detail: devices.length ? t('Le bot peut vous réveiller.') : t('Activez-les pour être prévenu.'),
+        tone: devices.length ? 'is-ok' : '',
+      })}
+      ${appStatusCard({
+        icon: 'shield',
+        label: t('Autorisation'),
+        value: permissionValue,
+        detail: permission === 'denied' ? t('À réautoriser dans les réglages du navigateur.') : t('Contrôlée par votre navigateur.'),
+        tone: permission === 'granted' ? 'is-ok' : permission === 'denied' ? 'is-error' : '',
+      })}
+      ${appStatusCard({
+        icon: 'volume',
+        label: t('Son des alertes'),
+        value: prefs.sound ? soundNames[prefs.soundStyle] || t('Carillon') : t('Silencieux'),
+        detail: prefs.sound
+          ? t('Volume réglé sur {volume} %.').replace('{volume}', String(Math.round((Number(prefs.volume) || 0) * 100)))
+          : t('Aucune sonnerie dans l’application.'),
+        tone: prefs.sound ? 'is-ok' : '',
+      })}
+    </div>
+
+    <div class="settings-grid">
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${ICON('bell')}${esc(t('Notifications'))}</h2>
+            <p class="panel-subtitle">${esc(t('Choisissez où et quand le bot vous prévient.'))}</p>
+          </div>
+          <span class="pill">${esc(prefs.enabled ? t('Actif') : t('En pause'))}</span>
+        </div>
+        <div class="settings-list">
+          ${prefSwitch({
+            pref: 'enabled',
+            label: t('Notifications activées'),
+            hint: t('Coupe ou relance toutes les alertes d’un seul geste.'),
+            checked: prefs.enabled,
+            icon: 'bell',
+          })}
+          ${prefSwitch({
+            pref: 'inApp',
+            label: t('Alertes dans l’application'),
+            hint: t('Une carte animée s’affiche dans la page quand elle est ouverte.'),
+            checked: prefs.inApp,
+            icon: 'layers',
+          })}
+          ${prefSwitch({
+            pref: 'system',
+            label: t('Notifications système'),
+            hint: t('Même application fermée, sur cet appareil et vos autres écrans.'),
+            checked: prefs.system,
+            icon: 'smartphone',
+          })}
+        </div>
+        <div class="push-device-box">
+          <div class="push-device-head">
+            <span class="status-dot ${devices.length ? 'is-online' : 'is-idle'}"></span>
+            <strong>${esc(devices.length ? t('Notifications système actives') : t('Aucun appareil abonné'))}</strong>
+            <span class="pill">${devices.length} ${esc(plural(devices.length, 'appareil'))}</span>
+          </div>
+          <p class="field-hint">${
+            supported
+              ? esc(t('Le navigateur demandera l’autorisation. Sur iPhone, ajoutez d’abord le site à l’écran d’accueil.'))
+              : esc(t('Ce navigateur ne prend pas en charge les notifications push. Utilisez Chrome, Edge ou Safari récent.'))
+          }</p>
+          <div class="push-device-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-action="enable-push" ${supported ? '' : 'disabled'}>
+              ${ICON('bell')}<span>${devices.length ? esc(t('Ajouter cet appareil')) : esc(t('Activer sur cet appareil'))}</span>
+            </button>
+            <button class="btn btn-quiet btn-sm" type="button" data-action="disable-push" ${devices.length ? '' : 'disabled'}>
+              ${ICON('x')}<span>${esc(t('Désactiver cet appareil'))}</span>
+            </button>
+            <button class="btn btn-ghost btn-sm" type="button" data-action="disable-all-push" ${devices.length ? '' : 'disabled'}>
+              ${esc(t('Retirer tous les appareils'))}
+            </button>
+          </div>
+          ${
+            devices.length
+              ? `<div class="push-device-list">${devices
+                  .map(
+                    (device) => `
+                      <div class="push-device">
+                        ${ICON('smartphone')}
+                        <span class="push-device-copy">
+                          <strong>${esc(t('Appareil abonné'))}</strong>
+                          <span>${esc(device.lastSuccessAt ? `${t('Dernière alerte')} ${relativeTime(device.lastSuccessAt)}` : t('En attente de la première alerte'))}</span>
+                        </span>
+                        <span class="pill">${esc(device.lastSuccessAt ? t('Actif') : t('Prêt'))}</span>
+                      </div>
+                    `,
+                  )
+                  .join('')}</div>`
+              : ''
+          }
+        </div>
+      </section>
+
+      <section class="panel settings-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${ICON('volume')}${esc(t('Son et durée'))}</h2>
+            <p class="panel-subtitle">${esc(t('Le son joue quand l’application est ouverte. Les notifications système gardent le son du téléphone.'))}</p>
+          </div>
+        </div>
+        <div class="settings-list">
+          ${prefSwitch({
+            pref: 'sound',
+            label: t('Son des notifications'),
+            hint: t('Une sonnerie courte à chaque nouvelle annonce.'),
+            checked: prefs.sound,
+            icon: 'volume',
+          })}
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="pref-sound-style">${esc(t('Sonorité'))}</label>
+          <div class="text-field">
+            <select id="pref-sound-style" data-pref="soundStyle">
+              ${Object.entries(soundNames)
+                .map(
+                  ([value, label]) =>
+                    `<option value="${value}" ${prefs.soundStyle === value ? 'selected' : ''}>${esc(label)}</option>`,
+                )
+                .join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <div class="field-label-row">
+            <label class="field-label" for="pref-volume">${esc(t('Volume'))}</label>
+            <span class="field-value" id="pref-volume-value">${Math.round((Number(prefs.volume) || 0) * 100)} %</span>
+          </div>
+          <input class="range-input" type="range" id="pref-volume" data-pref="volume" min="0" max="100" step="5" value="${Math.round((Number(prefs.volume) || 0) * 100)}" />
+        </div>
+        <div class="form-field">
+          <div class="field-label-row">
+            <label class="field-label" for="pref-duration">${esc(t('Durée d’affichage'))}</label>
+            <span class="field-value" id="pref-duration-value">${Number(prefs.duration) || 8} s</span>
+          </div>
+          <input class="range-input" type="range" id="pref-duration" data-pref="duration" min="3" max="30" step="1" value="${Number(prefs.duration) || 8}" />
+        </div>
+        <div class="settings-test-row">
+          <button class="btn btn-quiet btn-sm" type="button" data-action="test-sound">${ICON('play')}<span>${esc(t('Écouter ce son'))}</span></button>
+          <button class="btn btn-quiet btn-sm" type="button" data-action="test-notification">${ICON('bell')}<span>${esc(t('Aperçu de la notification'))}</span></button>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel settings-panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">${ICON('sliders')}${esc(t('Affichage et contenu'))}</h2>
+          <p class="panel-subtitle">${esc(t('Décidez exactement ce que chaque notification montre.'))}</p>
+        </div>
+      </div>
+      <div class="settings-columns">
+        <div class="settings-column">
+          <span class="settings-group-label">${esc(t('Position à l’écran'))}</span>
+          <div class="segmented pref-position" data-pref-choice="position" role="radiogroup" aria-label="${esc(t('Position des notifications'))}">
+            ${[
+              ['top-right', t('En haut à droite')],
+              ['top-left', t('En haut à gauche')],
+              ['bottom-right', t('En bas à droite')],
+              ['bottom-left', t('En bas à gauche')],
+            ]
+              .map(
+                ([value, label]) =>
+                  `<button type="button" role="radio" data-value="${value}" aria-checked="${prefs.position === value ? 'true' : 'false'}">${esc(label)}</button>`,
+              )
+              .join('')}
+          </div>
+          <span class="settings-group-label">${esc(t('Contenu affiché'))}</span>
+          <div class="settings-checks">
+            ${prefCheck({ pref: 'showImage', label: t('Photo de l’annonce'), checked: prefs.showImage })}
+            ${prefCheck({ pref: 'showPrice', label: t('Prix'), checked: prefs.showPrice })}
+            ${prefCheck({ pref: 'showBrand', label: t('Marque, taille et état'), checked: prefs.showBrand })}
+            ${prefCheck({ pref: 'showMonitor', label: t('Nom de la recherche'), checked: prefs.showMonitor })}
+            ${prefCheck({ pref: 'showTime', label: t('Temps écoulé'), checked: prefs.showTime })}
+          </div>
+        </div>
+        <div class="settings-column">
+          <span class="settings-group-label">${esc(t('Comportement'))}</span>
+          <div class="settings-checks settings-checks-wide">
+            ${prefCheck({ pref: 'clickOpensVinted', label: t('Un clic ouvre directement Vinted'), checked: prefs.clickOpensVinted })}
+            ${prefCheck({ pref: 'requireInteraction', label: t('Garder la notification jusqu’à interaction'), checked: prefs.requireInteraction })}
+          </div>
+          <span class="settings-group-label">${esc(t('Heures calmes'))}</span>
+          ${prefSwitch({
+            pref: 'quietEnabled',
+            label: t('Ne pas notifier la nuit'),
+            hint: t('Les alertes sont mises en pause pendant cette plage.'),
+            checked: prefs.quietEnabled,
+            icon: 'clock',
+          })}
+          <div class="settings-inline-fields">
+            <div class="form-field">
+              <label class="field-label" for="pref-quiet-start">${esc(t('De'))}</label>
+              <input class="time-input" type="time" id="pref-quiet-start" data-pref="quietStart" value="${esc(prefs.quietStart)}" />
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="pref-quiet-end">${esc(t('À'))}</label>
+              <input class="time-input" type="time" id="pref-quiet-end" data-pref="quietEnd" value="${esc(prefs.quietEnd)}" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel settings-panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">${ICON('radar')}${esc(t('Recherches et filtres'))}</h2>
+          <p class="panel-subtitle">${esc(t('Seules les annonces qui passent ces filtres déclenchent une alerte.'))}</p>
+        </div>
+        <span class="pill">${selected.size ? `${selected.size} ${esc(t('choisies'))}` : esc(t('Toutes'))}</span>
+      </div>
+      ${prefSwitch({
+        pref: 'allMonitors',
+        label: t('Toutes mes recherches'),
+        hint: t('Désactivez pour choisir les recherches qui peuvent vous notifier.'),
+        checked: prefs.allMonitors,
+        icon: 'radar',
+      })}
+      <div class="monitor-choice-grid${prefs.allMonitors ? ' is-disabled' : ''}">
+        ${
+          monitors.length
+            ? monitors
+                .map(
+                  (monitor) => `
+                    <label class="monitor-choice">
+                      <input type="checkbox" data-monitor-choice="${esc(monitor.id)}" ${selected.has(monitor.id) ? 'checked' : ''} ${prefs.allMonitors ? 'disabled' : ''} />
+                      <span class="monitor-choice-copy">
+                        <strong data-i18n-skip>${esc(monitor.name)}</strong>
+                        <span>${monitor.enabled ? esc(t('Active')) : esc(t('En pause'))}</span>
+                      </span>
+                      <span class="monitor-choice-check">${ICON('check')}</span>
+                    </label>
+                  `,
+                )
+                .join('')
+            : `<p class="field-hint">${esc(t('Ajoutez une recherche pour pouvoir la sélectionner.'))}</p>`
+        }
+      </div>
+      <div class="settings-columns filters-columns">
+        <div class="settings-column">
+          <span class="settings-group-label">${esc(t('Fourchette de prix'))}</span>
+          <div class="settings-inline-fields">
+            <div class="form-field">
+              <label class="field-label" for="pref-min-price">${esc(t('Prix minimum'))}</label>
+              <input class="text-input" type="number" min="0" step="1" id="pref-min-price" data-pref="minPrice" value="${prefs.minPrice ?? ''}" placeholder="—" />
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="pref-max-price">${esc(t('Prix maximum'))}</label>
+              <input class="text-input" type="number" min="0" step="1" id="pref-max-price" data-pref="maxPrice" value="${prefs.maxPrice ?? ''}" placeholder="—" />
+            </div>
+          </div>
+        </div>
+        <div class="settings-column">
+          <div class="form-field">
+            <label class="field-label" for="pref-include">${esc(t('Mots-clés à inclure'))}</label>
+            <input class="text-input" type="text" id="pref-include" data-pref="includeKeywords" value="${esc(prefs.includeKeywords)}" placeholder="${esc(t('nike, vintage, cuir'))}" />
+            <p class="field-hint">${esc(t('Séparez les mots par des virgules. Au moins un mot doit correspondre.'))}</p>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="pref-exclude">${esc(t('Mots-clés à exclure'))}</label>
+            <input class="text-input" type="text" id="pref-exclude" data-pref="excludeKeywords" value="${esc(prefs.excludeKeywords)}" placeholder="${esc(t('enfant, lot, réplique'))}" />
+            <p class="field-hint">${esc(t('Une annonce contenant un de ces mots est ignorée.'))}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel settings-panel install-panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">${ICON('download')}${esc(t('Installer l’application'))}</h2>
+          <p class="panel-subtitle">${esc(t('Un accès plein écran, plus rapide, avec son icône sur votre écran d’accueil.'))}</p>
+        </div>
+        <span class="pill ${installed ? 'pill-green' : ''}">${esc(installed ? t('Installée') : t('Disponible'))}</span>
+      </div>
+      <div class="install-steps">
+        ${
+          isIos
+            ? `
+              <div class="install-step"><span>1</span><p>${esc(t('Ouvrez ce site dans Safari.'))}</p></div>
+              <div class="install-step"><span>2</span><p>${esc(t('Touchez le bouton Partager en bas de l’écran.'))}</p></div>
+              <div class="install-step"><span>3</span><p>${esc(t('Choisissez « Sur l’écran d’accueil » puis « Ajouter ».'))}</p></div>
+            `
+            : `
+              <div class="install-step"><span>1</span><p>${esc(t('Appuyez sur « Installer l’application ».'))}</p></div>
+              <div class="install-step"><span>2</span><p>${esc(t('Confirmez l’installation dans votre navigateur.'))}</p></div>
+              <div class="install-step"><span>3</span><p>${esc(t('Retrouvez ZNK COP sur votre bureau ou votre écran d’accueil.'))}</p></div>
+            `
+        }
+      </div>
+      <div class="install-actions">
+        <button class="btn btn-primary" type="button" data-action="install-app">
+          ${ICON('download')}<span>${esc(installed ? t('Ouvrir les instructions') : t('Installer maintenant'))}</span>
+        </button>
+        <p class="field-hint">${esc(t('Aucune boutique d’applications : le site s’installe directement depuis votre navigateur.'))}</p>
+      </div>
+    </section>
+  `;
+}
+
 export function renderRoute() {
   const route = routeInfo();
   state.route = route.path;
@@ -1672,6 +2125,7 @@ export function renderRoute() {
   else if (route.key === 'monitors') renderMonitorsPage();
   else if (route.key === 'public') renderPublicPage();
   else if (route.key === 'notifications') renderAlertsPage();
+  else if (route.key === 'app') renderApplicationPage();
   else if (route.key === 'admin') renderAdminPage();
   updateChrome();
   main.setAttribute('aria-busy', 'false');
@@ -1700,6 +2154,7 @@ export function updateChrome() {
         (target === 'monitors' && route.key === 'monitors') ||
         (target === 'public' && route.key === 'public') ||
         (target === 'alerts' && route.key === 'notifications') ||
+        (target === 'app' && route.key === 'app') ||
         (target === 'admin' && route.key === 'admin'),
     );
   });

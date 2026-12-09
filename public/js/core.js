@@ -1,4 +1,5 @@
 import { getLanguage, locale, t } from './i18n.js';
+import { readLocalPrefs } from './notification-prefs.js';
 
 export { getLanguage, locale, t };
 
@@ -22,6 +23,7 @@ export const ROUTES = {
   '/recherches': { key: 'monitors', label: 'Recherches', title: 'Recherches' },
   '/publiques': { key: 'public', label: 'Publiques', title: 'Recherches publiques' },
   '/notifications': { key: 'notifications', label: 'Notifications', title: 'Notifications Discord' },
+  '/application': { key: 'app', label: 'Application', title: 'Application & notifications' },
   '/admin': { key: 'admin', label: 'Panel admin', title: 'Panel administrateur' },
 };
 
@@ -72,7 +74,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.15.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.16.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -117,6 +119,15 @@ export const state = {
   liveRenderTimer: null,
   eventSource: null,
   sseOpen: false,
+  notificationPrefs: readLocalPrefs(),
+  pushConfig: null,
+  pushLoading: false,
+  pushBusy: false,
+  pushPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
+  pushPrefsTimer: null,
+  installPrompt: null,
+  installed: false,
+  swRegistration: null,
   confirmAction: null,
   syncTimer: null,
   searchTimer: null,
@@ -536,6 +547,7 @@ const LEGACY_ROUTES = {
   '/surveillances': '/recherches',
   '/alertes': '/notifications',
   '/favorites': '/favoris',
+  '/app': '/application',
 };
 
 export function routeInfo() {

@@ -34,6 +34,19 @@ import {
 } from './js/core.js';
 import { initI18n } from './js/i18n.js';
 import {
+  DEFAULT_NOTIFICATION_PREFS,
+  normalizeNotificationPrefs,
+  notificationMatchesItem,
+  writeLocalPrefs,
+} from './js/notification-prefs.js';
+import {
+  playNotificationSound,
+  showListingNotification,
+  showPushNotification,
+  showTestNotification,
+  unlockNotificationAudio,
+} from './js/notification-center.js';
+import {
   facetSearch,
   renderAdminUsers,
   renderNewItemsBanner,
@@ -188,6 +201,7 @@ function startTimers() {
 
 async function init() {
   bindStaticEvents();
+  state.installed = isStandaloneApp();
   try {
     const auth = await api('/api/auth/status', { authAware: false });
     applyAuthMode(auth);
@@ -233,7 +247,7 @@ async function startApp() {
   document.body.classList.remove('is-login');
 
   try {
-    await loadOverviewData();
+    await Promise.all([loadOverviewData(), loadPushConfig({ silent: true })]);
   } catch (error) {
     if (error.code === 'AUTH_REQUIRED') return;
     renderFatal(error);
@@ -243,6 +257,7 @@ async function startApp() {
   const info = routeInfo();
   if (window.location.pathname !== info.path) history.replaceState({}, '', info.path);
   state.route = info.path;
+  void registerServiceWorker();
   renderRoute();
   updateChrome();
   hideBoot();
@@ -481,6 +496,314 @@ async function toggleFavorite(button) {
   }
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+  return Uint8Array.from([...raw].map((character) => character.charCodeAt(0)));
+}
+
+function isIosDevice() {
+  return (
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function isStandaloneApp() {
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: window-controls-overlay)').matches ||
+    window.navigator.standalone === true
+  );
+}
+
+function updateNotificationPermission() {
+  if (typeof Notification !== 'undefined') state.pushPermission = Notification.permission;
+}
+
+async function loadPushConfig({ silent = false } = {}) {
+  state.pushLoading = true;
+  try {
+    const data = await api('/api/push/config');
+    state.pushConfig = data;
+    if (data.stored) {
+      state.notificationPrefs = normalizeNotificationPrefs({
+        ...DEFAULT_NOTIFICATION_PREFS,
+        ...(data.preferences || {}),
+      });
+      writeLocalPrefs(state.notificationPrefs);
+    } else if (JSON.stringify(state.notificationPrefs) !== JSON.stringify(DEFAULT_NOTIFICATION_PREFS)) {
+      void persistPushPreferences();
+    }
+    updateNotificationPermission();
+    return data;
+  } catch (error) {
+    if (!silent && error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Notifications indisponibles', message: error.message });
+    }
+    return null;
+  } finally {
+    state.pushLoading = false;
+    if (state.route === '/application' && state.overview) renderRoute();
+  }
+}
+
+function schedulePushPreferencesSave() {
+  clearTimeout(state.pushPrefsTimer);
+  state.pushPrefsTimer = setTimeout(() => {
+    void persistPushPreferences();
+  }, 700);
+}
+
+async function persistPushPreferences() {
+  try {
+    const data = await api('/api/push/preferences', {
+      method: 'PUT',
+      body: state.notificationPrefs,
+    });
+    if (data?.preferences) {
+      state.notificationPrefs = normalizeNotificationPrefs(data.preferences);
+      writeLocalPrefs(state.notificationPrefs);
+    }
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') console.warn('[push:preferences]', error.message);
+  }
+}
+
+function saveNotificationPreferences(patch, { render = false } = {}) {
+  state.notificationPrefs = normalizeNotificationPrefs({ ...state.notificationPrefs, ...patch });
+  writeLocalPrefs(state.notificationPrefs);
+  schedulePushPreferencesSave();
+  if (render && state.route === '/application') renderRoute();
+}
+
+function preferenceValue(element) {
+  const key = element.dataset.pref;
+  if (element.type === 'checkbox') return element.checked;
+  if (key === 'volume') return Number(element.value) / 100;
+  if (key === 'duration') return Number(element.value);
+  if (key === 'minPrice' || key === 'maxPrice') return element.value.trim() === '' ? null : Number(element.value);
+  return element.value;
+}
+
+function applyPreferenceElement(element, { rerender = false } = {}) {
+  const key = element.dataset.pref;
+  if (!key) return;
+  const value = preferenceValue(element);
+  const previous = state.notificationPrefs?.[key];
+  saveNotificationPreferences({ [key]: value }, { render: rerender });
+  if (key === 'volume') {
+    const label = $('#pref-volume-value');
+    if (label) label.textContent = `${Math.round((Number(value) || 0) * 100)} %`;
+  }
+  if (key === 'duration') {
+    const label = $('#pref-duration-value');
+    if (label) label.textContent = `${Number(value) || 8} s`;
+  }
+  if (key === 'soundStyle' && value !== previous) playNotificationSound(value, state.notificationPrefs.volume);
+  if ((key === 'sound' || key === 'enabled') && value === true) {
+    if (state.notificationPrefs.sound) playNotificationSound(state.notificationPrefs.soundStyle, state.notificationPrefs.volume);
+  }
+}
+
+async function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return null;
+  try {
+    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    state.swRegistration = registration;
+    if (!state.swMessageBound) {
+      navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+      state.swMessageBound = true;
+    }
+    return registration;
+  } catch (error) {
+    console.warn('[pwa]', error.message);
+    return null;
+  }
+}
+
+function handleServiceWorkerMessage(event) {
+  const data = event.data;
+  if (!data?.type) return;
+  if (data.type === 'push:received') {
+    if (data.payload?.test) return;
+    if (!state.sseOpen) showPushNotification(data.payload, state.notificationPrefs);
+    void backgroundRefresh({ render: true });
+    return;
+  }
+  if (data.type === 'push:clicked') {
+    void backgroundRefresh({ render: true });
+  }
+}
+
+async function enablePush(button = null) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
+    toast({
+      type: 'error',
+      title: 'Notifications non prises en charge',
+      message: 'Utilisez Chrome, Edge ou Safari récent, de préférence avec l’application installée.',
+    });
+    return;
+  }
+  if (!window.isSecureContext) {
+    toast({ type: 'error', title: 'Connexion sécurisée requise', message: 'Les notifications nécessitent HTTPS.' });
+    return;
+  }
+  state.pushBusy = true;
+  if (button) button.disabled = true;
+  try {
+    await registerServiceWorker();
+    const registration = await navigator.serviceWorker.ready;
+    const permission = await Notification.requestPermission();
+    state.pushPermission = permission;
+    if (permission !== 'granted') {
+      toast({
+        type: 'error',
+        title: permission === 'denied' ? 'Notifications refusées' : 'Autorisation nécessaire',
+        message:
+          permission === 'denied'
+            ? 'Réautorisez les notifications dans les réglages du navigateur pour cet appareil.'
+            : 'Acceptez la demande du navigateur pour recevoir les alertes.',
+      });
+      if (state.route === '/application') renderRoute();
+      return;
+    }
+    let config = state.pushConfig;
+    if (!config?.publicKey) config = await loadPushConfig({ silent: true });
+    if (!config?.publicKey) throw new Error('Les notifications push ne sont pas encore configurées sur ce serveur.');
+    const key = urlBase64ToUint8Array(config.publicKey);
+    let subscription = await registration.pushManager.getSubscription();
+    if (subscription?.options?.applicationServerKey) {
+      const currentKey = new Uint8Array(subscription.options.applicationServerKey);
+      const sameKey = currentKey.length === key.length && currentKey.every((value, index) => value === key[index]);
+      if (!sameKey) {
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
+    }
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: key,
+      });
+    }
+    await api('/api/push/subscribe', {
+      method: 'POST',
+      body: { subscription: subscription.toJSON(), preferences: state.notificationPrefs },
+    });
+    await loadPushConfig({ silent: true });
+    toast({
+      type: 'success',
+      title: 'Notifications activées',
+      message: 'Cet appareil recevra les nouvelles annonces selon vos réglages.',
+    });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Activation impossible', message: error.message });
+    }
+    if (state.route === '/application') renderRoute();
+  } finally {
+    state.pushBusy = false;
+    if (button) button.disabled = false;
+  }
+}
+
+async function disablePush({ all = false } = {}) {
+  state.pushBusy = true;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (all) {
+      await api('/api/push/subscriptions', { method: 'DELETE' });
+    } else if (subscription) {
+      await api('/api/push/subscribe', {
+        method: 'DELETE',
+        body: { endpoint: subscription.endpoint },
+      });
+    }
+    if (subscription) await subscription.unsubscribe().catch(() => {});
+    await loadPushConfig({ silent: true });
+    toast({
+      type: 'success',
+      title: all ? 'Appareils retirés' : 'Appareil désactivé',
+      message: all ? 'Aucun appareil ne recevra plus les notifications système.' : 'Cet appareil ne recevra plus les notifications système.',
+    });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Désactivation impossible', message: error.message });
+    }
+    if (state.route === '/application') renderRoute();
+  } finally {
+    state.pushBusy = false;
+  }
+}
+
+async function testNotification(button = null) {
+  if (button) button.disabled = true;
+  try {
+    showTestNotification(state.notificationPrefs);
+    let pushed = null;
+    if (state.pushConfig?.subscriptions && state.notificationPrefs.system) {
+      try {
+        pushed = await api('/api/push/test', { method: 'POST' });
+      } catch (error) {
+        if (error.status === 400) {
+          toast({ type: 'error', title: 'Test push impossible', message: error.message });
+        }
+      }
+    }
+    toast({
+      type: 'success',
+      title: 'Aperçu affiché',
+      message: pushed?.sent
+        ? `${pushed.sent} ${t(pushed.sent > 1 ? 'notifications système envoyées' : 'notification système envoyée')}.`
+        : t('Le son, la position et le contenu sont prévisualisés sur cet écran.'),
+    });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Test push impossible', message: error.message });
+    }
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function installApp() {
+  if (state.installed) {
+    toast({
+      title: 'Application déjà installée',
+      message: 'Ouvrez ZNK COP depuis votre écran d’accueil ou votre bureau.',
+    });
+    return;
+  }
+  const prompt = state.installPrompt;
+  if (prompt) {
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      state.installPrompt = null;
+      if (choice.outcome === 'accepted') {
+        toast({ type: 'success', title: 'Installation lancée', message: 'ZNK COP rejoint votre écran d’accueil.' });
+      } else {
+        toast({ title: 'Installation annulée', message: 'Vous pouvez réessayer plus tard depuis cette page.' });
+      }
+    } catch (error) {
+      toast({ type: 'error', title: 'Installation impossible', message: error.message });
+    }
+    return;
+  }
+  if (state.route !== '/application') {
+    navigate('/application');
+  }
+  toast({
+    title: 'Installer ZNK COP',
+    message: isIosDevice()
+      ? 'Safari : bouton Partager, puis « Sur l’écran d’accueil ».'
+      : 'Navigateur : menu ou icône d’installation, puis « Installer l’application ».',
+  });
+}
+
 async function loadDeliveries({ skeleton = true, silent = false } = {}) {
   const requestId = ++deliveryRequest;
   state.deliveriesLoading = skeleton;
@@ -503,7 +826,12 @@ async function loadDeliveries({ skeleton = true, silent = false } = {}) {
 
 function navigate(path, { replace = false } = {}) {
   const clean = path.replace(/\/+$/, '') || '/';
-  if (!['/', '/annonces', '/favoris', '/recherches', '/publiques', '/notifications', '/admin'].includes(clean)) return;
+  if (
+    !['/', '/annonces', '/favoris', '/recherches', '/publiques', '/notifications', '/application', '/admin'].includes(
+      clean,
+    )
+  )
+    return;
   if (clean === '/admin' && !state.auth.user?.isAdmin && !state.access?.isAdmin) {
     toast({ type: 'error', title: 'Accès refusé', message: 'Le panel admin est réservé à l’administrateur.' });
     return;
@@ -513,6 +841,7 @@ function navigate(path, { replace = false } = {}) {
     if (clean === '/annonces') void loadListings({ reset: true });
     if (clean === '/favoris') void loadFavorites();
     if (clean === '/notifications') void loadDeliveries({ skeleton: true });
+    if (clean === '/application') void loadPushConfig({ silent: true });
     if (clean === '/admin') void loadAdmin();
     return;
   }
@@ -526,6 +855,7 @@ function navigate(path, { replace = false } = {}) {
   if (clean === '/annonces') void loadListings({ reset: true });
   if (clean === '/favoris') void loadFavorites();
   if (clean === '/notifications') void loadDeliveries({ skeleton: true });
+  if (clean === '/application') void loadPushConfig({ silent: true });
   if (clean === '/admin') void loadAdmin();
   if (clean === '/' && Date.now() - state.lastOverviewFetch > 15_000) {
     void backgroundRefresh({ render: true });
@@ -534,6 +864,20 @@ function navigate(path, { replace = false } = {}) {
 
 function bindStaticEvents() {
   document.addEventListener('click', handleDocumentClick);
+  document.addEventListener('click', () => unlockNotificationAudio(), { capture: true, once: true });
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    state.installPrompt = event;
+    if (state.route === '/application' && state.overview) renderRoute();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    state.installed = true;
+    state.installPrompt = null;
+    if (state.route === '/application' && state.overview) renderRoute();
+    toast({ type: 'success', title: 'Application installée', message: 'ZNK COP est prêt sur votre écran d’accueil.' });
+  });
 
   document.addEventListener('znk:language', () => {
     applyAuthMode(state.auth);
@@ -560,6 +904,21 @@ function bindStaticEvents() {
   );
 
   document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-pref]')) {
+      const key = event.target.dataset.pref;
+      applyPreferenceElement(event.target, { rerender: key === 'allMonitors' });
+    }
+    if (event.target.matches('[data-monitor-choice]')) {
+      const selected = new Set(state.notificationPrefs.monitorIds || []);
+      const id = event.target.dataset.monitorChoice;
+      if (event.target.checked) selected.add(id);
+      else selected.delete(id);
+      saveNotificationPreferences({ monitorIds: [...selected] });
+      const pill = event.target.closest('.settings-panel')?.querySelector('.panel-head .pill');
+      if (pill) {
+        pill.textContent = selected.size ? `${selected.size} ${t('choisies')}` : t('Toutes');
+      }
+    }
     if (event.target.id === 'import-monitors-file') {
       void importMonitorsFile(event.target);
     }
@@ -593,6 +952,12 @@ function bindStaticEvents() {
   });
 
   document.addEventListener('input', (event) => {
+    if (
+      event.target.matches('[data-pref]') &&
+      ['range', 'text', 'number', 'time'].includes(event.target.type)
+    ) {
+      applyPreferenceElement(event.target);
+    }
     if (event.target.id === 'listing-search') {
       state.listingFilters.search = event.target.value;
       clearTimeout(state.searchTimer);
@@ -686,10 +1051,12 @@ function bindStaticEvents() {
     if (state.route === '/annonces' && !state.listingLoaded) void loadListings({ reset: true });
     if (state.route === '/favoris' && !state.favoritesLoaded) void loadFavorites();
     if (state.route === '/notifications') void loadDeliveries({ skeleton: true });
+    if (state.route === '/application') void loadPushConfig({ silent: true });
   });
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && started) {
+      updateNotificationPermission();
       void backgroundRefresh({ render: true, deliveries: state.route === '/notifications' });
     }
   });
@@ -803,6 +1170,20 @@ async function handleDocumentClick(event) {
   const closeButton = event.target.closest('[data-close-dialog]');
   if (closeButton) {
     document.getElementById(closeButton.dataset.closeDialog)?.close();
+    return;
+  }
+
+  const choiceButton = event.target.closest('[data-pref-choice] button[data-value]');
+  if (choiceButton) {
+    event.preventDefault();
+    const group = choiceButton.closest('[data-pref-choice]');
+    const key = group?.dataset.prefChoice;
+    if (key) {
+      saveNotificationPreferences({ [key]: choiceButton.dataset.value });
+      $$('button', group).forEach((button) => {
+        button.setAttribute('aria-checked', String(button === choiceButton));
+      });
+    }
     return;
   }
 
@@ -946,6 +1327,24 @@ async function handleAction(action, element) {
       break;
     case 'close-menu':
       openMobileMenu(false);
+      break;
+    case 'install-app':
+      await installApp();
+      break;
+    case 'enable-push':
+      await enablePush(element);
+      break;
+    case 'disable-push':
+      await disablePush();
+      break;
+    case 'disable-all-push':
+      await disablePush({ all: true });
+      break;
+    case 'test-notification':
+      await testNotification(element);
+      break;
+    case 'test-sound':
+      playNotificationSound(state.notificationPrefs.soundStyle, state.notificationPrefs.volume);
       break;
     default:
       break;
@@ -2211,21 +2610,15 @@ function onLiveItem(item) {
   state.liveItemBuffer.push(item);
   clearTimeout(state.liveToastTimer);
   state.liveToastTimer = setTimeout(() => {
+    const prefs = state.notificationPrefs;
     const items = [...state.liveItemBuffer];
     state.liveItemBuffer = [];
     if (!items.length) return;
-    if (items.length === 1) {
-      toast({
-        type: 'live',
-        title: 'Nouvelle annonce captée',
-        message: `${items[0].title} — ${formatPrice(items[0].priceCents, items[0].currency)}`,
-      });
-    } else {
-      toast({
-        type: 'live',
-        title: `${items.length} nouvelles annonces captées`,
-        message: 'Elles viennent d’arriver dans vos recherches.',
-      });
+    if (prefs?.enabled && prefs.inApp) {
+      items
+        .filter((entry) => notificationMatchesItem(prefs, entry))
+        .slice(0, 4)
+        .forEach((entry) => showListingNotification(entry, prefs));
     }
   }, 900);
   updateChrome();

@@ -40,6 +40,20 @@ test('the interface defaults to English', () => {
   assert.equal(t('Enregistrer les quotas'), 'Save quotas');
   assert.equal(t('Quotas enregistrés'), 'Quotas saved');
   assert.equal(t('Quotas invalides'), 'Invalid quotas');
+  assert.equal(t('Application'), 'App');
+  assert.equal(t('Application & notifications'), 'App & notifications');
+  assert.equal(t('Installer l’application'), 'Install the app');
+  assert.equal(t('Le bot, directement sur votre écran.'), 'The bot, right on your screen.');
+  assert.equal(t('Notifications système'), 'System notifications');
+  assert.equal(t('Notifications activées'), 'Notifications enabled');
+  assert.equal(t('Alertes dans l’application'), 'In-app alerts');
+  assert.equal(t('Carillon'), 'Chime');
+  assert.equal(t('Heures calmes'), 'Quiet hours');
+  assert.equal(t('Toutes mes recherches'), 'All my searches');
+  assert.equal(t('Mots-clés à inclure'), 'Keywords to include');
+  assert.equal(t('Aperçu affiché'), 'Preview shown');
+  assert.equal(t('Application installée'), 'App installed');
+  assert.equal(t('Tout est prêt.'), 'Everything is ready.');
   assert.equal(t('Ce délai est réservé au compte administrateur.'), 'This delay is reserved for the administrator account.');
   assert.equal(t('Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.'), 'Type a delay between 5 and 3600 seconds. Vinted may rate-limit requests.');
   assert.equal(
@@ -51,6 +65,9 @@ test('the interface defaults to English', () => {
 test('dynamic search and notification messages are translated', () => {
   assert.equal(t('12 annonces'), '12 listings');
   assert.equal(t('1 annonce'), '1 listing');
+  assert.equal(t('2 appareils'), '2 devices');
+  assert.equal(t('1 appareil'), '1 device');
+  assert.equal(t('3 choisies'), '3 selected');
   assert.equal(t('erreurs'), 'errors');
   assert.equal(t('Size Taille unique'), 'One size');
   assert.equal(t('Size 3 ans / 98 cm'), 'Size 3 years / 98 cm');
