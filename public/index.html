@@ -18,17 +18,31 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ZNK COP" />
-    <link rel="stylesheet" href="/styles.css?v=1.19.0" />
+    <link rel="stylesheet" href="/styles.css?v=1.19.1" />
   </head>
   <body>
-    <div class="desktop-titlebar" id="desktop-titlebar" aria-hidden="true">
-      <div class="desktop-titlebar-brand">
+    <div class="desktop-titlebar" id="desktop-titlebar">
+      <div class="desktop-titlebar-brand" aria-hidden="true">
         <img class="desktop-titlebar-logo" src="/logo.png" alt="" />
         <span class="desktop-titlebar-name">ZNK <em>COP</em></span>
         <span class="desktop-titlebar-divider"></span>
         <span class="desktop-titlebar-caption">Centre d'opérations Vinted</span>
       </div>
-      <span class="desktop-titlebar-live"><span class="live-dot"></span>DESKTOP</span>
+      <div class="desktop-titlebar-right">
+        <span class="desktop-titlebar-live" aria-hidden="true"><span class="live-dot"></span>DESKTOP</span>
+        <div class="desktop-titlebar-controls" role="group" aria-label="Contrôles de la fenêtre">
+          <button class="titlebar-control" type="button" data-action="window-minimize" aria-label="Réduire la fenêtre" title="Réduire">
+            <svg class="icon" aria-hidden="true"><use href="#i-window-minimize"></use></svg>
+          </button>
+          <button class="titlebar-control" type="button" data-action="window-maximize" aria-label="Agrandir la fenêtre" title="Agrandir">
+            <svg class="icon icon-window-maximize" aria-hidden="true"><use href="#i-window-maximize"></use></svg>
+            <svg class="icon icon-window-restore" aria-hidden="true"><use href="#i-window-restore"></use></svg>
+          </button>
+          <button class="titlebar-control is-close" type="button" data-action="window-close" aria-label="Fermer et continuer en arrière-plan" title="Fermer et continuer en arrière-plan">
+            <svg class="icon" aria-hidden="true"><use href="#i-window-close"></use></svg>
+          </button>
+        </div>
+      </div>
     </div>
 
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -50,6 +64,10 @@
       <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+      <symbol id="i-window-minimize" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-window-maximize" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
+      <symbol id="i-window-restore" viewBox="0 0 24 24"><rect x="8" y="4" width="12" height="12" rx="1.5"/><path d="M16 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h3"/></symbol>
+      <symbol id="i-window-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
       <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.4 9.4 0 0 1-3.8-.9L3 21l1.7-4.6a8.4 8.4 0 0 1-1-4A8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z"/></symbol>
       <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1"/></symbol>
       <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
@@ -667,6 +685,6 @@
 
     <input type="file" id="import-monitors-file" accept="application/json,.json" hidden />
 
-    <script type="module" src="/app.js?v=1.19.0"></script>
+    <script type="module" src="/app.js?v=1.19.1"></script>
   </body>
 </html>

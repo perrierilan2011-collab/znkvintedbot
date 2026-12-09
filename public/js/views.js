@@ -1814,7 +1814,7 @@ export function renderApplicationPage() {
             <span class="live-dot"></span>
           </div>
           <div class="app-phone-notification">
-            <span class="app-phone-appicon">${ICON('radar')}</span>
+            <span class="app-phone-appicon"><img class="app-phone-appicon-logo" src="/logo.png" alt="" /></span>
             <div>
               <strong>${esc(t('Nouvelle annonce'))} · Nike</strong>
               <span>Veste Nike · 18,00 €</span>

@@ -103,15 +103,10 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 700,
     show: false,
+    frame: false,
     title: 'ZNK COP',
     backgroundColor: '#08070a',
     autoHideMenuBar: true,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#08070a',
-      symbolColor: '#c4b5fd',
-      height: 44,
-    },
     icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -123,12 +118,25 @@ function createWindow() {
     },
   });
 
+  const sendWindowState = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('znk:window-state', {
+      maximized: mainWindow.isMaximized(),
+      fullscreen: mainWindow.isFullScreen(),
+    });
+  };
+
   mainWindow.loadURL(APP_URL);
   mainWindow.once('ready-to-show', () => {
     if (state.maximized) mainWindow.maximize();
     mainWindow.show();
   });
 
+  mainWindow.on('maximize', sendWindowState);
+  mainWindow.on('unmaximize', sendWindowState);
+  mainWindow.on('enter-full-screen', sendWindowState);
+  mainWindow.on('leave-full-screen', sendWindowState);
+  mainWindow.webContents.on('did-finish-load', sendWindowState);
   mainWindow.on('resize', scheduleSaveWindowState);
   mainWindow.on('move', scheduleSaveWindowState);
   mainWindow.on('close', (event) => {
@@ -333,6 +341,36 @@ ipcMain.on('znk:open-external', (event, url) => {
 ipcMain.on('znk:focus', (event) => {
   if (!isTrustedSender(event)) return;
   showWindow();
+});
+
+ipcMain.on('znk:window-minimize', (event) => {
+  if (!isTrustedSender(event) || !mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.minimize();
+});
+
+ipcMain.on('znk:window-toggle-maximize', (event) => {
+  if (!isTrustedSender(event) || !mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isFullScreen()) {
+    mainWindow.setFullScreen(false);
+    return;
+  }
+  if (mainWindow.isMaximized()) mainWindow.unmaximize();
+  else mainWindow.maximize();
+});
+
+ipcMain.on('znk:window-close', (event) => {
+  if (!isTrustedSender(event) || !mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.close();
+});
+
+ipcMain.handle('znk:window-state', (event) => {
+  if (!isTrustedSender(event) || !mainWindow || mainWindow.isDestroyed()) {
+    return { maximized: false, fullscreen: false };
+  }
+  return {
+    maximized: mainWindow.isMaximized(),
+    fullscreen: mainWindow.isFullScreen(),
+  };
 });
 
 const gotLock = app.requestSingleInstanceLock();

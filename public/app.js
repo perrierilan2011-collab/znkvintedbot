@@ -207,6 +207,7 @@ async function init() {
   bindStaticEvents();
   state.installed = isAppMode();
   applyAppMode();
+  setupDesktopTitlebar();
   try {
     const auth = await api('/api/auth/status', { authAware: false });
     applyAuthMode(auth);
@@ -521,6 +522,24 @@ function applyAppMode() {
   $$('[data-install-only]').forEach((element) => {
     element.hidden = state.installed;
   });
+}
+
+function setupDesktopTitlebar() {
+  const titlebar = $('#desktop-titlebar');
+  if (!titlebar || !window.znkDesktop?.isDesktop) return;
+
+  const applyWindowState = (windowState) => {
+    const maximized = Boolean(windowState?.maximized);
+    titlebar.classList.toggle('is-maximized', maximized);
+    const maximizeButton = titlebar.querySelector('[data-action="window-maximize"]');
+    if (maximizeButton) {
+      maximizeButton.setAttribute('aria-label', maximized ? 'Restaurer la fenêtre' : 'Agrandir la fenêtre');
+      maximizeButton.title = maximized ? 'Restaurer' : 'Agrandir';
+    }
+  };
+
+  window.znkDesktop.getWindowState?.().then(applyWindowState).catch(() => {});
+  window.znkDesktop.onWindowState?.(applyWindowState);
 }
 
 function updateNotificationPermission() {
@@ -1282,6 +1301,15 @@ async function handleAction(action, element) {
       break;
     case 'retry-app':
       window.location.reload();
+      break;
+    case 'window-minimize':
+      window.znkDesktop?.minimizeWindow?.();
+      break;
+    case 'window-maximize':
+      window.znkDesktop?.toggleMaximizeWindow?.();
+      break;
+    case 'window-close':
+      window.znkDesktop?.closeWindow?.();
       break;
     case 'scan-all':
       await scanAll(element);
