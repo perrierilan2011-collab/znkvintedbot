@@ -291,10 +291,24 @@ app.get('/api/health/supabase-diag', async (req, res) => {
       result[label] = { error: String(error?.message || error), ms: Date.now() - started };
     }
   };
-  await control('supabaseRoot', `${config.supabaseUrl}/rest/v1/`);
   await control('supabaseSite', 'https://supabase.com/');
-  await control('example', 'https://example.com/');
-  await run('meta', 'updated_at', 20000);
+  const probe = async (label, url) => {
+    const started = Date.now();
+    try {
+      const response = await fetch(url, {
+        headers: supabaseHeaders(config.supabaseServiceKey),
+        signal: AbortSignal.timeout(8000),
+      });
+      const text = await response.text();
+      result[label] = { status: response.status, ms: Date.now() - started, body: text.slice(0, 160) };
+    } catch (error) {
+      result[label] = { error: String(error?.message || error), ms: Date.now() - started };
+    }
+  };
+  await probe('authRoot', `${config.supabaseUrl}/rest/v1/`);
+  await probe('noFilter', `${config.supabaseUrl}/rest/v1/${table}?select=updated_at`);
+  await probe('unknownTable', `${config.supabaseUrl}/rest/v1/znk_missing_probe?select=id`);
+  await probe('primaryKey', `${config.supabaseUrl}/rest/v1/${table}?id=eq.1&select=updated_at`);
   res.json(result);
 });
 
