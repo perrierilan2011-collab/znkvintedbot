@@ -1441,6 +1441,9 @@ async function handleAction(action, element) {
       await loadAdmin();
       toast({ type: 'success', title: 'Panel actualisé' });
       break;
+    case 'admin-rescan-all':
+      await rescanAllMonitors(element);
+      break;
     case 'toggle-favorite':
       await toggleFavorite(element);
       break;
@@ -1557,6 +1560,26 @@ async function scanAll(button) {
     button.disabled = false;
     button.classList.remove('is-loading');
     updateChrome();
+  }
+}
+
+async function rescanAllMonitors(button) {
+  setFormLoading(button, true, 'Relance…');
+  try {
+    const data = await api('/api/admin/scan-all', { method: 'POST' });
+    toast({
+      type: 'success',
+      title: 'Recherches relancées',
+      message: data.scheduled
+        ? `${data.scheduled} recherche${data.scheduled > 1 ? 's' : ''} reprogrammée${data.scheduled > 1 ? 's' : ''}. Le scan démarre immédiatement.`
+        : 'Aucune recherche active à relancer.',
+    });
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: 'Relance impossible', message: error.message });
+    }
+  } finally {
+    setFormLoading(button, false);
   }
 }
 

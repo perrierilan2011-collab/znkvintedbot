@@ -868,6 +868,15 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   }
 });
 
+app.post('/api/admin/scan-all', requireAdmin, (req, res) => {
+  try {
+    const scheduled = engine.rescheduleAllMonitors();
+    res.status(202).json({ ok: true, scheduled });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
 app.get('/api/admin/users', requireAdmin, (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 80) : '';
   const limit = Math.min(500, Math.max(1, Number.parseInt(req.query.limit, 10) || 200));

@@ -102,7 +102,7 @@ La connexion demande les portées `identify` et `guilds.join`. À chaque connexi
 ADMIN_DISCORD=123456789012345678,@monpseudo
 ```
 
-Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statistiques du serveur, tous les comptes Discord, une recherche par pseudo ou ID, et un bouton **Passer VIP / Retirer VIP**. Il permet aussi de choisir le niveau d'accès de chaque fonctionnalité : **Libre**, **VIP** ou **Admin**.
+Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statistiques du serveur, tous les comptes Discord, une recherche par pseudo ou ID, et un bouton **Passer VIP / Retirer VIP**. Le bouton **Relancer toutes les recherches** reprogramme immédiatement toutes les recherches actives, sans supprimer l'historique ni les réglages. Il permet aussi de choisir le niveau d'accès de chaque fonctionnalité : **Libre**, **VIP** ou **Admin**.
 
 Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Le niveau **Admin** réserve une fonctionnalité au seul compte administrateur, y compris face aux comptes VIP. Les comptes standards peuvent conserver une recherche existante mais ne peuvent pas choisir une fréquence verrouillée. Le délai de scan personnalisé est libre entre 5 et 3600 secondes et suit le palier du plus grand préréglage inférieur ou égal (par exemple 42 s dépend du palier 5 s).
 
@@ -240,6 +240,7 @@ Toutes les routes `/api/*` sont protégées par Discord OAuth. Les mutations exi
 | `GET` | `/api/deliveries` | Journal des notifications. |
 | `POST` | `/api/deliveries/:id/retry` | Réessayer un envoi échoué. |
 | `GET` | `/api/admin/overview` | Statistiques serveur, fonctionnalités, modèle, persistance (admin). |
+| `POST` | `/api/admin/scan-all` | Relancer toutes les recherches actives (admin). |
 | `GET` | `/api/admin/users` | Comptes Discord et recherche (admin). |
 | `PATCH` | `/api/admin/users/:id` | Passer ou retirer le VIP (admin). |
 | `PATCH` | `/api/admin/features` | Basculer une fonctionnalité en VIP-only (admin). |

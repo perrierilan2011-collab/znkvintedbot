@@ -522,6 +522,13 @@ const FR_TO_EN = {
   'LIBRE': 'FREE',
   'Traitement…': 'Processing…',
   'Panel actualisé': 'Panel refreshed',
+  'Relancer toutes les recherches': 'Restart all searches',
+  'Relancer toutes les recherches actives': 'Restart all active searches',
+  'Tout relancer': 'Restart all',
+  'Relance…': 'Restarting…',
+  'Recherches relancées': 'Searches restarted',
+  'Relance impossible': 'Unable to restart',
+  'Aucune recherche active à relancer.': 'No active search to restart.',
   'Panel admin indisponible': 'Admin panel unavailable',
   'Le panel admin est réservé à l’administrateur.': 'The admin panel is restricted to the administrator.',
   "Le panel admin est réservé à l'administrateur.": 'The admin panel is restricted to the administrator.',
@@ -1393,6 +1400,11 @@ const PATTERNS = [
     (m, count) => `${count} new listings captured`,
   ],
   [/^(\d+) nouvelle annonce captée$/, (m, count) => `${count} new listing captured`],
+  [
+    /^(\d+) recherche(s?) reprogrammée(s?)\. Le scan démarre immédiatement\.$/,
+    (m, count, plural) =>
+      `${count} search${plural ? 'es' : ''} rescheduled. Scanning starts immediately.`,
+  ],
 
   // Relative time and countdowns
   [/^il y a (\d+) min$/, (m, value) => `${value} min ago`],

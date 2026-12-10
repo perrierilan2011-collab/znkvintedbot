@@ -1328,6 +1328,7 @@ export function renderAdminPage() {
       </div>
       <div class="page-actions">
         <span class="pill ${persistenceTone}">${ICON('database')} ${persistenceLabel}</span>
+        <button class="btn btn-primary" type="button" data-action="admin-rescan-all" title="Relancer toutes les recherches actives" aria-label="Relancer toutes les recherches actives">${ICON('scan')}<span>Tout relancer</span></button>
         <button class="btn btn-quiet" type="button" data-action="refresh-admin">${ICON('refresh')}<span>Actualiser</span></button>
       </div>
     </div>

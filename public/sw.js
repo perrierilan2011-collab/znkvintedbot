@@ -1,4 +1,4 @@
-const VERSION = '1.19.4';
+const VERSION = '1.19.5';
 const CACHE = `znk-cop-${VERSION}`;
 const SHELL = [
   '/',

@@ -898,6 +898,14 @@ export const db = {
       .all(now, limit);
   },
 
+  rescheduleEnabledMonitors(now = nowIso()) {
+    const result = getDb()
+      .prepare('UPDATE monitors SET next_check_at = ?, updated_at = ? WHERE enabled = 1')
+      .run(now, now);
+    touch();
+    return Number(result.changes) || 0;
+  },
+
   updateMonitor(id, patch) {
     const allowed = {
       name: 'name',

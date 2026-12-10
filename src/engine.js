@@ -827,6 +827,18 @@ export class MonitorEngine {
     });
   }
 
+  rescheduleAllMonitors() {
+    const scheduled = db.rescheduleEnabledMonitors(nowIso());
+    if (!scheduled) return 0;
+    db.addActivity(
+      'monitors_rescheduled',
+      `${scheduled} recherche${scheduled > 1 ? 's' : ''} relancée${scheduled > 1 ? 's' : ''} par l’administrateur.`,
+    );
+    this.emit('monitors:rescheduled', { count: scheduled });
+    void this.tick();
+    return scheduled;
+  }
+
   emit(type, payload) {
     this.events.emit('event', { type, payload, at: nowIso() });
     this.events.emit(type, payload);
