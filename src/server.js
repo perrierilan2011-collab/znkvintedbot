@@ -47,7 +47,7 @@ import { notifications } from './notification.js';
 import { push } from './push.js';
 import { resolveMyInstantsSound, SoundError } from './myinstants.js';
 import { clearScrapeCache } from './lib/vinted.js';
-import { persistence } from './persistence.js';
+import { persistence, supabaseHeaders } from './persistence.js';
 import {
   DEFAULT_WEBHOOK_TEMPLATE,
   WEBHOOK_VARIABLES,
@@ -257,6 +257,30 @@ app.get('/api/health', (req, res) => {
     uptime: Math.round(process.uptime()),
     time: new Date().toISOString(),
   });
+});
+
+app.get('/api/health/supabase-diag', async (req, res) => {
+  if (req.query.diag !== 'znk-diag-7419') return res.status(404).end();
+  const table = /^[a-z_][a-z0-9_]*$/i.test(config.supabaseStateTable)
+    ? config.supabaseStateTable
+    : 'znk_state';
+  const result = {};
+  const run = async (label, select, timeout) => {
+    const started = Date.now();
+    try {
+      const response = await fetch(
+        `${config.supabaseUrl}/rest/v1/${table}?id=eq.1&select=${select}`,
+        { headers: supabaseHeaders(config.supabaseServiceKey), signal: AbortSignal.timeout(timeout) },
+      );
+      const text = await response.text();
+      result[label] = { status: response.status, bytes: text.length, ms: Date.now() - started };
+    } catch (error) {
+      result[label] = { error: String(error?.message || error), ms: Date.now() - started };
+    }
+  };
+  await run('meta', 'updated_at', 20000);
+  await run('payload', 'payload', 60000);
+  res.json(result);
 });
 
 app.get(['/telecharger', '/download/windows'], (req, res) => {
