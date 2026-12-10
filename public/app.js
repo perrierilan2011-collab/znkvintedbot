@@ -2794,6 +2794,11 @@ function connectStream() {
           pill.className = 'pill status-pill pill-accent is-scanning';
           pill.innerHTML = '<span class="status-pill-dot"></span>Scan en cours';
         }
+        const countdown = card.querySelector('[data-countdown]');
+        if (countdown) {
+          countdown.setAttribute('data-status', 'scanning');
+          countdown.textContent = nextScanLabel(countdown.getAttribute('data-countdown'), 'scanning');
+        }
       }
     } catch {}
   });
