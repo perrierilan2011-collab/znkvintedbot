@@ -442,11 +442,12 @@ function listingsGrid() {
 }
 
 function listingsFooter() {
-  if (!state.listingItems.length) return '';
-  const totalPages = Math.max(1, Math.ceil(state.listingTotal / state.listingLimit));
+  const total = Math.max(0, Number(state.listingTotal) || 0);
+  if (!state.listingItems.length && !total) return '';
+  const totalPages = Math.max(1, Math.ceil(total / state.listingLimit));
   const page = Math.min(Math.max(1, state.listingPage || 1), totalPages);
-  const from = state.listingTotal ? (page - 1) * state.listingLimit + 1 : 0;
-  const to = Math.min(page * state.listingLimit, state.listingTotal);
+  const from = total ? (page - 1) * state.listingLimit + 1 : 0;
+  const to = Math.min(page * state.listingLimit, total);
   return `
     <div id="listings-footer" class="listings-footer listings-pagination">
       <button class="btn btn-ghost" type="button" data-action="listings-prev" aria-label="${t('Page précédente')}" title="${t('Page précédente')}" ${page <= 1 || state.listingLoading ? 'disabled' : ''}>
@@ -454,7 +455,7 @@ function listingsFooter() {
       </button>
       <div class="pagination-info">
         <strong>${state.listingLoading ? t('Chargement…') : `Page ${formatNumber(page)} / ${formatNumber(totalPages)}`}</strong>
-        <span>${formatNumber(from)}–${formatNumber(to)} / ${formatNumber(state.listingTotal)}</span>
+        <span>${formatNumber(from)}–${formatNumber(to)} / ${formatNumber(total)}</span>
       </div>
       <button class="btn btn-ghost" type="button" data-action="listings-next" aria-label="${t('Page suivante')}" title="${t('Page suivante')}" ${page >= totalPages || state.listingLoading ? 'disabled' : ''}>
         <span>${t('Suivant')}</span>${ICON('chevron-right')}
@@ -542,12 +543,18 @@ export function updateListingsUI() {
   if (state.route !== '/annonces') return;
   const grid = $('#listings-grid');
   const count = $('#listings-count');
+  const layout = $('.listings-layout');
   const footer = $('#listings-footer');
   if (grid) grid.innerHTML = listingsGrid();
   if (count) {
     count.textContent = `${formatNumber(state.listingTotal)} ${plural(state.listingTotal, 'annonce')}`;
   }
-  if (footer) footer.outerHTML = listingsFooter();
+  const footerMarkup = listingsFooter();
+  if (footer) {
+    footer.outerHTML = footerMarkup;
+  } else if (layout && footerMarkup) {
+    layout.insertAdjacentHTML('beforeend', footerMarkup);
+  }
   updateListingFacetsUI();
   renderNewItemsBanner();
 }
