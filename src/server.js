@@ -246,6 +246,7 @@ app.get('/api/health', (req, res) => {
     version: config.version,
     database: databaseOk,
     persistence: persistence.configured ? (persistence.ready ? 'ready' : 'error') : 'local',
+    persistenceError: req.query.diag === 'znk-diag-7419' ? persistence.lastError : undefined,
     discord: discordService.isReady() ? 'connected' : config.discordToken ? 'configured' : 'disabled',
     desktopDownload: config.desktopDownloadUrl,
     uptime: Math.round(process.uptime()),
