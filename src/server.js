@@ -278,8 +278,23 @@ app.get('/api/health/supabase-diag', async (req, res) => {
       result[label] = { error: String(error?.message || error), ms: Date.now() - started };
     }
   };
+  const host = new URL(config.supabaseUrl).hostname;
+  const dns = await import('node:dns/promises');
+  result.dns = await dns.lookup(host, { all: true }).catch((error) => String(error?.message || error));
+  const control = async (label, url) => {
+    const started = Date.now();
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      result[label] = { status: response.status, ms: Date.now() - started };
+      await response.text();
+    } catch (error) {
+      result[label] = { error: String(error?.message || error), ms: Date.now() - started };
+    }
+  };
+  await control('supabaseRoot', `${config.supabaseUrl}/rest/v1/`);
+  await control('supabaseSite', 'https://supabase.com/');
+  await control('example', 'https://example.com/');
   await run('meta', 'updated_at', 20000);
-  await run('payload', 'payload', 60000);
   res.json(result);
 });
 
