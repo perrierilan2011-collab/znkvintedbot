@@ -3075,7 +3075,6 @@ html[data-listings-direction='prev']::view-transition-new(listings-grid) {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-width: 104px;
 }
 
 .pagination-dot {
@@ -3146,7 +3145,6 @@ html[data-listings-direction='prev']::view-transition-new(listings-grid) {
   }
 
   .pagination-dots {
-    min-width: 90px;
     gap: 6px;
   }
 
