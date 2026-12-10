@@ -443,16 +443,22 @@ function listingsGrid() {
 
 function listingsFooter() {
   if (!state.listingItems.length) return '';
+  const totalPages = Math.max(1, Math.ceil(state.listingTotal / state.listingLimit));
+  const page = Math.min(Math.max(1, state.listingPage || 1), totalPages);
+  const from = state.listingTotal ? (page - 1) * state.listingLimit + 1 : 0;
+  const to = Math.min(page * state.listingLimit, state.listingTotal);
   return `
-    <div id="listings-footer" class="listings-footer">
-      ${
-        state.listingHasMore
-          ? `<button class="btn btn-ghost" type="button" data-action="load-more" ${state.listingLoading ? 'disabled' : ''}>
-              ${state.listingLoading ? '<span class="loader-ring mini-loader"></span>' : ''}
-              <span>${state.listingLoading ? 'Chargement…' : 'Charger plus'}</span>
-            </button>`
-          : `<p>TOUT EST LÀ · ${formatNumber(state.listingTotal)} ${plural(state.listingTotal, 'ANNONCE')}</p>`
-      }
+    <div id="listings-footer" class="listings-footer listings-pagination">
+      <button class="btn btn-ghost" type="button" data-action="listings-prev" aria-label="${t('Page précédente')}" title="${t('Page précédente')}" ${page <= 1 || state.listingLoading ? 'disabled' : ''}>
+        ${ICON('chevron-left')}<span>${t('Précédent')}</span>
+      </button>
+      <div class="pagination-info">
+        <strong>${state.listingLoading ? t('Chargement…') : `Page ${formatNumber(page)} / ${formatNumber(totalPages)}`}</strong>
+        <span>${formatNumber(from)}–${formatNumber(to)} / ${formatNumber(state.listingTotal)}</span>
+      </div>
+      <button class="btn btn-ghost" type="button" data-action="listings-next" aria-label="${t('Page suivante')}" title="${t('Page suivante')}" ${page >= totalPages || state.listingLoading ? 'disabled' : ''}>
+        <span>${t('Suivant')}</span>${ICON('chevron-right')}
+      </button>
     </div>
   `;
 }

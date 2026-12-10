@@ -109,7 +109,6 @@ export const state = {
   priceTimer: null,
   listingItems: [],
   listingPage: 1,
-  listingHasMore: false,
   listingTotal: 0,
   listingLimit: 24,
   listingLoading: false,

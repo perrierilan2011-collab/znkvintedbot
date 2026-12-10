@@ -1243,9 +1243,9 @@ export const db = {
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const order =
       sort === 'price_asc'
-        ? 'i.price_cents IS NULL ASC, i.price_cents ASC, i.discovered_at DESC'
+        ? 'i.price_cents IS NULL ASC, i.price_cents ASC, i.discovered_at DESC, i.id DESC'
         : sort === 'price_desc'
-          ? 'i.price_cents IS NULL ASC, i.price_cents DESC, i.discovered_at DESC'
+          ? 'i.price_cents IS NULL ASC, i.price_cents DESC, i.discovered_at DESC, i.id DESC'
           : 'i.discovered_at DESC, i.id DESC';
     const offset = (page - 1) * limit;
 

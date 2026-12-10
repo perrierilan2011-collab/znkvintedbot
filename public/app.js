@@ -371,7 +371,7 @@ async function loadListings({ reset = false, page = null } = {}) {
     state.listingLoaded = false;
     state.newListings = 0;
   }
-  const targetPage = page || (reset ? 1 : state.listingPage + 1);
+  const targetPage = page || (reset ? 1 : state.listingPage || 1);
   state.listingLoading = true;
   updateListingsUI();
 
@@ -397,15 +397,9 @@ async function loadListings({ reset = false, page = null } = {}) {
     const data = await api(`/api/items?${params.toString()}`);
     if (requestId !== state.listingRequest || state.route !== '/annonces') return;
     if (data.facets) state.listingFacets = data.facets;
-    if (targetPage === 1) {
-      state.listingItems = data.items;
-    } else {
-      const known = new Set(state.listingItems.map((item) => item.id));
-      state.listingItems = [...state.listingItems, ...data.items.filter((item) => !known.has(item.id))];
-    }
+    state.listingItems = data.items;
     state.listingPage = data.page;
-    state.listingTotal = Math.max(data.total, state.listingItems.length);
-    state.listingHasMore = data.hasMore;
+    state.listingTotal = Math.max(data.total, data.items.length);
     state.listingLoaded = true;
     state.listingLoading = false;
     updateListingsUI();
@@ -417,6 +411,15 @@ async function loadListings({ reset = false, page = null } = {}) {
       toast({ type: 'error', title: 'Annonces indisponibles', message: error.message });
     }
   }
+}
+
+async function goToListingPage(page) {
+  if (state.listingLoading) return;
+  const totalPages = Math.max(1, Math.ceil(state.listingTotal / state.listingLimit));
+  const target = Math.min(totalPages, Math.max(1, page));
+  if (target === state.listingPage && state.listingLoaded) return;
+  await loadListings({ page: target });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 async function loadFavorites({ silent = false } = {}) {
@@ -1453,8 +1456,11 @@ async function handleAction(action, element) {
     case 'toggle-favorite':
       await toggleFavorite(element);
       break;
-    case 'load-more':
-      await loadListings();
+    case 'listings-prev':
+      await goToListingPage(state.listingPage - 1);
+      break;
+    case 'listings-next':
+      await goToListingPage(state.listingPage + 1);
       break;
     case 'reload-listings':
       await loadListings({ reset: true });

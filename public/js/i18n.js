@@ -189,9 +189,11 @@ const FR_TO_EN = {
   'sélectionné': 'selected',
   'sélectionnés': 'selected',
   'Aucune valeur disponible.': 'No values available.',
-  'Charger plus': 'Load more',
   'Chargement…': 'Loading…',
-  'TOUT EST LÀ': 'ALL CAUGHT UP',
+  'Précédent': 'Previous',
+  'Suivant': 'Next',
+  'Page précédente': 'Previous page',
+  'Page suivante': 'Next page',
   'Aucun résultat pour ces filtres. Essayez d’élargir le prix, la marque ou l’état, ou réinitialisez les filtres.':
     'No results for these filters. Try widening the price, brand or condition, or reset the filters.',
   "Aucun résultat pour ces filtres. Essayez d'élargir le prix, la marque ou l'état, ou réinitialisez les filtres.":
@@ -1321,10 +1323,6 @@ const PATTERNS = [
   [
     /^(.+) — Vinted a peut-être limité la requête\. La recherche réessaiera automatiquement\.$/,
     (m, names) => `${names} — Vinted may have rate-limited the request. The search will retry automatically.`,
-  ],
-  [
-    /^TOUT EST LÀ · (.+)$/,
-    (m, count) => `ALL CAUGHT UP · ${translateCore(count)}`,
   ],
   [
     /^(\d+) (?:nouvelle(?:s)? )?annonce(?:s)? captée(?:s)? — afficher$/,

@@ -96,6 +96,13 @@ test('listing filters and facets follow Vinted criteria', () => {
     assert.equal(db.getItems({ size: 'L' }).total, 2);
     assert.equal(db.getItems({ brand: 'Nike', size: 'L', condition: 'Neuf avec étiquette' }).total, 1);
 
+    const firstPage = db.getItems({ limit: 2, page: 1 });
+    const secondPage = db.getItems({ limit: 2, page: 2 });
+    assert.equal(firstPage.total, 3);
+    assert.equal(firstPage.rows.length, 2);
+    assert.equal(secondPage.rows.length, 1);
+    assert.ok(!firstPage.rows.some((row) => row.id === secondPage.rows[0].id));
+
     const facets = db.getItemFacets();
     assert.deepEqual(
       facets.brands.map((entry) => entry.value).sort(),
