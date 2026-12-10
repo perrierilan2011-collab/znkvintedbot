@@ -47,7 +47,7 @@ import { notifications } from './notification.js';
 import { push } from './push.js';
 import { resolveMyInstantsSound, SoundError } from './myinstants.js';
 import { clearScrapeCache } from './lib/vinted.js';
-import { persistence, supabaseHeaders } from './persistence.js';
+import { persistence } from './persistence.js';
 import {
   DEFAULT_WEBHOOK_TEMPLATE,
   WEBHOOK_VARIABLES,
@@ -246,88 +246,11 @@ app.get('/api/health', (req, res) => {
     version: config.version,
     database: databaseOk,
     persistence: persistence.configured ? (persistence.ready ? 'ready' : 'error') : 'local',
-    persistenceError: req.query.diag === 'znk-diag-7419' ? persistence.lastError : undefined,
-    persistenceRawError: req.query.diag === 'znk-diag-7419' ? persistence.lastRawError : undefined,
-    supabaseHost:
-      req.query.diag === 'znk-diag-7419' && config.supabaseUrl
-        ? new URL(config.supabaseUrl).hostname
-        : undefined,
     discord: discordService.isReady() ? 'connected' : config.discordToken ? 'configured' : 'disabled',
     desktopDownload: config.desktopDownloadUrl,
     uptime: Math.round(process.uptime()),
     time: new Date().toISOString(),
   });
-});
-
-app.get('/api/health/supabase-diag', async (req, res) => {
-  if (req.query.diag !== 'znk-diag-7419') return res.status(404).end();
-  const table = /^[a-z_][a-z0-9_]*$/i.test(config.supabaseStateTable)
-    ? config.supabaseStateTable
-    : 'znk_state';
-  const result = {};
-  const run = async (label, select, timeout) => {
-    const started = Date.now();
-    try {
-      const response = await fetch(
-        `${config.supabaseUrl}/rest/v1/${table}?id=eq.1&select=${select}`,
-        { headers: supabaseHeaders(config.supabaseServiceKey), signal: AbortSignal.timeout(timeout) },
-      );
-      const text = await response.text();
-      result[label] = { status: response.status, bytes: text.length, ms: Date.now() - started };
-    } catch (error) {
-      result[label] = { error: String(error?.message || error), ms: Date.now() - started };
-    }
-  };
-  const host = new URL(config.supabaseUrl).hostname;
-  const dns = await import('node:dns/promises');
-  result.dns = await dns.lookup(host, { all: true }).catch((error) => String(error?.message || error));
-  const control = async (label, url) => {
-    const started = Date.now();
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
-      result[label] = { status: response.status, ms: Date.now() - started };
-      await response.text();
-    } catch (error) {
-      result[label] = { error: String(error?.message || error), ms: Date.now() - started };
-    }
-  };
-  await control('supabaseSite', 'https://supabase.com/');
-  const probe = async (label, url) => {
-    const started = Date.now();
-    try {
-      const response = await fetch(url, {
-        headers: supabaseHeaders(config.supabaseServiceKey),
-        signal: AbortSignal.timeout(8000),
-      });
-      const text = await response.text();
-      result[label] = { status: response.status, ms: Date.now() - started, body: text.slice(0, 160) };
-    } catch (error) {
-      result[label] = { error: String(error?.message || error), ms: Date.now() - started };
-    }
-  };
-  const key = String(config.supabaseServiceKey || '');
-  const probeHeaders = async (label, headers) => {
-    const started = Date.now();
-    try {
-      const response = await fetch(`${config.supabaseUrl}/rest/v1/`, {
-        headers,
-        signal: AbortSignal.timeout(8000),
-      });
-      const text = await response.text();
-      result[label] = { status: response.status, ms: Date.now() - started, body: text.slice(0, 120) };
-    } catch (error) {
-      result[label] = { error: String(error?.message || error), ms: Date.now() - started };
-    }
-  };
-  await probeHeaders('realKeyBoth', supabaseHeaders(key));
-  await probeHeaders('realKeyApiKeyOnly', { apikey: key });
-  await probeHeaders(
-    'realKeyBearerOnly',
-    key.startsWith('sb_') ? { authorization: `Bearer ${key}` } : { authorization: `Bearer ${key}` },
-  );
-  await probeHeaders('invalidKey', { apikey: 'probe-invalid', authorization: 'Bearer probe-invalid' });
-  result.keyPrefix = key.slice(0, 8);
-  res.json(result);
 });
 
 app.get(['/telecharger', '/download/windows'], (req, res) => {
