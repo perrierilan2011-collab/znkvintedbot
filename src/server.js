@@ -247,6 +247,11 @@ app.get('/api/health', (req, res) => {
     database: databaseOk,
     persistence: persistence.configured ? (persistence.ready ? 'ready' : 'error') : 'local',
     persistenceError: req.query.diag === 'znk-diag-7419' ? persistence.lastError : undefined,
+    persistenceRawError: req.query.diag === 'znk-diag-7419' ? persistence.lastRawError : undefined,
+    supabaseHost:
+      req.query.diag === 'znk-diag-7419' && config.supabaseUrl
+        ? new URL(config.supabaseUrl).hostname
+        : undefined,
     discord: discordService.isReady() ? 'connected' : config.discordToken ? 'configured' : 'disabled',
     desktopDownload: config.desktopDownloadUrl,
     uptime: Math.round(process.uptime()),

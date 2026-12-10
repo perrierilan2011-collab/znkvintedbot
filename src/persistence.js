@@ -153,6 +153,7 @@ class PersistenceService {
       this.ready = false;
       this.restoreAttempt += 1;
       this.lastError = normalizeSupabaseError(error).message;
+      this.lastRawError = String(error?.message || error || '').slice(0, 400);
       console.error(`[persistence] ${this.lastError}`);
       return { error: this.lastError };
     }
