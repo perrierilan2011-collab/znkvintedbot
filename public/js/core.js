@@ -134,6 +134,7 @@ export const state = {
   countdownTimer: null,
   relativeTimer: null,
   pollTimer: null,
+  clockOffsetMs: 0,
   lastOverviewFetch: 0,
   admin: null,
   adminUsers: [],
@@ -225,12 +226,16 @@ export function formatDateTime(iso) {
   }
 }
 
+function serverNow() {
+  return Date.now() + (Number(state.clockOffsetMs) || 0);
+}
+
 export function relativeTime(iso) {
   if (!iso) return '—';
   const timestamp = new Date(iso).getTime();
   if (!Number.isFinite(timestamp)) return '—';
   const english = getLanguage() === 'en';
-  const delta = Math.max(0, Date.now() - timestamp);
+  const delta = Math.max(0, serverNow() - timestamp);
   if (delta < 45_000) return english ? 'just now' : "à l'instant";
   const minutes = Math.floor(delta / 60_000);
   if (minutes < 60) return english ? `${minutes} min ago` : `il y a ${minutes} min`;
@@ -296,7 +301,7 @@ export function nextScanLabel(iso, status) {
   const english = getLanguage() === 'en';
   if (status === 'paused') return english ? 'Paused' : 'En pause';
   if (status === 'scanning') return english ? 'In progress' : 'En cours';
-  const delta = new Date(iso).getTime() - Date.now();
+  const delta = new Date(iso).getTime() - serverNow();
   if (!Number.isFinite(delta)) return '—';
   if (delta <= 0) return english ? 'Imminent' : 'Imminent';
   const seconds = Math.ceil(delta / 1000);

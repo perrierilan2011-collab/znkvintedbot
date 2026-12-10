@@ -295,8 +295,14 @@ function renderFatal(error) {
 
 async function loadOverviewData() {
   if (overviewPromise) return overviewPromise;
+  const requestedAt = Date.now();
   overviewPromise = api('/api/overview')
     .then((data) => {
+      const receivedAt = Date.now();
+      const serverTime = Date.parse(data.serverTime || '');
+      if (Number.isFinite(serverTime)) {
+        state.clockOffsetMs = serverTime - Math.round((requestedAt + receivedAt) / 2);
+      }
       state.overview = data;
       state.monitors = data.monitors || [];
       state.access = data.access || state.access;
