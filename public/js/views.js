@@ -445,20 +445,29 @@ function listingsFooter() {
   const total = Math.max(0, Number(state.listingTotal) || 0);
   if (!state.listingItems.length && !total) return '';
   const totalPages = Math.max(1, Math.ceil(total / state.listingLimit));
+  if (totalPages <= 1) return '';
   const page = Math.min(Math.max(1, state.listingPage || 1), totalPages);
-  const from = total ? (page - 1) * state.listingLimit + 1 : 0;
-  const to = Math.min(page * state.listingLimit, total);
+  const windowSize = Math.min(7, totalPages);
+  let start = Math.max(1, page - Math.floor(windowSize / 2));
+  let end = start + windowSize - 1;
+  if (end > totalPages) {
+    end = totalPages;
+    start = end - windowSize + 1;
+  }
+  const dots = [];
+  for (let index = start; index <= end; index += 1) {
+    dots.push(
+      `<button class="pagination-dot${index === page ? ' is-active' : ''}" type="button" data-action="listings-page" data-page="${index}" aria-label="${t('Page')} ${index}" ${index === page ? 'aria-current="page"' : ''} ${state.listingLoading ? 'disabled' : ''}></button>`,
+    );
+  }
   return `
-    <div id="listings-footer" class="listings-footer listings-pagination">
-      <button class="btn btn-ghost" type="button" data-action="listings-prev" aria-label="${t('Page précédente')}" title="${t('Page précédente')}" ${page <= 1 || state.listingLoading ? 'disabled' : ''}>
-        ${ICON('chevron-left')}<span>${t('Précédent')}</span>
+    <div id="listings-footer" class="listings-footer listings-pagination${state.listingLoading ? ' is-loading' : ''}">
+      <button class="pagination-arrow" type="button" data-action="listings-prev" aria-label="${t('Page précédente')}" ${page <= 1 || state.listingLoading ? 'disabled' : ''}>
+        ${ICON('chevron-left')}
       </button>
-      <div class="pagination-info">
-        <strong>${state.listingLoading ? t('Chargement…') : `Page ${formatNumber(page)} / ${formatNumber(totalPages)}`}</strong>
-        <span>${formatNumber(from)}–${formatNumber(to)} / ${formatNumber(total)}</span>
-      </div>
-      <button class="btn btn-ghost" type="button" data-action="listings-next" aria-label="${t('Page suivante')}" title="${t('Page suivante')}" ${page >= totalPages || state.listingLoading ? 'disabled' : ''}>
-        <span>${t('Suivant')}</span>${ICON('chevron-right')}
+      <div class="pagination-dots">${dots.join('')}</div>
+      <button class="pagination-arrow" type="button" data-action="listings-next" aria-label="${t('Page suivante')}" ${page >= totalPages || state.listingLoading ? 'disabled' : ''}>
+        ${ICON('chevron-right')}
       </button>
     </div>
   `;

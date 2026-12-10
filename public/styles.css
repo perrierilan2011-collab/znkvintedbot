@@ -2940,10 +2940,76 @@ summary:focus-visible {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 11px;
+  overflow-anchor: none;
 }
 
 .listing-grid .listing-card {
   animation: page-in 0.4s var(--ease) both;
+}
+
+.listing-grid.is-paging .listing-card {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+#listings-grid {
+  view-transition-name: listings-grid;
+}
+
+::view-transition-group(listings-grid) {
+  animation-duration: 0.34s;
+  animation-timing-function: var(--ease);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-timing-function: var(--ease);
+}
+
+html[data-listings-direction='next']::view-transition-old(listings-grid) {
+  animation: listings-page-out-left 0.22s var(--ease) both;
+}
+
+html[data-listings-direction='next']::view-transition-new(listings-grid) {
+  animation: listings-page-in-right 0.34s var(--ease) both;
+}
+
+html[data-listings-direction='prev']::view-transition-old(listings-grid) {
+  animation: listings-page-out-right 0.22s var(--ease) both;
+}
+
+html[data-listings-direction='prev']::view-transition-new(listings-grid) {
+  animation: listings-page-in-left 0.34s var(--ease) both;
+}
+
+@keyframes listings-page-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+
+@keyframes listings-page-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+@keyframes listings-page-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+@keyframes listings-page-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
 }
 
 .listings-footer {
@@ -2962,45 +3028,135 @@ summary:focus-visible {
 }
 
 .listings-pagination {
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  padding-top: 26px;
 }
 
-.pagination-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  text-align: center;
+.pagination-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition:
+    background 0.2s var(--ease),
+    border-color 0.2s var(--ease),
+    color 0.2s var(--ease),
+    transform 0.2s var(--ease),
+    opacity 0.2s var(--ease);
 }
 
-.pagination-info strong {
+.pagination-arrow .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.pagination-arrow:hover:not(:disabled) {
+  border-color: rgba(139, 92, 246, 0.45);
+  background: rgba(139, 92, 246, 0.14);
   color: var(--text);
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  transform: translateY(-1px);
 }
 
-.pagination-info span {
-  color: var(--muted-2);
-  font-family: var(--mono);
-  font-size: 9px;
+.pagination-arrow:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.pagination-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 104px;
+}
+
+.pagination-dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(244, 241, 248, 0.3);
+  cursor: pointer;
+  transition:
+    width 0.25s var(--ease),
+    background 0.25s var(--ease),
+    transform 0.25s var(--ease),
+    opacity 0.25s var(--ease);
+}
+
+.pagination-dot::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+  border-radius: 999px;
+}
+
+.pagination-dot:hover:not(:disabled) {
+  background: rgba(244, 241, 248, 0.55);
+  transform: scale(1.2);
+}
+
+.pagination-dot.is-active {
+  width: 20px;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.55);
+}
+
+.pagination-dot:disabled {
+  cursor: default;
+}
+
+.listings-pagination.is-loading .pagination-dots {
+  opacity: 0.62;
+}
+
+.listings-pagination.is-loading .pagination-dot.is-active {
+  animation: pagination-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes pagination-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 @media (max-width: 640px) {
   .listings-pagination {
     gap: 8px;
+    padding-top: 22px;
   }
 
-  .listings-pagination .btn {
-    flex: 1;
+  .pagination-arrow {
+    width: 30px;
+    height: 30px;
   }
 
-  .pagination-info {
-    order: -1;
-    flex-basis: 100%;
+  .pagination-dots {
+    min-width: 90px;
+    gap: 6px;
+  }
+
+  .pagination-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .pagination-dot.is-active {
+    width: 18px;
   }
 }
 
@@ -8441,6 +8597,15 @@ select[data-pref="soundStyle"] {
   .app-notification,
   .app-notification.is-leaving,
   .app-phone-notification {
+    animation: none;
+  }
+
+  ::view-transition-old(listings-grid),
+  ::view-transition-new(listings-grid) {
+    animation-duration: 0.001s !important;
+  }
+
+  .listings-pagination.is-loading .pagination-dot.is-active {
     animation: none;
   }
 }

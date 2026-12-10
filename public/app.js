@@ -66,6 +66,7 @@ import {
 let started = false;
 let overviewPromise = null;
 let favoritesPromise = null;
+let listingsTransitioning = false;
 let deliveryRequest = 0;
 
 const VINTED_HOSTS = new Set([
@@ -362,7 +363,7 @@ function defaultListingFilters(monitor = '') {
   };
 }
 
-async function loadListings({ reset = false, page = null } = {}) {
+async function loadListings({ reset = false, page = null, direction = '' } = {}) {
   if (state.route !== '/annonces') return;
   const requestId = ++state.listingRequest;
   if (reset) {
@@ -372,6 +373,7 @@ async function loadListings({ reset = false, page = null } = {}) {
     state.newListings = 0;
   }
   const targetPage = page || (reset ? 1 : state.listingPage || 1);
+  if (!direction) $('#listings-grid')?.classList.remove('is-paging');
   state.listingLoading = true;
   updateListingsUI();
 
@@ -396,13 +398,33 @@ async function loadListings({ reset = false, page = null } = {}) {
   try {
     const data = await api(`/api/items?${params.toString()}`);
     if (requestId !== state.listingRequest || state.route !== '/annonces') return;
-    if (data.facets) state.listingFacets = data.facets;
-    state.listingItems = data.items;
-    state.listingPage = data.page;
-    state.listingTotal = Math.max(data.total, data.items.length);
-    state.listingLoaded = true;
-    state.listingLoading = false;
-    updateListingsUI();
+    const useViewTransition = Boolean(direction) && typeof document.startViewTransition === 'function';
+    let applied = false;
+    const applyData = () => {
+      if (applied) return;
+      applied = true;
+      if (useViewTransition) $('#listings-grid')?.classList.add('is-paging');
+      if (data.facets) state.listingFacets = data.facets;
+      state.listingItems = data.items;
+      state.listingPage = data.page;
+      state.listingTotal = Math.max(data.total, data.items.length);
+      state.listingLoaded = true;
+      state.listingLoading = false;
+      updateListingsUI();
+    };
+    if (useViewTransition) {
+      document.documentElement.dataset.listingsDirection = direction;
+      try {
+        const transition = document.startViewTransition(applyData);
+        await transition.finished.catch(() => {});
+      } catch {
+        applyData();
+      } finally {
+        delete document.documentElement.dataset.listingsDirection;
+      }
+    } else {
+      applyData();
+    }
   } catch (error) {
     if (requestId !== state.listingRequest) return;
     state.listingLoading = false;
@@ -414,12 +436,18 @@ async function loadListings({ reset = false, page = null } = {}) {
 }
 
 async function goToListingPage(page) {
-  if (state.listingLoading) return;
+  if (state.listingLoading || listingsTransitioning) return;
   const totalPages = Math.max(1, Math.ceil(state.listingTotal / state.listingLimit));
   const target = Math.min(totalPages, Math.max(1, page));
   if (target === state.listingPage && state.listingLoaded) return;
-  await loadListings({ page: target });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const direction = target > state.listingPage ? 'next' : 'prev';
+  listingsTransitioning = true;
+  try {
+    await loadListings({ page: target, direction });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } finally {
+    listingsTransitioning = false;
+  }
 }
 
 async function loadFavorites({ silent = false } = {}) {
@@ -1462,6 +1490,11 @@ async function handleAction(action, element) {
     case 'listings-next':
       await goToListingPage(state.listingPage + 1);
       break;
+    case 'listings-page': {
+      const targetPage = Number.parseInt(element.dataset.page, 10);
+      if (Number.isFinite(targetPage)) await goToListingPage(targetPage);
+      break;
+    }
     case 'reload-listings':
       await loadListings({ reset: true });
       toast({ type: 'success', title: 'Flux actualisé' });

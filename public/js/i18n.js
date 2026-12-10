@@ -190,8 +190,6 @@ const FR_TO_EN = {
   'sélectionnés': 'selected',
   'Aucune valeur disponible.': 'No values available.',
   'Chargement…': 'Loading…',
-  'Précédent': 'Previous',
-  'Suivant': 'Next',
   'Page précédente': 'Previous page',
   'Page suivante': 'Next page',
   'Aucun résultat pour ces filtres. Essayez d’élargir le prix, la marque ou l’état, ou réinitialisez les filtres.':
