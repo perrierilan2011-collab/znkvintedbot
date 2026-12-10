@@ -305,10 +305,28 @@ app.get('/api/health/supabase-diag', async (req, res) => {
       result[label] = { error: String(error?.message || error), ms: Date.now() - started };
     }
   };
-  await probe('authRoot', `${config.supabaseUrl}/rest/v1/`);
-  await probe('noFilter', `${config.supabaseUrl}/rest/v1/${table}?select=updated_at`);
-  await probe('unknownTable', `${config.supabaseUrl}/rest/v1/znk_missing_probe?select=id`);
-  await probe('primaryKey', `${config.supabaseUrl}/rest/v1/${table}?id=eq.1&select=updated_at`);
+  const key = String(config.supabaseServiceKey || '');
+  const probeHeaders = async (label, headers) => {
+    const started = Date.now();
+    try {
+      const response = await fetch(`${config.supabaseUrl}/rest/v1/`, {
+        headers,
+        signal: AbortSignal.timeout(8000),
+      });
+      const text = await response.text();
+      result[label] = { status: response.status, ms: Date.now() - started, body: text.slice(0, 120) };
+    } catch (error) {
+      result[label] = { error: String(error?.message || error), ms: Date.now() - started };
+    }
+  };
+  await probeHeaders('realKeyBoth', supabaseHeaders(key));
+  await probeHeaders('realKeyApiKeyOnly', { apikey: key });
+  await probeHeaders(
+    'realKeyBearerOnly',
+    key.startsWith('sb_') ? { authorization: `Bearer ${key}` } : { authorization: `Bearer ${key}` },
+  );
+  await probeHeaders('invalidKey', { apikey: 'probe-invalid', authorization: 'Bearer probe-invalid' });
+  result.keyPrefix = key.slice(0, 8);
   res.json(result);
 });
 
