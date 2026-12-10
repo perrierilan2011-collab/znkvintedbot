@@ -85,7 +85,7 @@ const publicUrl =
 
 const dataDir = path.resolve(rootDir, process.env.DATA_DIR || 'data');
 
-export const MIN_SCAN_INTERVAL_SECONDS = 5;
+export const MIN_SCAN_INTERVAL_SECONDS = 2;
 export const MAX_SCAN_INTERVAL_SECONDS = 3600;
 export const SCAN_INTERVAL_PRESETS = Object.freeze([5, 60, 120, 300, 900, 1800]);
 export const ALLOWED_INTERVALS = SCAN_INTERVAL_PRESETS;
@@ -142,5 +142,5 @@ export const config = {
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.19.3',
+  version: '1.19.4',
 };

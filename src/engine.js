@@ -162,6 +162,17 @@ function normalizeInterval(value, fallback) {
   return parsed;
 }
 
+const STANDARD_MIN_SCAN_INTERVAL_SECONDS = 5;
+
+function ensureIntervalAllowed(actor, intervalSeconds) {
+  if (intervalSeconds < STANDARD_MIN_SCAN_INTERVAL_SECONDS && !actor?.isAdmin) {
+    throw new ValidationError(
+      'Le scan à moins de 5 secondes est réservé au compte administrateur.',
+      403,
+    );
+  }
+}
+
 function normalizeMaxAgeHours(value, fallback = 0) {
   if (value === undefined) return fallback;
   if (value === null || value === '') return 0;
@@ -407,8 +418,12 @@ export class MonitorEngine {
       }
     }
 
-    const preferredInterval = input.intervalSeconds ?? config.defaultIntervalSeconds;
+    const minimumInterval = actor?.isAdmin
+      ? config.minScanIntervalSeconds
+      : Math.max(STANDARD_MIN_SCAN_INTERVAL_SECONDS, config.minScanIntervalSeconds);
+    const preferredInterval = input.intervalSeconds ?? Math.max(config.defaultIntervalSeconds, minimumInterval);
     const intervalSeconds = normalizeInterval(preferredInterval, config.defaultIntervalSeconds);
+    ensureIntervalAllowed(actor, intervalSeconds);
     if (input.intervalSeconds !== undefined) {
       ensureFeature(actor, featureForInterval(intervalSeconds), flags);
     } else if (!featureAllowed(actor, featureForInterval(intervalSeconds), flags)) {
@@ -506,7 +521,10 @@ export class MonitorEngine {
           ? filtersToPublic(sourceFilters)
           : {},
     };
-    if (featureAllowed(actor, featureForInterval(source.interval_seconds), flags)) {
+    if (
+      (Number(source.interval_seconds) >= STANDARD_MIN_SCAN_INTERVAL_SECONDS || actor?.isAdmin) &&
+      featureAllowed(actor, featureForInterval(source.interval_seconds), flags)
+    ) {
       input.intervalSeconds = source.interval_seconds;
     }
     if (featureAllowed(actor, featureForAge(source.max_age_hours), flags)) {
@@ -548,7 +566,10 @@ export class MonitorEngine {
           ? filtersToPublic(sourceFilters)
           : {},
     };
-    if (featureAllowed(actor, featureForInterval(source.interval_seconds), flags)) {
+    if (
+      (Number(source.interval_seconds) >= STANDARD_MIN_SCAN_INTERVAL_SECONDS || actor?.isAdmin) &&
+      featureAllowed(actor, featureForInterval(source.interval_seconds), flags)
+    ) {
       input.intervalSeconds = source.interval_seconds;
     }
     if (featureAllowed(actor, featureForAge(source.max_age_hours), flags)) {
@@ -648,6 +669,7 @@ export class MonitorEngine {
           Number.isFinite(intervalSeconds) &&
           intervalSeconds >= config.minScanIntervalSeconds &&
           intervalSeconds <= config.maxScanIntervalSeconds &&
+          (intervalSeconds >= STANDARD_MIN_SCAN_INTERVAL_SECONDS || actor?.isAdmin) &&
           featureAllowed(actor, featureForInterval(intervalSeconds), flags)
         ) {
           input.intervalSeconds = intervalSeconds;
@@ -681,6 +703,7 @@ export class MonitorEngine {
     if (input.intervalSeconds !== undefined) {
       const intervalSeconds = normalizeInterval(input.intervalSeconds, monitor.interval_seconds);
       if (intervalSeconds !== monitor.interval_seconds) {
+        ensureIntervalAllowed(actor, intervalSeconds);
         ensureFeature(actor, featureForInterval(intervalSeconds), flags);
       }
       patch.intervalSeconds = intervalSeconds;

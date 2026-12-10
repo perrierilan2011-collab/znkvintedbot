@@ -77,6 +77,7 @@ export function commandDefinitions() {
               .setDescription('Fréquence de vérification')
               .setRequired(false)
               .addChoices(
+                { name: '2 secondes (admin)', value: 2 },
                 { name: 'Instantané (5 s)', value: 5 },
                 { name: '1 minute', value: 60 },
                 { name: '2 minutes', value: 120 },
@@ -170,7 +171,7 @@ async function registerCommands(client) {
 
 function intervalLabel(seconds) {
   const value = Number(seconds) || 0;
-  if (value <= 5) return 'Instantané';
+  if (value === 5) return 'Instantané';
   if (value < 60) return `${value} s`;
   if (value % 60 === 0) return `${value / 60} min`;
   return `${Math.floor(value / 60)} min ${value % 60} s`;

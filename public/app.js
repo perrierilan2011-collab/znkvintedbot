@@ -1,6 +1,7 @@
 import {
   $,
   $$,
+  ADMIN_MIN_INTERVAL_SECONDS,
   AGE_FEATURE,
   APP_ONLY_ROUTES,
   ICON,
@@ -1259,7 +1260,8 @@ function bindStaticEvents() {
     if (!Number.isFinite(parsed)) {
       intervalInput.value = String(state.selectedInterval || 300);
     } else {
-      const clamped = Math.min(MAX_INTERVAL_SECONDS, Math.max(MIN_INTERVAL_SECONDS, parsed));
+      const minimum = isAdminAccount() ? ADMIN_MIN_INTERVAL_SECONDS : MIN_INTERVAL_SECONDS;
+      const clamped = Math.min(MAX_INTERVAL_SECONDS, Math.max(minimum, parsed));
       intervalInput.value = String(clamped);
       state.selectedInterval = clamped;
     }
@@ -1893,6 +1895,10 @@ function allowedIntervalFor(monitor = null) {
   return [5, 60, 120, 300, 900, 1800].find((value) => access[value] !== false) || 300;
 }
 
+function isAdminAccount() {
+  return Boolean(state.auth.user?.isAdmin || state.access?.isAdmin);
+}
+
 function intervalInputValue() {
   const raw = $('#monitor-interval')?.value?.trim();
   if (!raw) return null;
@@ -1904,14 +1910,27 @@ function updateIntervalHint() {
   const hint = $('#interval-hint');
   if (!hint) return;
   const value = intervalInputValue();
-  const defaultHint = 'Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.';
+  const admin = isAdminAccount();
+  const minimum = admin ? ADMIN_MIN_INTERVAL_SECONDS : MIN_INTERVAL_SECONDS;
+  const defaultHint = admin
+    ? 'Tapez un délai entre 2 et 3600 secondes. Le scan à 2 secondes est disponible pour les administrateurs.'
+    : 'Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.';
   if (value === null) {
     hint.textContent = t(defaultHint);
     hint.classList.remove('is-error');
     return;
   }
-  if (value < MIN_INTERVAL_SECONDS || value > MAX_INTERVAL_SECONDS) {
-    hint.textContent = t('Le délai doit être compris entre 5 et 3600 secondes.');
+  if (!admin && value >= ADMIN_MIN_INTERVAL_SECONDS && value < MIN_INTERVAL_SECONDS) {
+    hint.textContent = t('Le scan à 2 secondes est réservé au compte administrateur.');
+    hint.classList.add('is-error');
+    return;
+  }
+  if (value < minimum || value > MAX_INTERVAL_SECONDS) {
+    hint.textContent = t(
+      admin
+        ? 'Le délai doit être compris entre 2 et 3600 secondes.'
+        : 'Le délai doit être compris entre 5 et 3600 secondes.',
+    );
     hint.classList.add('is-error');
     return;
   }
@@ -1979,7 +1998,10 @@ function openMonitorDialog(monitor = null, { publish = false } = {}) {
   $('#discord-channel-banner').hidden = !monitor?.discordConfigured;
   state.selectedInterval = allowedIntervalFor(monitor);
   const intervalInput = $('#monitor-interval');
-  if (intervalInput) intervalInput.value = String(state.selectedInterval);
+  if (intervalInput) {
+    intervalInput.min = String(isAdminAccount() ? ADMIN_MIN_INTERVAL_SECONDS : MIN_INTERVAL_SECONDS);
+    intervalInput.value = String(state.selectedInterval);
+  }
   $$('#interval-segmented button').forEach((button) => {
     const seconds = Number(button.dataset.interval);
     const key = INTERVAL_FEATURE[seconds];
@@ -2285,12 +2307,30 @@ async function submitMonitor(event) {
     return;
   }
   const intervalSeconds = intervalInputValue();
+  const adminAccount = isAdminAccount();
+  const minimumInterval = adminAccount ? ADMIN_MIN_INTERVAL_SECONDS : MIN_INTERVAL_SECONDS;
+  if (
+    !adminAccount &&
+    intervalSeconds !== null &&
+    intervalSeconds >= ADMIN_MIN_INTERVAL_SECONDS &&
+    intervalSeconds < MIN_INTERVAL_SECONDS
+  ) {
+    setFormError(t('Le scan à 2 secondes est réservé au compte administrateur.'));
+    $('#monitor-interval')?.focus();
+    return;
+  }
   if (
     intervalSeconds === null ||
-    intervalSeconds < MIN_INTERVAL_SECONDS ||
+    intervalSeconds < minimumInterval ||
     intervalSeconds > MAX_INTERVAL_SECONDS
   ) {
-    setFormError(t('Le délai doit être compris entre 5 et 3600 secondes.'));
+    setFormError(
+      t(
+        adminAccount
+          ? 'Le délai doit être compris entre 2 et 3600 secondes.'
+          : 'Le délai doit être compris entre 5 et 3600 secondes.',
+      ),
+    );
     $('#monitor-interval')?.focus();
     return;
   }

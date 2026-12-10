@@ -336,8 +336,14 @@ const FR_TO_EN = {
   'Ce délai est réservé aux comptes VIP.': 'This delay is reserved for VIP accounts.',
   'Le délai doit être compris entre 5 et 3600 secondes.':
     'The delay must be between 5 and 3600 seconds.',
+  'Le délai doit être compris entre 2 et 3600 secondes.':
+    'The delay must be between 2 and 3600 seconds.',
+  'Le scan à 2 secondes est réservé au compte administrateur.':
+    'The 2-second scan is reserved for the administrator account.',
   'Tapez un délai entre 5 et 3600 secondes. Vinted peut limiter les requêtes.':
     'Type a delay between 5 and 3600 seconds. Vinted may rate-limit requests.',
+  'Tapez un délai entre 2 et 3600 secondes. Le scan à 2 secondes est disponible pour les administrateurs.':
+    'Type a delay between 2 and 3600 seconds. The 2-second scan is available to administrators.',
   'Délai personnalisé': 'Custom delay',
   'Les liens multiples sont réservés au compte administrateur.':
     'Multiple links are reserved for the administrator account.',

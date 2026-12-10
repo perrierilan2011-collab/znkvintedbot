@@ -252,6 +252,7 @@ export const INTERVAL_FEATURE = {
 };
 
 export const MIN_INTERVAL_SECONDS = 5;
+export const ADMIN_MIN_INTERVAL_SECONDS = 2;
 export const MAX_INTERVAL_SECONDS = 3600;
 export const SCAN_INTERVAL_PRESETS = Object.freeze([5, 60, 120, 300, 900, 1800]);
 
@@ -273,7 +274,7 @@ export const AGE_FEATURE = {
 
 export function formatInterval(seconds) {
   const value = Number(seconds) || 0;
-  if (value <= 5) return t('Instantané');
+  if (value === MIN_INTERVAL_SECONDS) return t('Instantané');
   if (value < 60) return `${value} s`;
   if (value % 60 === 0) return `${value / 60} min`;
   return `${Math.floor(value / 60)} min ${value % 60} s`;
