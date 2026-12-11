@@ -1,4 +1,5 @@
 import { getLanguage, locale, t } from './i18n.js';
+import { readListingView } from './live-refresh.js';
 import { readLocalPrefs } from './notification-prefs.js';
 
 export { getLanguage, locale, t };
@@ -113,6 +114,7 @@ export const state = {
   listingLimit: 24,
   listingLoading: false,
   listingSignature: '',
+  listingView: readListingView(),
   newListings: 0,
   liveItemBuffer: [],
   liveToastTimer: null,

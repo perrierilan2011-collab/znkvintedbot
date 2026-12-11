@@ -415,7 +415,7 @@ function facetMenu(group, label, allLabel, items, selected) {
 }
 
 function listingsGrid() {
-  if (state.listingLoading && !state.listingItems.length) return listingSkeleton(8);
+  if (state.listingLoading && !state.listingItems.length) return listingSkeleton(state.listingView === 'feed' ? 3 : 8);
   if (!state.listingItems.length) {
     if (!state.overview?.monitors?.length) {
       return emptyState({
@@ -564,6 +564,7 @@ export function updateListingsUI() {
   } else if (layout && footerMarkup) {
     layout.insertAdjacentHTML('beforeend', footerMarkup);
   }
+  updateFeedToolbar();
   updateListingFacetsUI();
   renderNewItemsBanner();
 }
@@ -598,6 +599,76 @@ function publicListingBanner(monitor) {
       </div>
     </section>
   `;
+}
+
+function feedTypeEntries(facets) {
+  const selected = selectedValues(state.listingFilters.category);
+  const seen = new Set();
+  const entries = [];
+  const maxTypes = 14;
+  for (const entry of Array.isArray(facets?.categories) ? facets.categories : []) {
+    if (entries.length >= maxTypes) break;
+    const value = String(entry?.value || '').trim();
+    if (!value || seen.has(value.toLowerCase())) continue;
+    seen.add(value.toLowerCase());
+    entries.push({ value, count: Number(entry.count) || 0 });
+  }
+  for (const value of selected) {
+    const normalized = String(value || '').trim();
+    if (!normalized || seen.has(normalized.toLowerCase())) continue;
+    seen.add(normalized.toLowerCase());
+    entries.push({ value: normalized, count: 0 });
+  }
+  return { entries, selected };
+}
+
+function feedToolbar() {
+  const { entries, selected } = feedTypeEntries(state.listingFacets);
+  const selectedSet = new Set(selected.map((value) => String(value).toLowerCase()));
+  const allActive = selectedSet.size === 0;
+  return `
+    <div class="feed-toolbar" aria-busy="${state.listingLoading ? 'true' : 'false'}">
+      <div class="feed-toolbar-head">
+        <div class="feed-toolbar-title">
+          <span class="feed-toolbar-label">${esc(t("Type d'annonce"))}</span>
+          <span class="feed-toolbar-copy">${esc(t('Choisissez un type, puis actualisez quand vous voulez.'))}</span>
+        </div>
+        <button class="btn btn-primary feed-refresh" type="button" data-action="reload-listings" ${state.listingLoading ? 'disabled' : ''}>
+          ${ICON('refresh')}
+          <span>${esc(t('Actualiser les annonces'))}</span>
+        </button>
+      </div>
+      <div class="feed-type-chips" role="group" aria-label="${esc(t("Type d'annonce"))}">
+        <button type="button" class="feed-type-chip${allActive ? ' is-active' : ''}" data-action="feed-category" data-category="" aria-pressed="${allActive ? 'true' : 'false'}">
+          ${esc(t('Tous les types'))}
+        </button>
+        ${entries
+          .map((entry) => {
+            const active = selectedSet.has(entry.value.toLowerCase());
+            return `<button type="button" class="feed-type-chip${active ? ' is-active' : ''}" data-action="feed-category" data-category="${esc(entry.value)}" aria-pressed="${active ? 'true' : 'false'}">
+              <span>${esc(ITEM_TYPE_LABELS[entry.value] || entry.value)}</span>
+              ${entry.count ? `<span class="feed-type-count">${formatNumber(entry.count)}</span>` : ''}
+            </button>`;
+          })
+          .join('')}
+      </div>
+      <p class="feed-manual-note">${ICON('clock')}<span>${esc(t('Mode manuel : les annonces ne se mettent à jour que lorsque vous appuyez sur Actualiser.'))}</span></p>
+    </div>
+  `;
+}
+
+export function updateFeedToolbar() {
+  const root = $('#feed-toolbar-root');
+  if (!root) return;
+  if (state.listingView !== 'feed') {
+    root.innerHTML = '';
+    return;
+  }
+  const scroller = root.querySelector('.feed-type-chips');
+  const scrollLeft = scroller?.scrollLeft || 0;
+  root.innerHTML = feedToolbar();
+  const nextScroller = root.querySelector('.feed-type-chips');
+  if (nextScroller && scrollLeft) nextScroller.scrollLeft = scrollLeft;
 }
 
 export function renderFavoritesPage() {
@@ -637,6 +708,7 @@ export function renderListingsPage() {
   const publicMonitors = state.overview?.publicMonitors || [];
   const facets = state.listingFacets || { brands: [], sizes: [], conditions: [], categories: [], colors: [] };
   const filters = state.listingFilters;
+  const feedMode = state.listingView === 'feed';
   const selectedPublic = publicMonitors.find((monitor) => monitor.id === filters.monitor) || null;
   const validMonitor = monitors.some((monitor) => monitor.id === filters.monitor) || Boolean(selectedPublic);
   if (!validMonitor && filters.monitor) {
@@ -654,7 +726,9 @@ export function renderListingsPage() {
         <h1>Les trouvailles de vos recherches.</h1>
         <p>Toutes les annonces captées par vos recherches, au même endroit. Cliquez sur une annonce pour l'ouvrir sur Vinted.</p>
       </div>
-      ${pageActions()}
+      ${pageActions({
+        secondary: `<button class="btn btn-ghost" type="button" data-action="toggle-listing-view">${ICON(feedMode ? 'grid' : 'list')}<span>${esc(t(feedMode ? 'Mode grille' : 'Mode une par une'))}</span></button>`,
+      })}
     </div>
     ${selectedPublic ? publicListingBanner(selectedPublic) : ''}
     <div class="filter-stack">
@@ -702,7 +776,7 @@ export function renderListingsPage() {
           <span class="filter-price-currency">€</span>
         </div>
         <div class="filter-divider"></div>
-        ${facetMenu('category', 'Catégorie', 'Toutes', facets.categories, filters.category)}
+        ${feedMode ? '' : facetMenu('category', 'Catégorie', 'Toutes', facets.categories, filters.category)}
         ${facetMenu('condition', 'État', 'Tous', facets.conditions, filters.condition)}
         ${facetMenu('brand', 'Marque', 'Toutes', facets.brands, filters.brand)}
         ${facetMenu('size', 'Taille', 'Toutes', facets.sizes, filters.size)}
@@ -710,9 +784,10 @@ export function renderListingsPage() {
         <button class="filter-reset" type="button" data-action="clear-listing-filters">${ICON('refresh')}<span>Réinitialiser</span></button>
       </div>
     </div>
+    <div id="feed-toolbar-root">${feedMode ? feedToolbar() : ''}</div>
     <div id="new-items-banner-root"></div>
-    <div class="listings-layout">
-      <div class="listing-grid" id="listings-grid">${listingsGrid()}</div>
+    <div class="listings-layout${feedMode ? ' is-feed' : ''}">
+      <div class="listing-grid${feedMode ? ' is-feed' : ''}" id="listings-grid">${listingsGrid()}</div>
       ${listingsFooter()}
     </div>
   `;

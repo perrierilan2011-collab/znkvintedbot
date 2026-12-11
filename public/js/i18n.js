@@ -171,6 +171,14 @@ const FR_TO_EN = {
   'Prix décroissant': 'Price: high to low',
   'Actualiser les annonces': 'Refresh listings',
   Actualiser: 'Refresh',
+  'Mode une par une': 'One by one',
+  'Mode grille': 'Grid view',
+  "Type d'annonce": 'Listing type',
+  'Tous les types': 'All types',
+  'Choisissez un type, puis actualisez quand vous voulez.':
+    'Pick a type, then refresh whenever you want.',
+  'Mode manuel : les annonces ne se mettent à jour que lorsque vous appuyez sur Actualiser.':
+    'Manual mode: listings only update when you press Refresh.',
   Catégorie: 'Category',
   'État': 'Condition',
   Marque: 'Brand',

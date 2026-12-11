@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { IMAGE_RETRY_LIMIT, listingsSignature, retryDelay } from '../public/js/live-refresh.js';
+import {
+  IMAGE_RETRY_LIMIT,
+  listingsSignature,
+  normalizeListingView,
+  readListingView,
+  retryDelay,
+  writeListingView,
+} from '../public/js/live-refresh.js';
 
 function listing(overrides = {}) {
   return {
@@ -45,6 +52,23 @@ test('listingsSignature tracks totals, page and facet counts', () => {
     listingsSignature({ ...base, facets: { brands: [{ value: 'Nike', count: 2 }] } }),
     listingsSignature({ ...base, facets: { brands: [{ value: 'Nike', count: 3 }] } }),
   );
+});
+
+test('listing view preference is normalized and persisted safely', () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+
+  assert.equal(readListingView(storage), 'grid');
+  assert.equal(writeListingView('feed', storage), 'feed');
+  assert.equal(readListingView(storage), 'feed');
+  assert.equal(writeListingView('unknown', storage), 'grid');
+  assert.equal(readListingView(storage), 'grid');
+  assert.equal(normalizeListingView('feed'), 'feed');
+  assert.equal(normalizeListingView('grid'), 'grid');
+  assert.equal(readListingView({ getItem: () => { throw new Error('blocked'); } }), 'grid');
 });
 
 test('retryDelay grows exponentially and stays bounded', () => {

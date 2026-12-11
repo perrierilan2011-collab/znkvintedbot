@@ -1,8 +1,31 @@
 export const IMAGE_RETRY_LIMIT = 4;
+export const LISTING_VIEW_STORAGE_KEY = 'znk-listing-view';
 
 const FACET_KEYS = ['brands', 'sizes', 'conditions', 'categories', 'colors'];
 const RETRY_BASE_MS = 1200;
 const RETRY_MAX_MS = 30_000;
+
+export function normalizeListingView(value) {
+  return value === 'feed' ? 'feed' : 'grid';
+}
+
+export function readListingView(storage) {
+  try {
+    const target = storage ?? globalThis.localStorage;
+    return normalizeListingView(target?.getItem(LISTING_VIEW_STORAGE_KEY));
+  } catch {
+    return 'grid';
+  }
+}
+
+export function writeListingView(view, storage) {
+  const normalized = normalizeListingView(view);
+  try {
+    const target = storage ?? globalThis.localStorage;
+    target?.setItem(LISTING_VIEW_STORAGE_KEY, normalized);
+  } catch {}
+  return normalized;
+}
 
 function facetSignature(facets) {
   if (!facets) return null;

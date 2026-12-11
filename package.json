@@ -1,6 +1,6 @@
 {
   "name": "znk-cop",
-  "version": "1.19.12",
+  "version": "1.19.13",
   "private": true,
   "type": "module",
   "description": "ZNK COP — recherches Vinted et notifications Discord",
