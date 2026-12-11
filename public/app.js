@@ -36,6 +36,7 @@ import {
   toast,
 } from './js/core.js';
 import { initI18n } from './js/i18n.js';
+import { IMAGE_RETRY_LIMIT, listingsSignature, retryDelay } from './js/live-refresh.js';
 import {
   DEFAULT_NOTIFICATION_PREFS,
   buildNotificationCopy,
@@ -183,6 +184,7 @@ function startTimers() {
   if (state.countdownTimer) clearInterval(state.countdownTimer);
   if (state.relativeTimer) clearInterval(state.relativeTimer);
   if (state.pollTimer) clearInterval(state.pollTimer);
+  if (state.listingSyncTimer) clearInterval(state.listingSyncTimer);
 
   state.relativeTimer = setInterval(() => {
     $$('[data-relative]').forEach((element) => {
@@ -203,6 +205,11 @@ function startTimers() {
     if (document.hidden) return;
     void backgroundRefresh({ render: true, deliveries: state.route === '/notifications' });
   }, 45_000);
+
+  state.listingSyncTimer = setInterval(() => {
+    if (document.hidden || state.route !== '/annonces') return;
+    void syncListings();
+  }, 15_000);
 }
 
 async function init() {
@@ -363,22 +370,9 @@ function defaultListingFilters(monitor = '') {
   };
 }
 
-async function loadListings({ reset = false, page = null, direction = '' } = {}) {
-  if (state.route !== '/annonces') return;
-  const requestId = ++state.listingRequest;
-  if (reset) {
-    state.listingPage = 1;
-    state.listingItems = [];
-    state.listingLoaded = false;
-    state.newListings = 0;
-  }
-  const targetPage = page || (reset ? 1 : state.listingPage || 1);
-  if (!direction) $('#listings-grid')?.classList.remove('is-paging');
-  state.listingLoading = true;
-  updateListingsUI();
-
+function listingQueryParams(page) {
   const params = new URLSearchParams({
-    page: String(targetPage),
+    page: String(page),
     limit: String(state.listingLimit),
     sort: state.listingFilters.sort,
   });
@@ -394,9 +388,37 @@ async function loadListings({ reset = false, page = null, direction = '' } = {})
         : [];
     if (values.length) params.set(key, values.join(','));
   }
+  return params;
+}
+
+function applyListingData(data) {
+  if (data.facets) state.listingFacets = data.facets;
+  state.listingItems = Array.isArray(data.items) ? data.items : [];
+  state.listingPage = Number(data.page) || 1;
+  state.listingTotal = Math.max(Number(data.total) || 0, state.listingItems.length);
+  state.listingLoaded = true;
+  state.listingLoading = false;
+  state.listingSignature = listingsSignature(data);
+  updateListingsUI();
+}
+
+async function loadListings({ reset = false, page = null, direction = '' } = {}) {
+  if (state.route !== '/annonces') return;
+  const requestId = ++state.listingRequest;
+  if (reset) {
+    state.listingPage = 1;
+    state.listingItems = [];
+    state.listingLoaded = false;
+    state.listingSignature = '';
+    state.newListings = 0;
+  }
+  const targetPage = page || (reset ? 1 : state.listingPage || 1);
+  if (!direction) $('#listings-grid')?.classList.remove('is-paging');
+  state.listingLoading = true;
+  updateListingsUI();
 
   try {
-    const data = await api(`/api/items?${params.toString()}`);
+    const data = await api(`/api/items?${listingQueryParams(targetPage).toString()}`);
     if (requestId !== state.listingRequest || state.route !== '/annonces') return;
     const useViewTransition = Boolean(direction) && typeof document.startViewTransition === 'function';
     let applied = false;
@@ -404,13 +426,7 @@ async function loadListings({ reset = false, page = null, direction = '' } = {})
       if (applied) return;
       applied = true;
       if (useViewTransition) $('#listings-grid')?.classList.add('is-paging');
-      if (data.facets) state.listingFacets = data.facets;
-      state.listingItems = data.items;
-      state.listingPage = data.page;
-      state.listingTotal = Math.max(data.total, data.items.length);
-      state.listingLoaded = true;
-      state.listingLoading = false;
-      updateListingsUI();
+      applyListingData(data);
     };
     if (useViewTransition) {
       document.documentElement.dataset.listingsDirection = direction;
@@ -433,6 +449,30 @@ async function loadListings({ reset = false, page = null, direction = '' } = {})
       toast({ type: 'error', title: 'Annonces indisponibles', message: error.message });
     }
   }
+}
+
+let listingsSyncPromise = null;
+
+async function syncListings() {
+  if (state.route !== '/annonces' || !state.listingLoaded || state.listingLoading) return;
+  if (document.hidden || dialogIsOpen() || isEditableElement()) return;
+  if (listingsSyncPromise) return listingsSyncPromise;
+  const requestId = state.listingRequest;
+  const targetPage = state.listingPage || 1;
+  listingsSyncPromise = api(`/api/items?${listingQueryParams(targetPage).toString()}`)
+    .then((data) => {
+      if (requestId !== state.listingRequest || state.route !== '/annonces') return;
+      if (listingsSignature(data) === state.listingSignature) return;
+      if (dialogIsOpen() || isEditableElement()) return;
+      applyListingData(data);
+    })
+    .catch((error) => {
+      if (error.code !== 'AUTH_REQUIRED') console.warn('[listings:sync]', error.message);
+    })
+    .finally(() => {
+      listingsSyncPromise = null;
+    });
+  return listingsSyncPromise;
 }
 
 async function goToListingPage(page) {
@@ -1058,6 +1098,75 @@ function navigate(path, { replace = false } = {}) {
   }
 }
 
+const imageRetryTimers = new WeakMap();
+
+function clearImageRetry(image) {
+  const timer = imageRetryTimers.get(image);
+  if (!timer) return;
+  clearTimeout(timer);
+  imageRetryTimers.delete(image);
+}
+
+function markImageFailed(image) {
+  image.dataset.failed = '1';
+  if (image.closest('.listing-media')) image.style.opacity = '0';
+  else image.style.visibility = 'hidden';
+}
+
+function markImageLoaded(image) {
+  image.dataset.failed = '0';
+  image.dataset.retryAttempt = '0';
+  image.dataset.retrying = '0';
+  image.style.opacity = '';
+  image.style.visibility = '';
+  clearImageRetry(image);
+}
+
+function retryImage(image, { immediate = false } = {}) {
+  if (!(image instanceof HTMLImageElement) || !image.isConnected) return;
+  const source = image.dataset.originalSrc || image.getAttribute('src') || '';
+  if (!source) return;
+  if (!image.dataset.originalSrc) image.dataset.originalSrc = source;
+  const attempt = Number(image.dataset.retryAttempt || 0) + 1;
+  if (attempt > IMAGE_RETRY_LIMIT) {
+    markImageFailed(image);
+    return;
+  }
+  image.dataset.retryAttempt = String(attempt);
+  image.dataset.retrying = '0';
+  markImageFailed(image);
+  clearImageRetry(image);
+  const timer = setTimeout(() => {
+    imageRetryTimers.delete(image);
+    if (!image.isConnected) return;
+    const original = image.dataset.originalSrc;
+    if (!original) return;
+    image.dataset.retrying = '1';
+    image.removeAttribute('src');
+    const reloadTimer = setTimeout(() => {
+      imageRetryTimers.delete(image);
+      if (!image.isConnected) return;
+      image.dataset.retrying = '0';
+      image.src = original;
+    }, 40);
+    imageRetryTimers.set(image, reloadTimer);
+  }, immediate ? 0 : retryDelay(attempt));
+  imageRetryTimers.set(image, timer);
+}
+
+function retryFailedImages() {
+  if (document.hidden) return;
+  $$('img[data-failed="1"]')
+    .slice(0, 24)
+    .forEach((image, index) => {
+      setTimeout(() => {
+        if (!image.isConnected || image.dataset.failed !== '1') return;
+        image.dataset.retryAttempt = '0';
+        retryImage(image, { immediate: true });
+      }, index * 120);
+    });
+}
+
 function bindStaticEvents() {
   document.addEventListener('click', handleDocumentClick);
   document.addEventListener('click', () => unlockNotificationAudio(), { capture: true, once: true });
@@ -1086,19 +1195,29 @@ function bindStaticEvents() {
   });
 
   document.addEventListener(
-    'error',
+    'load',
     (event) => {
       const image = event.target;
-      if (!(image instanceof HTMLImageElement) || image.dataset.failed === '1') return;
-      image.dataset.failed = '1';
-      if (image.closest('.listing-media')) {
-        image.remove();
-      } else {
-        image.style.visibility = 'hidden';
-      }
+      if (image instanceof HTMLImageElement) markImageLoaded(image);
     },
     true,
   );
+
+  document.addEventListener(
+    'error',
+    (event) => {
+      const image = event.target;
+      if (!(image instanceof HTMLImageElement) || image.dataset.retrying === '1') return;
+      if (image.dataset.failed === '1' && Number(image.dataset.retryAttempt || 0) >= IMAGE_RETRY_LIMIT) return;
+      retryImage(image);
+    },
+    true,
+  );
+
+  window.addEventListener('online', () => {
+    retryFailedImages();
+    if (state.route === '/annonces') void syncListings();
+  });
 
   document.addEventListener('change', (event) => {
     if (event.target.matches('[data-pref]')) {
@@ -1254,7 +1373,9 @@ function bindStaticEvents() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && started) {
       updateNotificationPermission();
+      retryFailedImages();
       void backgroundRefresh({ render: true, deliveries: state.route === '/notifications' });
+      if (state.route === '/annonces') void syncListings();
     }
   });
 
@@ -2801,7 +2922,11 @@ function connectStream() {
   };
 
   source.addEventListener('open', () => setConnection(true));
-  source.addEventListener('hello', () => setConnection(true));
+  source.addEventListener('hello', () => {
+    setConnection(true);
+    if (state.route === '/annonces') void syncListings();
+    retryFailedImages();
+  });
   source.addEventListener('error', () => setConnection(false));
   source.addEventListener('item:new', (event) => {
     try {

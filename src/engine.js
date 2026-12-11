@@ -292,7 +292,7 @@ export function toPublicItem(row) {
     notificationStatus: row.notification_status,
     isNew: !row.is_baseline && Date.now() - new Date(row.discovered_at).getTime() < TWENTY_FOUR_HOURS,
     monitor: {
-      id: row.monitor_id,
+      id: row.monitor_id ?? row.monitorId ?? null,
       name: row.monitor_name || row.monitor?.name || 'Recherche',
       domain: row.monitor_domain || row.domain,
       isPublic: Boolean(row.monitor_is_public ?? row.monitor?.isPublic),
@@ -1014,7 +1014,16 @@ export class MonitorEngine {
             );
           }
           for (const item of inserted) {
-            this.emit('item:new', toPublicItem({ ...item, monitor_name: fresh.name, monitor_domain: fresh.domain }));
+            this.emit(
+              'item:new',
+              toPublicItem({
+                ...item,
+                monitor_id: item.monitorId,
+                monitor_name: fresh.name,
+                monitor_domain: fresh.domain,
+                monitor_is_public: fresh.is_public,
+              }),
+            );
           }
         }
 

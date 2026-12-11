@@ -426,7 +426,7 @@ function featureWithLevel(feature, flags) {
 }
 
 function eventMonitorId(event) {
-  if (event?.type === 'item:new') return event.payload?.monitor?.id || null;
+  if (event?.type === 'item:new') return event.payload?.monitor?.id || event.payload?.monitorId || null;
   if (event?.type === 'scan:complete') return event.payload?.monitorId || null;
   return event?.payload?.id || null;
 }
