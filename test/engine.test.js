@@ -21,4 +21,7 @@ test('live item payload carries the monitor id used by SSE filtering', () => {
   assert.equal(item.monitor.name, 'Nike femme');
   assert.equal(item.monitor.isPublic, true);
   assert.equal(item.imageUrl, 'https://images1.vinted.net/a.webp?s=abc');
+
+  const fallback = toPublicItem({ monitorId: 'monitor-2', vinted_id: '2', title: 'Test', url: 'https://www.vinted.fr/items/2' });
+  assert.equal(fallback.monitor.id, 'monitor-2');
 });
