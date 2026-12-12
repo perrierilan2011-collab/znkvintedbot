@@ -12,7 +12,7 @@ const {
 const fs = require('node:fs');
 const path = require('node:path');
 
-const APP_URL = process.env.ZNK_APP_URL || 'https://znkvintedbot-production.up.railway.app';
+const APP_URL = process.env.ZNK_APP_URL || 'https://znkcop.up.railway.app';
 const APP_ORIGIN = new URL(APP_URL).origin;
 const AUTH_HOSTS = new Set(['discord.com', 'www.discord.com', 'discordapp.com', 'www.discordapp.com']);
 const WINDOW_STATE_FILE = path.join(app.getPath('userData'), 'window-state.json');

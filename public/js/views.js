@@ -1682,7 +1682,7 @@ export function renderAdminPage() {
 }
 
 export function renderTemplatePreview(template = {}) {
-  const siteUrl = state.admin?.siteUrl || 'https://znkvintedbot-production.up.railway.app';
+  const siteUrl = state.admin?.siteUrl || 'https://znkcop.up.railway.app';
   const defaults = state.admin?.defaultWebhookTemplate || {};
   const sample = {
     titre: 'Nike Air Max 95 Essential',

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const PRODUCTION_URL = 'https://znkvintedbot-production.up.railway.app';
+const PRODUCTION_URL = 'https://znkcop.up.railway.app';
 
 let caseId = 0;
 
@@ -16,7 +16,7 @@ async function loadConfig(env = {}) {
 test('a localhost PUBLIC_URL never leaks on Railway', async () => {
   const config = await loadConfig({
     publicUrl: 'http://localhost:3000',
-    railwayDomain: 'znkvintedbot-production.up.railway.app',
+    railwayDomain: 'znkcop.up.railway.app',
   });
   assert.equal(config.publicUrl, PRODUCTION_URL);
   assert.equal(config.discordRedirectUri, `${PRODUCTION_URL}/api/auth/discord/callback`);
@@ -24,7 +24,7 @@ test('a localhost PUBLIC_URL never leaks on Railway', async () => {
 
 test('Railway public domain is detected when PUBLIC_URL is empty', async () => {
   const config = await loadConfig({
-    railwayDomain: 'znkvintedbot-production.up.railway.app',
+    railwayDomain: 'znkcop.up.railway.app',
     railwayEnvironment: 'production',
   });
   assert.equal(config.publicUrl, PRODUCTION_URL);
@@ -41,7 +41,7 @@ test('Railway environment falls back to the production URL without a local domai
 test('a custom public URL is kept on Railway', async () => {
   const config = await loadConfig({
     publicUrl: 'https://cop.example.com',
-    railwayDomain: 'znkvintedbot-production.up.railway.app',
+    railwayDomain: 'znkcop.up.railway.app',
   });
   assert.equal(config.publicUrl, 'https://cop.example.com');
 });

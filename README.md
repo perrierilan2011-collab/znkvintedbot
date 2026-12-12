@@ -169,7 +169,7 @@ La clé secret (ou l'ancienne clé `service_role`) contourne les policies RLS : 
 3. Ajoutez un **volume** monté sur `/data` si vous voulez garder SQLite, ou configurez Supabase pour la persistance.
 4. Renseignez au minimum `PUBLIC_URL`, `SESSION_SECRET`, les variables Discord OAuth (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `ADMIN_DISCORD`), l'ajout automatique (`DISCORD_TOKEN`, `DISCORD_GUILD_ID`) et, si utilisé, Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
 5. Vérifiez que l'URL de retour OAuth déclarée dans Discord correspond exactement à `PUBLIC_URL + /api/auth/discord/callback`.
-6. Déployez. L'URL de production attendue est `https://znkvintedbot-production.up.railway.app`.
+6. Déployez. L'URL de production attendue est `https://znkcop.up.railway.app`. Renseignez `PUBLIC_URL=https://znkcop.up.railway.app` et `DISCORD_REDIRECT_URI=https://znkcop.up.railway.app/api/auth/discord/callback` dans les variables du service Railway, puis ajoutez la même adresse de retour dans le portail développeur Discord.
 
 Sans volume ni Supabase, la base SQLite est perdue à chaque redéploiement. Le dashboard exige Discord OAuth : configurez toujours `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET`, sinon l'accès reste verrouillé.
 
