@@ -117,7 +117,6 @@ export const state = {
   listingView: readListingView(),
   liveItemBuffer: [],
   liveToastTimer: null,
-  liveRenderTimer: null,
   eventSource: null,
   sseOpen: false,
   notificationPrefs: readLocalPrefs(),

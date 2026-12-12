@@ -450,35 +450,58 @@ function reconcileListingsGrid(grid) {
     grid.innerHTML = listingsGrid();
     return;
   }
-  const existing = new Map();
-  for (const child of grid.children) {
-    if (child.classList.contains('listing-card')) {
-      existing.set(child.dataset.itemId, child);
-    }
-  }
-  if (!existing.size) {
+  const desired = state.listingItems;
+  const indexById = new Map(desired.map((item, index) => [String(item.id ?? ''), index]));
+  const cards = [...grid.children].filter((child) => child.classList.contains('listing-card'));
+  if (!cards.length) {
     grid.innerHTML = listingsGrid();
     return;
   }
-  const firstDiscoveredAt = state.listingItems[0]?.discoveredAt;
-  const fragment = document.createDocumentFragment();
-  state.listingItems.forEach((item, index) => {
-    const id = String(item.id ?? '');
-    let card = existing.get(id);
-    if (card) {
-      existing.delete(id);
-    } else {
-      const template = document.createElement('template');
-      template.innerHTML = itemCard(item, {
-        arriving: index < 2 && firstDiscoveredAt === item.discoveredAt,
-        priority: index < 4,
-      }).trim();
-      card = template.content.firstElementChild;
+
+  const stale = cards.filter((card) => !indexById.has(card.dataset.itemId));
+  for (const card of stale) card.remove();
+
+  let previous = -1;
+  let ordered = true;
+  const currentIndexes = [];
+  for (const card of grid.children) {
+    if (!card.classList.contains('listing-card')) continue;
+    const index = indexById.get(card.dataset.itemId);
+    if (index === undefined || index < previous) {
+      ordered = false;
+      break;
     }
-    fragment.append(card);
-  });
-  for (const stale of existing.values()) stale.remove();
-  grid.replaceChildren(fragment);
+    previous = index;
+    currentIndexes.push(index);
+  }
+  if (!ordered) {
+    grid.innerHTML = listingsGrid();
+    return;
+  }
+
+  const currentIds = new Set(
+    [...grid.children].filter((child) => child.classList.contains('listing-card')).map((card) => card.dataset.itemId),
+  );
+  const missing = desired.filter((item) => !currentIds.has(String(item.id ?? '')));
+  if (!missing.length) return;
+
+  const firstExisting = currentIndexes.length ? Math.min(...currentIndexes) : desired.length;
+  const allBeforeExisting = missing.every((item) => indexById.get(String(item.id ?? '')) < firstExisting);
+  if (!allBeforeExisting) {
+    grid.innerHTML = listingsGrid();
+    return;
+  }
+
+  const anchor = grid.firstElementChild;
+  const firstDiscoveredAt = desired[0]?.discoveredAt;
+  for (const item of missing) {
+    const template = document.createElement('template');
+    template.innerHTML = itemCard(item, {
+      arriving: indexById.get(String(item.id ?? '')) < 2 && firstDiscoveredAt === item.discoveredAt,
+      priority: (indexById.get(String(item.id ?? '')) || 0) < 4,
+    }).trim();
+    grid.insertBefore(template.content.firstElementChild, anchor);
+  }
 }
 
 function listingsFooter() {
@@ -656,7 +679,7 @@ function feedToolbar() {
           <span class="feed-toolbar-label">${esc(t("Type d'annonce"))}</span>
           <span class="feed-toolbar-copy">${esc(t('Choisissez un type à afficher.'))}</span>
         </div>
-        <span class="pill pill-green feed-auto-badge"><span class="live-dot"></span><span>${esc(t('Auto · 15 s'))}</span></span>
+        <span class="pill pill-green feed-auto-badge"><span class="live-dot"></span><span>${esc(t('Direct'))}</span></span>
       </div>
       <div class="feed-type-chips" role="group" aria-label="${esc(t("Type d'annonce"))}">
         <button type="button" class="feed-type-chip${allActive ? ' is-active' : ''}" data-action="feed-category" data-category="" aria-pressed="${allActive ? 'true' : 'false'}">
@@ -672,7 +695,7 @@ function feedToolbar() {
           })
           .join('')}
       </div>
-      <p class="feed-auto-note">${ICON('zap')}<span>${esc(t("Les annonces s'affichent et se mettent à jour automatiquement."))}</span></p>
+      <p class="feed-auto-note">${ICON('zap')}<span>${esc(t("Les annonces arrivent une par une, dès qu'elles sont trouvées."))}</span></p>
     </div>
   `;
 }

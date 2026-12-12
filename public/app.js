@@ -17,6 +17,7 @@ import {
   dialogIsOpen,
   esc,
   featureLockText,
+  formatNumber,
   formatPrice,
   getLanguage,
   guideDialog,
@@ -24,10 +25,12 @@ import {
   intervalFeatureKey,
   isAppMode,
   isEditableElement,
+  itemCard,
   main,
   monitorDialog,
   monitorForm,
   nextScanLabel,
+  plural,
   relativeTime,
   routeInfo,
   showLogin,
@@ -207,8 +210,11 @@ function startTimers() {
 
   state.listingSyncTimer = setInterval(() => {
     if (document.hidden || state.route !== '/annonces') return;
+    // En direct, les nouvelles annonces arrivent déjà une par une via SSE.
+    // Ce filet de sécurité ne sert que si la connexion directe est coupée.
+    if (state.sseOpen) return;
     void syncListings();
-  }, 15_000);
+  }, 30_000);
 }
 
 async function init() {
@@ -409,6 +415,7 @@ async function loadListings({ reset = false, page = null, direction = '' } = {})
     state.listingItems = [];
     state.listingLoaded = false;
     state.listingSignature = '';
+    resetLiveReveal();
   }
   const targetPage = page || (reset ? 1 : state.listingPage || 1);
   if (!direction) $('#listings-grid')?.classList.remove('is-paging');
@@ -451,9 +458,95 @@ async function loadListings({ reset = false, page = null, direction = '' } = {})
 
 let listingsSyncPromise = null;
 
+function listingCountText() {
+  return `${formatNumber(Math.max(0, Number(state.listingTotal) || 0))} ${plural(state.listingTotal, 'annonce')}`;
+}
+
+function updateListingCountText() {
+  const count = $('#listings-count');
+  if (count) count.textContent = listingCountText();
+}
+
+function filterPriceValue(value) {
+  const parsed = Number.parseFloat(String(value ?? '').replace(',', '.'));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function liveItemMatchesFilters(item) {
+  const filters = state.listingFilters;
+  if (!item || !filters) return false;
+  if (filters.sort !== 'recent') return false;
+  if ((state.listingPage || 1) !== 1) return false;
+  if (filters.monitor && filters.monitor !== (item.monitor?.id || item.monitorId)) return false;
+
+  const search = String(filters.search || '').trim().toLowerCase();
+  if (search) {
+    const haystack = [
+      item.title,
+      item.brand,
+      item.size,
+      item.condition,
+      item.category,
+      item.color,
+      item.monitor?.name,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    if (!haystack.includes(search)) return false;
+  }
+
+  for (const key of ['condition', 'brand', 'size', 'category', 'color']) {
+    const selected = Array.isArray(filters[key]) ? filters[key] : filters[key] ? [filters[key]] : [];
+    if (!selected.length) continue;
+    const value = String(item[key] || '').toLowerCase();
+    if (!selected.some((entry) => String(entry || '').toLowerCase() === value)) return false;
+  }
+
+  const minPrice = filterPriceValue(filters.minPrice);
+  const maxPrice = filterPriceValue(filters.maxPrice);
+  if (minPrice !== null || maxPrice !== null) {
+    const cents = Number(item.priceCents);
+    if (!Number.isFinite(cents)) return false;
+    const price = cents / 100;
+    if (minPrice !== null && price < minPrice) return false;
+    if (maxPrice !== null && price > maxPrice) return false;
+  }
+  return true;
+}
+
+function mergeListingUpdates(data) {
+  if (!state.listingLoaded || !state.listingItems.length) {
+    applyListingData(data);
+    return;
+  }
+  const incoming = Array.isArray(data.items) ? data.items : [];
+  if (data.facets) state.listingFacets = data.facets;
+  state.listingSignature = listingsSignature(data);
+  const total = Math.max(Number(data.total) || 0, state.listingItems.length);
+  state.listingTotal = total;
+
+  const knownIds = new Set(state.listingItems.map((item) => String(item.id ?? '')));
+  const knownVinted = new Set(state.listingItems.map((item) => item.vintedId).filter(Boolean));
+  const missing = incoming.filter(
+    (item) =>
+      item &&
+      !knownIds.has(String(item.id ?? '')) &&
+      !(item.vintedId && knownVinted.has(item.vintedId)),
+  );
+  const accepted = missing.filter(liveItemMatchesFilters);
+  if (accepted.length) {
+    state.listingItems = [...accepted, ...state.listingItems];
+    state.listingTotal = Math.max(total, state.listingItems.length);
+    enqueueLiveReveal(accepted);
+  }
+  updateListingCountText();
+}
+
 async function syncListings() {
   if (state.route !== '/annonces' || !state.listingLoaded || state.listingLoading) return;
   if (document.hidden || dialogIsOpen() || isEditableElement()) return;
+  if ((state.listingPage || 1) !== 1) return;
   if (listingsSyncPromise) return listingsSyncPromise;
   const requestId = state.listingRequest;
   const targetPage = state.listingPage || 1;
@@ -462,7 +555,7 @@ async function syncListings() {
       if (requestId !== state.listingRequest || state.route !== '/annonces') return;
       if (listingsSignature(data) === state.listingSignature) return;
       if (dialogIsOpen() || isEditableElement()) return;
-      applyListingData(data);
+      mergeListingUpdates(data);
     })
     .catch((error) => {
       if (error.code !== 'AUTH_REQUIRED') console.warn('[listings:sync]', error.message);
@@ -476,6 +569,7 @@ async function syncListings() {
 function toggleListingView() {
   state.listingView = state.listingView === 'feed' ? 'grid' : 'feed';
   writeListingView(state.listingView);
+  resetLiveReveal();
   if (state.route !== '/annonces') return;
   renderRoute();
   updateChrome();
@@ -1096,6 +1190,7 @@ function navigate(path, { replace = false } = {}) {
   if (replace) history.replaceState({}, '', clean);
   else history.pushState({}, '', clean);
   state.route = clean;
+  resetLiveReveal();
   closeMobileMenu();
   window.scrollTo({ top: 0, behavior: 'instant' });
   renderRoute();
@@ -2997,29 +3092,82 @@ function applyMonitorUpdate(monitor) {
   updateChrome();
 }
 
-function insertLiveListing(item) {
-  if (!state.listingLoaded || state.listingLoading) return;
-  if (state.listingFilters.sort !== 'recent' || state.listingFilters.search) return;
-  if (state.listingFilters.monitor && state.listingFilters.monitor !== item.monitor?.id) return;
-  if (
-    ['condition', 'brand', 'size', 'category', 'color'].some((key) =>
-      Array.isArray(state.listingFilters[key]) ? state.listingFilters[key].length : state.listingFilters[key],
-    )
-  ) {
+const liveRevealQueue = [];
+let liveRevealTimer = null;
+const LIVE_REVEAL_DELAY_MS = 550;
+
+function createLiveListingCard(item) {
+  const template = document.createElement('template');
+  template.innerHTML = itemCard(item, { arriving: true, priority: true }).trim();
+  return template.content.firstElementChild;
+}
+
+function insertLiveCard(item) {
+  const grid = $('#listings-grid');
+  if (!grid) return;
+  const id = String(item.id ?? '');
+  if (id && grid.querySelector(`.listing-card[data-item-id="${CSS.escape(id)}"]`)) return;
+  const card = createLiveListingCard(item);
+  if (!card) return;
+  const itemTime = Date.parse(item.discoveredAt || '') || Date.now();
+  let insertAfter = null;
+  for (let node = grid.firstElementChild; node; node = node.nextElementSibling) {
+    if (!node.classList?.contains('listing-card')) break;
+    const known = state.listingItems.find((entry) => String(entry.id ?? '') === node.dataset.itemId);
+    const knownTime = Date.parse(known?.discoveredAt || '') || 0;
+    if (knownTime < itemTime) break;
+    insertAfter = node;
+  }
+  if (insertAfter) insertAfter.after(card);
+  else grid.prepend(card);
+}
+
+function revealNextLiveCard() {
+  if (liveRevealTimer) return;
+  while (liveRevealQueue.length) {
+    const item = liveRevealQueue.shift();
+    if (!item) continue;
+    if (state.route !== '/annonces') {
+      liveRevealQueue.length = 0;
+      return;
+    }
+    insertLiveCard(item);
+    liveRevealTimer = setTimeout(() => {
+      liveRevealTimer = null;
+      revealNextLiveCard();
+    }, LIVE_REVEAL_DELAY_MS);
     return;
   }
+}
+
+function enqueueLiveReveal(items) {
+  const list = Array.isArray(items) ? items : [items];
+  for (const item of list) {
+    if (!item) continue;
+    const id = String(item.id ?? '');
+    if (id && liveRevealQueue.some((queued) => String(queued.id ?? '') === id)) continue;
+    liveRevealQueue.push(item);
+  }
+  if (state.route === '/annonces' && state.listingLoaded) revealNextLiveCard();
+}
+
+function resetLiveReveal() {
+  liveRevealQueue.length = 0;
+  if (liveRevealTimer) clearTimeout(liveRevealTimer);
+  liveRevealTimer = null;
+}
+
+function insertLiveListing(item) {
+  if (!state.listingLoaded || state.listingLoading) return;
+  if (!liveItemMatchesFilters(item)) return;
   const duplicate = state.listingItems.some(
     (existing) => existing.id === item.id || (existing.vintedId && existing.vintedId === item.vintedId),
   );
   if (duplicate) return;
   state.listingItems = [item, ...state.listingItems];
   state.listingTotal += 1;
-  if (!state.liveRenderTimer) {
-    state.liveRenderTimer = setTimeout(() => {
-      state.liveRenderTimer = null;
-      updateListingsUI();
-    }, 120);
-  }
+  enqueueLiveReveal(item);
+  updateListingCountText();
 }
 
 function onLiveItem(item) {

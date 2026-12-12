@@ -176,9 +176,9 @@ const FR_TO_EN = {
   "Type d'annonce": 'Listing type',
   'Tous les types': 'All types',
   'Choisissez un type à afficher.': 'Pick a type to display.',
-  'Auto · 15 s': 'Auto · 15 s',
-  "Les annonces s'affichent et se mettent à jour automatiquement.":
-    'Listings appear and update automatically.',
+  Direct: 'Live',
+  "Les annonces arrivent une par une, dès qu'elles sont trouvées.":
+    'Listings arrive one by one, as soon as they are found.',
   Catégorie: 'Category',
   'État': 'Condition',
   Marque: 'Brand',
