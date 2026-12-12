@@ -115,7 +115,6 @@ export const state = {
   listingLoading: false,
   listingSignature: '',
   listingView: readListingView(),
-  newListings: 0,
   liveItemBuffer: [],
   liveToastTimer: null,
   liveRenderTimer: null,
@@ -390,7 +389,7 @@ export function emptyState({ icon = 'radar', title, copy, action = '', secondary
   `;
 }
 
-export function itemCard(item, { compact = false, arriving = false } = {}) {
+export function itemCard(item, { compact = false, arriving = false, priority = false } = {}) {
   const title = item.title || t('Annonce Vinted');
   const monitorName = item.monitor?.name || t('Recherche');
   const meta = [];
@@ -398,7 +397,7 @@ export function itemCard(item, { compact = false, arriving = false } = {}) {
   if (item.size) meta.push(getLanguage() === 'en' ? `Size ${item.size}` : `Taille ${item.size}`);
   if (item.condition) meta.push(item.condition);
   const image = item.imageUrl
-    ? `<img src="${esc(item.imageUrl)}" alt="${esc(title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
+    ? `<img src="${esc(item.imageUrl)}" alt="${esc(title)}" loading="eager" decoding="async"${priority ? ' fetchpriority="high"' : ''} referrerpolicy="no-referrer" />`
     : '';
   const openLabel =
     getLanguage() === 'en' ? `View ${title} on Vinted` : `Voir ${title} sur Vinted`;
@@ -406,7 +405,7 @@ export function itemCard(item, { compact = false, arriving = false } = {}) {
   const favoriteLabel = favorite ? t('Retirer des favoris') : t('Ajouter aux favoris');
   return `
     <article class="listing-card${arriving ? ' is-arriving' : ''}${compact ? ' is-compact' : ''}" data-item-id="${esc(String(item.id ?? ''))}">
-      <a class="listing-media" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(openLabel)}">
+      <a class="listing-media${image ? '' : ' is-image-failed'}" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(openLabel)}">
         <div class="listing-image-fallback">${ICON('tag')}<span>${esc(t('Image indisponible'))}</span></div>
         ${image}
         ${item.isNew ? `<span class="badge-new"><span class="live-dot"></span>${esc(t('Nouveau'))}</span>` : ''}

@@ -1832,6 +1832,12 @@ summary:focus-visible {
   font-size: 8px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.15s var(--ease);
+}
+
+.listing-media.is-image-failed .listing-image-fallback {
+  opacity: 1;
 }
 
 .listing-image-fallback .icon {
@@ -3370,34 +3376,6 @@ html[data-listings-direction='prev']::view-transition-new(listings-grid) {
   letter-spacing: 0.08em;
   text-align: right;
   text-transform: uppercase;
-}
-
-.new-items-banner {
-  position: sticky;
-  top: 76px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: max-content;
-  max-width: 100%;
-  margin: 0 auto 14px;
-  padding: 8px 13px;
-  border: 1px solid rgba(167, 139, 250, 0.28);
-  border-radius: 99px;
-  background: rgba(46, 31, 73, 0.92);
-  color: #ddd4ff;
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(12px);
-}
-
-.new-items-banner .icon {
-  width: 13px;
-  height: 13px;
 }
 
 /* Monitors page */
@@ -5802,10 +5780,6 @@ body {
 
 .listings-footer p {
   font-size: 10px;
-}
-
-.new-items-banner {
-  font-size: 12px;
 }
 
 .summary-item {

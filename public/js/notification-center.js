@@ -143,7 +143,7 @@ export function showListingNotification(item, prefs, { onActivate = null } = {})
   element.className = 'app-notification';
   element.dataset.vintedId = item.vintedId || '';
   const image = prefs.showImage && item.imageUrl
-    ? `<img src="${esc(item.imageUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
+    ? `<img src="${esc(item.imageUrl)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" />`
     : `<span class="app-notification-fallback">${ICON('tag')}</span>`;
   element.innerHTML = `
     <button class="app-notification-close" type="button" aria-label="${esc(t('Fermer'))}">${ICON('x')}</button>

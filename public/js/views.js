@@ -437,8 +437,48 @@ function listingsGrid() {
     });
   }
   return state.listingItems
-    .map((item, index) => itemCard(item, { arriving: index < 2 && state.listingItems[0]?.discoveredAt === item.discoveredAt }))
+    .map((item, index) => itemCard(item, { arriving: index < 2 && state.listingItems[0]?.discoveredAt === item.discoveredAt, priority: index < 4 }))
     .join('');
+}
+
+function reconcileListingsGrid(grid) {
+  if (state.listingLoading && !state.listingItems.length) {
+    grid.innerHTML = listingSkeleton(state.listingView === 'feed' ? 3 : 8);
+    return;
+  }
+  if (!state.listingItems.length) {
+    grid.innerHTML = listingsGrid();
+    return;
+  }
+  const existing = new Map();
+  for (const child of grid.children) {
+    if (child.classList.contains('listing-card')) {
+      existing.set(child.dataset.itemId, child);
+    }
+  }
+  if (!existing.size) {
+    grid.innerHTML = listingsGrid();
+    return;
+  }
+  const firstDiscoveredAt = state.listingItems[0]?.discoveredAt;
+  const fragment = document.createDocumentFragment();
+  state.listingItems.forEach((item, index) => {
+    const id = String(item.id ?? '');
+    let card = existing.get(id);
+    if (card) {
+      existing.delete(id);
+    } else {
+      const template = document.createElement('template');
+      template.innerHTML = itemCard(item, {
+        arriving: index < 2 && firstDiscoveredAt === item.discoveredAt,
+        priority: index < 4,
+      }).trim();
+      card = template.content.firstElementChild;
+    }
+    fragment.append(card);
+  });
+  for (const stale of existing.values()) stale.remove();
+  grid.replaceChildren(fragment);
 }
 
 function listingsFooter() {
@@ -470,22 +510,6 @@ function listingsFooter() {
         ${ICON('chevron-right')}
       </button>
     </div>
-  `;
-}
-
-export function renderNewItemsBanner() {
-  const root = $('#new-items-banner-root');
-  if (!root) return;
-  if (!state.newListings) {
-    root.innerHTML = '';
-    return;
-  }
-  const label = `${formatNumber(state.newListings)} nouvelle${state.newListings > 1 ? 's' : ''} annonce${state.newListings > 1 ? 's' : ''}`;
-  root.innerHTML = `
-    <button class="new-items-banner" type="button" data-action="show-new-listings">
-      ${ICON('zap')}
-      <span>${label} captée${state.newListings > 1 ? 's' : ''} — afficher</span>
-    </button>
   `;
 }
 
@@ -554,7 +578,7 @@ export function updateListingsUI() {
   const count = $('#listings-count');
   const layout = $('.listings-layout');
   const footer = $('#listings-footer');
-  if (grid) grid.innerHTML = listingsGrid();
+  if (grid) reconcileListingsGrid(grid);
   if (count) {
     count.textContent = `${formatNumber(state.listingTotal)} ${plural(state.listingTotal, 'annonce')}`;
   }
@@ -566,7 +590,6 @@ export function updateListingsUI() {
   }
   updateFeedToolbar();
   updateListingFacetsUI();
-  renderNewItemsBanner();
 }
 
 function publicListingBanner(monitor) {
@@ -782,13 +805,11 @@ export function renderListingsPage() {
       </div>
     </div>
     <div id="feed-toolbar-root">${feedMode ? feedToolbar() : ''}</div>
-    <div id="new-items-banner-root"></div>
     <div class="listings-layout${feedMode ? ' is-feed' : ''}">
       <div class="listing-grid${feedMode ? ' is-feed' : ''}" id="listings-grid">${listingsGrid()}</div>
       ${listingsFooter()}
     </div>
   `;
-  renderNewItemsBanner();
 }
 
 function ageLimitLabel(hours) {

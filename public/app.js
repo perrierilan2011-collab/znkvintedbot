@@ -55,7 +55,6 @@ import {
 import {
   facetSearch,
   renderAdminUsers,
-  renderNewItemsBanner,
   renderPublicDetail,
   renderRoute,
   renderTemplatePreview,
@@ -410,7 +409,6 @@ async function loadListings({ reset = false, page = null, direction = '' } = {})
     state.listingItems = [];
     state.listingLoaded = false;
     state.listingSignature = '';
-    state.newListings = 0;
   }
   const targetPage = page || (reset ? 1 : state.listingPage || 1);
   if (!direction) $('#listings-grid')?.classList.remove('is-paging');
@@ -1123,8 +1121,13 @@ function clearImageRetry(image) {
 
 function markImageFailed(image) {
   image.dataset.failed = '1';
-  if (image.closest('.listing-media')) image.style.opacity = '0';
-  else image.style.visibility = 'hidden';
+  const media = image.closest('.listing-media');
+  if (media) {
+    media.classList.add('is-image-failed');
+    image.style.opacity = '0';
+  } else {
+    image.style.visibility = 'hidden';
+  }
 }
 
 function markImageLoaded(image) {
@@ -1133,6 +1136,7 @@ function markImageLoaded(image) {
   image.dataset.retrying = '0';
   image.style.opacity = '';
   image.style.visibility = '';
+  image.closest('.listing-media')?.classList.remove('is-image-failed');
   clearImageRetry(image);
 }
 
@@ -1640,11 +1644,6 @@ async function handleAction(action, element) {
       await loadListings({ reset: true });
       toast({ type: 'success', title: 'Flux actualisé' });
       break;
-    case 'show-new-listings':
-      state.newListings = 0;
-      await loadListings({ reset: true });
-      $('.filter-bar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      break;
     case 'clear-facet': {
       const group = element.dataset.facet;
       if (group && Array.isArray(state.listingFilters[group])) {
@@ -1656,7 +1655,6 @@ async function handleAction(action, element) {
     }
     case 'clear-listing-filters':
       state.listingFilters = defaultListingFilters();
-      state.newListings = 0;
       renderRoute();
       await loadListings({ reset: true });
       break;
@@ -2290,7 +2288,6 @@ function openPublicListings(id) {
   state.listingItems = [];
   state.listingTotal = 0;
   state.listingLoaded = false;
-  state.newListings = 0;
   navigate('/annonces');
 }
 
@@ -3039,9 +3036,7 @@ function onLiveItem(item) {
     overview.items = [item, ...overview.items.filter((existing) => existing.id !== item.id)].slice(0, 9);
   }
   if (state.route === '/annonces') {
-    state.newListings += 1;
     insertLiveListing(item);
-    renderNewItemsBanner();
   }
   state.liveItemBuffer.push(item);
   clearTimeout(state.liveToastTimer);

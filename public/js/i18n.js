@@ -1331,10 +1331,6 @@ const PATTERNS = [
     (m, names) => `${names} — Vinted may have rate-limited the request. The search will retry automatically.`,
   ],
   [
-    /^(\d+) (?:nouvelle(?:s)? )?annonce(?:s)? captée(?:s)? — afficher$/,
-    (m, count) => `${count} new ${Number(count) === 1 ? 'listing' : 'listings'} caught — show`,
-  ],
-  [
     /^Les (\d+) dernières notifications traitées$/,
     (m, count) => `The latest ${count} notifications processed`,
   ],
