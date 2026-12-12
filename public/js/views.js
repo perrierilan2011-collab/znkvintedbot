@@ -631,12 +631,9 @@ function feedToolbar() {
       <div class="feed-toolbar-head">
         <div class="feed-toolbar-title">
           <span class="feed-toolbar-label">${esc(t("Type d'annonce"))}</span>
-          <span class="feed-toolbar-copy">${esc(t('Choisissez un type, puis actualisez quand vous voulez.'))}</span>
+          <span class="feed-toolbar-copy">${esc(t('Choisissez un type à afficher.'))}</span>
         </div>
-        <button class="btn btn-primary feed-refresh" type="button" data-action="reload-listings" ${state.listingLoading ? 'disabled' : ''}>
-          ${ICON('refresh')}
-          <span>${esc(t('Actualiser les annonces'))}</span>
-        </button>
+        <span class="pill pill-green feed-auto-badge"><span class="live-dot"></span><span>${esc(t('Auto · 15 s'))}</span></span>
       </div>
       <div class="feed-type-chips" role="group" aria-label="${esc(t("Type d'annonce"))}">
         <button type="button" class="feed-type-chip${allActive ? ' is-active' : ''}" data-action="feed-category" data-category="" aria-pressed="${allActive ? 'true' : 'false'}">
@@ -652,7 +649,7 @@ function feedToolbar() {
           })
           .join('')}
       </div>
-      <p class="feed-manual-note">${ICON('clock')}<span>${esc(t('Mode manuel : les annonces ne se mettent à jour que lorsque vous appuyez sur Actualiser.'))}</span></p>
+      <p class="feed-auto-note">${ICON('zap')}<span>${esc(t("Les annonces s'affichent et se mettent à jour automatiquement."))}</span></p>
     </div>
   `;
 }

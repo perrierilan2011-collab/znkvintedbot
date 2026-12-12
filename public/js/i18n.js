@@ -175,10 +175,10 @@ const FR_TO_EN = {
   'Mode grille': 'Grid view',
   "Type d'annonce": 'Listing type',
   'Tous les types': 'All types',
-  'Choisissez un type, puis actualisez quand vous voulez.':
-    'Pick a type, then refresh whenever you want.',
-  'Mode manuel : les annonces ne se mettent à jour que lorsque vous appuyez sur Actualiser.':
-    'Manual mode: listings only update when you press Refresh.',
+  'Choisissez un type à afficher.': 'Pick a type to display.',
+  'Auto · 15 s': 'Auto · 15 s',
+  "Les annonces s'affichent et se mettent à jour automatiquement.":
+    'Listings appear and update automatically.',
   Catégorie: 'Category',
   'État': 'Condition',
   Marque: 'Brand',
