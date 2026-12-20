@@ -1174,7 +1174,7 @@ app.use(
 );
 
 app.use((req, res, next) => {
-  if (req.method === 'GET' && !req.path.startsWith('/api/') && req.accepts('html')) {
+  if (req.method === 'GET' && !req.path.startsWith('/api/') && !path.extname(req.path) && req.accepts('html')) {
     res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(indexFile);
   }

@@ -136,6 +136,36 @@ async function renderBadge(size) {
     .toBuffer();
 }
 
+async function renderFaviconIco(sizes = [16, 32, 48]) {
+  const images = [];
+  for (const size of sizes) {
+    images.push({
+      size,
+      buffer: await renderIcon(size, { factor: 0.78, rounded: true }),
+    });
+  }
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(images.length, 4);
+  const entries = [];
+  let offset = 6 + 16 * images.length;
+  for (const image of images) {
+    const entry = Buffer.alloc(16);
+    entry.writeUInt8(image.size >= 256 ? 0 : image.size, 0);
+    entry.writeUInt8(image.size >= 256 ? 0 : image.size, 1);
+    entry.writeUInt8(0, 2);
+    entry.writeUInt8(0, 3);
+    entry.writeUInt16LE(1, 4);
+    entry.writeUInt16LE(32, 6);
+    entry.writeUInt32LE(image.buffer.length, 8);
+    entry.writeUInt32LE(offset, 12);
+    entries.push(entry);
+    offset += image.buffer.length;
+  }
+  return Buffer.concat([header, ...entries, ...images.map((image) => image.buffer)]);
+}
+
 async function write(relative, buffer) {
   const output = path.join(root, relative);
   fs.mkdirSync(path.dirname(output), { recursive: true });
@@ -163,5 +193,6 @@ for (const [relative, size, options] of targets) {
 }
 
 await write('public/icons/badge-96.png', await renderBadge(96));
+await write('public/favicon.ico', await renderFaviconIco());
 
 console.log(`[icons] full logo ${fullRegion.width}x${fullRegion.height}, emblem ${markRegion.width}x${markRegion.height}`);
