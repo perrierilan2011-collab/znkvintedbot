@@ -89,6 +89,15 @@ function autoJoinGuildId() {
   return config.discordGuildId || discordService.getGuildId();
 }
 
+function vipSyncSnapshot() {
+  const intent = discordService.getMemberIntentStatus();
+  return {
+    ...vipSync.describe(),
+    memberIntent: Boolean(intent.active),
+    memberIntentBlocked: Boolean(intent.blocked),
+  };
+}
+
 const loginAttempts = new Map();
 const mutationWindows = new Map();
 const activeSseClients = new Set();
@@ -259,6 +268,7 @@ app.get('/api/health', (req, res) => {
     database: databaseOk,
     persistence: persistence.configured ? (persistence.ready ? 'ready' : 'error') : 'local',
     discord: discordService.isReady() ? 'connected' : config.discordToken ? 'configured' : 'disabled',
+    instantVip: discordService.hasMemberIntent(),
     desktopDownload: config.desktopDownloadUrl,
     uptime: Math.round(process.uptime()),
     time: new Date().toISOString(),
@@ -878,7 +888,8 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
         inviteUrl: vipSync.botInviteUrl(
           config.discordClientId || discordService.getBotUserId?.() || null,
         ),
-        memberIntent: Boolean(config.discordMemberIntent),
+        memberIntent: discordService.hasMemberIntent(),
+        memberIntentBlocked: discordService.getMemberIntentStatus().blocked,
       },
       persistence: persistence.status(),
       features: FEATURES.map((feature) => featureWithLevel(feature, flags)),
@@ -888,7 +899,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       variables: WEBHOOK_VARIABLES,
       defaultWebhookTemplate: DEFAULT_WEBHOOK_TEMPLATE,
       siteUrl: config.publicUrl,
-      vipSync: vipSync.describe(),
+      vipSync: vipSyncSnapshot(),
       days: db.getItemsByDay(7),
       serverTime: new Date().toISOString(),
     });
@@ -948,6 +959,7 @@ app.get('/api/admin/discord/guilds', requireAdmin, async (req, res) => {
       vipSync.fetchBotGuilds(),
     ]);
     const describe = vipSync.describe();
+    const memberIntent = discordService.getMemberIntentStatus();
     res.json({
       configured: Boolean(config.discordToken),
       ready: discordService.isReady(),
@@ -964,7 +976,23 @@ app.get('/api/admin/discord/guilds', requireAdmin, async (req, res) => {
       error: result.error || null,
       selectedGuildId: vipSync.getConfig().guildId || config.discordGuildId || null,
       roleId: describe.roleId,
-      memberIntent: Boolean(config.discordMemberIntent),
+      memberIntent: Boolean(memberIntent.active),
+      memberIntentBlocked: Boolean(memberIntent.blocked),
+    });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+app.post('/api/admin/discord/member-intent/retry', requireAdmin, async (req, res) => {
+  try {
+    const result = await discordService.upgradeMemberIntent();
+    res.json({
+      requested: Boolean(result.requested),
+      active: Boolean(result.active),
+      blocked: Boolean(result.blocked),
+      retried: Boolean(result.retried),
+      ready: discordService.isReady(),
     });
   } catch (error) {
     sendApiError(res, error);
@@ -1015,7 +1043,11 @@ app.put('/api/admin/vip-config', requireAdmin, async (req, res) => {
       null,
       req.actor.id,
     );
-    res.json({ config: saved, vipSync: info, syncScheduled: Boolean(info.configured && info.active) });
+    res.json({
+      config: saved,
+      vipSync: vipSyncSnapshot(),
+      syncScheduled: Boolean(info.configured && info.active),
+    });
   } catch (error) {
     if (error.code === 'INVALID_CONFIG') {
       return res.status(400).json({ error: error.message });

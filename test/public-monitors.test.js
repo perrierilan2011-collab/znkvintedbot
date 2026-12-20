@@ -65,3 +65,44 @@ test('copying a public search respects locked features and stays idempotent', ()
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('public searches can be created directly by an administrator only', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'znk-cop-public-create-'));
+  try {
+    initDatabase(directory);
+    const engine = new MonitorEngine();
+    engine.trigger = () => null;
+    const admin = { id: 'admin-1', isAdmin: true, isVip: true };
+    const member = { id: 'member-1', isAdmin: false, isVip: false };
+
+    const direct = engine.createMonitor(
+      {
+        name: 'Sélection publique',
+        urls: ['https://www.vinted.fr/catalog?search_text=nike&order=newest'],
+        isPublic: true,
+        notify: false,
+      },
+      { source: 'dashboard', actor: admin },
+    );
+    assert.equal(direct.is_public, 1);
+    const catalog = db.listPublicMonitorsWithCounts('1970-01-01T00:00:00.000Z', admin.id);
+    assert.equal(catalog.length, 1);
+    assert.equal(catalog[0].id, direct.id);
+    assert.equal(catalog[0].owner_id, 'admin-1');
+
+    const forced = engine.createMonitor(
+      {
+        name: 'Privée',
+        urls: ['https://www.vinted.fr/catalog?search_text=jordan&order=newest'],
+        isPublic: true,
+        notify: false,
+      },
+      { source: 'dashboard', actor: member },
+    );
+    assert.equal(forced.is_public, 0);
+    assert.equal(db.listPublicMonitorsWithCounts('1970-01-01T00:00:00.000Z', member.id).length, 1);
+  } finally {
+    closeDatabase();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

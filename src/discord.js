@@ -622,7 +622,7 @@ async function handleAutocomplete(interaction, actor) {
   await interaction.respond(choices).catch(() => {});
 }
 
-async function handleVipMemberUpdate(oldMember, newMember) {
+export async function handleVipMemberUpdate(oldMember, newMember) {
   const guildId = resolveGuildId();
   if (guildId && String(newMember?.guild?.id || '') !== String(guildId)) return;
   const expected = parseVipRoles();
@@ -666,11 +666,71 @@ async function handleVipMemberUpdate(oldMember, newMember) {
   }
 }
 
+const MEMBER_INTENT_RETRY_MS = 5 * 60 * 1000;
+const LOGIN_TIMEOUT_MS = 30 * 1000;
+
+function awaitDiscordLogin(client, token, timeoutMs = LOGIN_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      clearTimeout(timer);
+      client.off('shardDisconnect', onShardDisconnect);
+      client.off('shardError', onShardError);
+    };
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      callback(value);
+    };
+    const disallowedError = () => {
+      const error = new Error('Server Members Intent refusé par Discord.');
+      error.code = 'DISALLOWED_INTENTS';
+      return error;
+    };
+    const onShardDisconnect = (event) => {
+      if (Number(event?.code) === 4014) finish(reject, disallowedError());
+    };
+    const onShardError = (error) => {
+      if (/disallowed intents/i.test(String(error?.message || ''))) {
+        finish(reject, disallowedError());
+      }
+    };
+    const timer = setTimeout(() => {
+      const error = new Error('Discord ne répond pas dans le délai imparti.');
+      error.code = 'LOGIN_TIMEOUT';
+      finish(reject, error);
+    }, timeoutMs);
+    timer.unref?.();
+    client.on('shardDisconnect', onShardDisconnect);
+    client.on('shardError', onShardError);
+    client.login(token).then(
+      () => finish(resolve),
+      (error) => finish(reject, error),
+    );
+  });
+}
+
 class DiscordService {
   constructor() {
     this.client = null;
     this.ready = false;
     this.starting = false;
+    this.memberIntentActive = false;
+    this.memberIntentBlocked = false;
+    this.memberIntentRetryTimer = null;
+  }
+
+  getMemberIntentStatus() {
+    return {
+      requested: Boolean(config.discordMemberIntent),
+      active: Boolean(this.ready && this.memberIntentActive),
+      blocked: Boolean(this.memberIntentBlocked),
+    };
+  }
+
+  hasMemberIntent() {
+    return this.getMemberIntentStatus().active;
   }
 
   isReady() {
@@ -710,18 +770,100 @@ class DiscordService {
   }
 
   async start() {
-    if (!config.discordToken || this.starting) return;
+    if (!config.discordToken || this.starting || this.client) return;
     this.starting = true;
+    try {
+      if (!config.discordMemberIntent) {
+        await this.launch({ memberIntent: false });
+        return;
+      }
+      const attempt = await this.launch({ memberIntent: true });
+      if (attempt.ok) {
+        this.memberIntentBlocked = false;
+        return;
+      }
+      if (attempt.reason !== 'disallowed-intents') return;
+      this.memberIntentBlocked = true;
+      console.warn(
+        '[vip] Server Members Intent désactivé dans le portail Discord : activez-le dans Applications → Bot → Privileged Gateway Intents pour une mise à jour VIP instantanée. Le bot continue avec la vérification périodique.',
+      );
+      const fallback = await this.launch({ memberIntent: false });
+      if (fallback.ok) this.scheduleMemberIntentRetry();
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  scheduleMemberIntentRetry() {
+    if (this.memberIntentRetryTimer || !config.discordMemberIntent) return;
+    this.memberIntentRetryTimer = setTimeout(() => {
+      this.memberIntentRetryTimer = null;
+      void this.upgradeMemberIntent().catch((error) => {
+        console.warn(`[vip] Reconnexion instantanée impossible : ${error.message}`);
+      });
+    }, MEMBER_INTENT_RETRY_MS);
+    this.memberIntentRetryTimer.unref?.();
+  }
+
+  async upgradeMemberIntent() {
+    const status = this.getMemberIntentStatus();
+    if (!config.discordToken || !config.discordMemberIntent || this.starting) {
+      return { ...status, retried: false };
+    }
+    if (status.active) return { ...status, retried: false };
+    if (this.memberIntentRetryTimer) {
+      clearTimeout(this.memberIntentRetryTimer);
+      this.memberIntentRetryTimer = null;
+    }
+    this.starting = true;
+    try {
+      await this.destroyClient();
+      const attempt = await this.launch({ memberIntent: true });
+      if (attempt.ok) {
+        this.memberIntentBlocked = false;
+        console.log('[vip] Mise à jour instantanée des rôles Discord activée.');
+        return { ...this.getMemberIntentStatus(), retried: true };
+      }
+      if (attempt.reason === 'disallowed-intents') {
+        this.memberIntentBlocked = true;
+        const fallback = await this.launch({ memberIntent: false });
+        if (fallback.ok) this.scheduleMemberIntentRetry();
+        return { ...this.getMemberIntentStatus(), retried: true };
+      }
+      const fallback = await this.launch({ memberIntent: false });
+      if (fallback.ok) this.scheduleMemberIntentRetry();
+      return { ...this.getMemberIntentStatus(), retried: true };
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  async destroyClient() {
+    const client = this.client;
+    this.client = null;
+    this.ready = false;
+    this.memberIntentActive = false;
+    if (activeBotClient === client) activeBotClient = null;
+    if (client) await client.destroy().catch(() => {});
+  }
+
+  async launch({ memberIntent = false } = {}) {
     const intents = [GatewayIntentBits.Guilds];
-    // Intent privilégié, à activer aussi dans le portail développeur Discord.
-    if (config.discordMemberIntent) intents.push(GatewayIntentBits.GuildMembers);
+    // Intent privilégié : le bot retombe automatiquement sur Guilds seul si
+    // Discord le refuse (option Server Members Intent non activée).
+    if (memberIntent) intents.push(GatewayIntentBits.GuildMembers);
     const client = new Client({ intents });
     this.client = client;
+    this.ready = false;
+    this.memberIntentActive = Boolean(memberIntent);
     activeBotClient = client;
 
     client.once('ready', async () => {
+      if (this.client !== client) return;
       this.ready = true;
-      console.log(`[discord] Connecté en tant que ${client.user.tag}.`);
+      console.log(
+        `[discord] Connecté en tant que ${client.user.tag}${memberIntent ? ' (VIP instantané actif)' : ''}.`,
+      );
       client.user.setPresence({
         status: 'online',
         activities: [{ name: 'les nouveautés Vinted', type: 3 }],
@@ -732,7 +874,11 @@ class DiscordService {
         console.error('[discord] Enregistrement des commandes impossible :', error.message);
       }
       if (vipSync.start({ syncNow: true })) {
-        console.log(`[vip] Synchronisation automatique des rôles Discord active (${vipSync.describe().roles.join(', ')}).`);
+        console.log(
+          `[vip] Synchronisation automatique des rôles Discord active (${vipSync.describe().roles.join(', ')} - ${
+            memberIntent ? 'mise à jour instantanée' : 'vérification périodique'
+          }).`,
+        );
       }
     });
 
@@ -810,11 +956,22 @@ class DiscordService {
     });
 
     try {
-      await client.login(config.discordToken);
+      await awaitDiscordLogin(client, config.discordToken);
+      if (this.client === client) this.ready = true;
+      return { ok: true };
     } catch (error) {
-      this.ready = false;
-      this.starting = false;
+      if (this.client === client) {
+        this.client = null;
+        this.ready = false;
+        this.memberIntentActive = false;
+      }
+      if (activeBotClient === client) activeBotClient = null;
+      await client.destroy().catch(() => {});
+      if (error.code === 'DISALLOWED_INTENTS') {
+        return { ok: false, reason: 'disallowed-intents' };
+      }
       console.error('[discord] Connexion impossible :', error.message);
+      return { ok: false, reason: 'error', error };
     }
   }
 
@@ -858,12 +1015,12 @@ class DiscordService {
   }
 
   async stop() {
-    this.ready = false;
-    if (this.client) {
-      await this.client.destroy().catch(() => {});
-      this.client = null;
+    if (this.memberIntentRetryTimer) {
+      clearTimeout(this.memberIntentRetryTimer);
+      this.memberIntentRetryTimer = null;
     }
-    activeBotClient = null;
+    this.memberIntentBlocked = false;
+    await this.destroyClient();
   }
 }
 

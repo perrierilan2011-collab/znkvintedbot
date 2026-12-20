@@ -143,8 +143,13 @@ export const config = {
   discordClientSecret: process.env.DISCORD_CLIENT_SECRET || '',
   discordGuildId: process.env.DISCORD_GUILD_ID || '',
   discordVipRoles: envList(process.env.DISCORD_VIP_ROLE_ID || process.env.DISCORD_VIP_ROLES),
-  discordVipSyncSeconds: integer(process.env.DISCORD_VIP_SYNC_SECONDS, 300, 30, 3600),
-  discordMemberIntent: /^(1|true|yes|on)$/i.test(String(process.env.DISCORD_MEMBER_INTENT || '').trim()),
+  discordVipSyncSeconds: integer(process.env.DISCORD_VIP_SYNC_SECONDS, 60, 30, 3600),
+  // L'intent GuildMembers est demandé automatiquement pour une mise à jour
+  // VIP instantanée ; le bot bascule en vérification périodique si Discord le
+  // refuse. Seules les valeurs « off », « disabled » ou « none » le coupent.
+  discordMemberIntent: !/^(off|disabled|none)$/i.test(
+    String(process.env.DISCORD_MEMBER_INTENT || '').trim(),
+  ),
   discordRedirectUri:
     process.env.DISCORD_REDIRECT_URI || `${publicUrl}/api/auth/discord/callback`,
   adminDiscord: process.env.ADMIN_DISCORD || process.env.ADMIN_DISCORD_ID || '',
@@ -171,5 +176,5 @@ export const config = {
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.23.0',
+  version: '1.25.0',
 };

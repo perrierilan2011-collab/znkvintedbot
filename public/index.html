@@ -9,18 +9,18 @@
       content="ZNK COP — your Vinted searches. Get every new listing on Discord."
     />
     <title>ZNK COP — Vinted search</title>
-    <link rel="icon" href="/favicon.ico?v=1.23.0" sizes="any" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=1.23.0" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=1.23.0" />
+    <link rel="icon" href="/favicon.ico?v=1.25.0" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=1.25.0" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=1.25.0" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=1.23.0" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=1.25.0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="preconnect" href="https://images1.vinted.net" crossorigin />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ZNK COP" />
-    <script src="/js/theme-init.js?v=1.23.0"></script>
-    <link rel="stylesheet" href="/styles.css?v=1.23.0" />
+    <script src="/js/theme-init.js?v=1.25.0"></script>
+    <link rel="stylesheet" href="/styles.css?v=1.25.0" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Aller au contenu</a>
@@ -335,7 +335,7 @@
             </button>
           </div>
           <div class="sidebar-version">
-            <span>ZNK COP <span id="app-version">v1.23.0</span></span>
+            <span>ZNK COP <span id="app-version">v1.25.0</span></span>
             <span class="sidebar-version-links">
               <button class="footer-link" type="button" data-action="open-cookie-settings">Cookies</button>
               <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
@@ -472,6 +472,17 @@
                 <svg class="icon"><use href="#i-plus"></use></svg>
                 Ajouter un autre lien
               </button>
+              <div class="link-tools">
+                <button type="button" class="text-button link-tool" data-action="export-monitor-links" id="export-monitor-links">
+                  <svg class="icon"><use href="#i-download"></use></svg>
+                  <span>Télécharger les liens</span>
+                </button>
+                <button type="button" class="text-button link-tool" data-action="import-monitor-links" id="import-monitor-links">
+                  <svg class="icon"><use href="#i-upload"></use></svg>
+                  <span>Importer des liens</span>
+                </button>
+              </div>
+              <p class="field-hint link-tools-hint">Fichier texte, un lien par ligne.</p>
               <div class="url-feedback" id="url-feedback">
                 <span class="feedback-dot"></span>
                 <span>Recherche, dressing ou marque Vinted</span>
@@ -528,15 +539,12 @@
               </p>
             </div>
 
-            <div class="form-field public-monitor-field" id="monitor-public-field" hidden>
-              <label class="switch public-monitor-switch">
-                <input type="checkbox" id="monitor-public" />
-                <span class="switch-track"><span></span></span>
-                <span class="switch-label">Recherche publique</span>
-              </label>
-              <p class="field-hint">
-                Visible par tous les membres connectés. Seuls l'administrateur et le propriétaire peuvent la modifier, la mettre en pause ou la supprimer.
-              </p>
+            <div class="public-monitor-banner" id="monitor-public-banner" hidden>
+              <span class="public-monitor-banner-icon"><svg class="icon"><use href="#i-eye"></use></svg></span>
+              <div>
+                <strong>Recherche publique</strong>
+                <p>Cette recherche est publiée dans la section Publiques et visible par tous les membres.</p>
+              </div>
             </div>
 
             <div class="form-section">
@@ -865,7 +873,8 @@
     </dialog>
 
     <input type="file" id="import-monitors-file" accept="application/json,.json" aria-label="Importer" hidden />
+    <input type="file" id="import-monitor-links-file" accept=".txt,text/plain" aria-label="Importer des liens" hidden />
 
-    <script type="module" src="/app.js?v=1.23.0"></script>
+    <script type="module" src="/app.js?v=1.25.0"></script>
   </body>
 </html>

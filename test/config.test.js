@@ -9,6 +9,8 @@ async function loadConfig(env = {}) {
   process.env.PUBLIC_URL = env.publicUrl || '';
   process.env.RAILWAY_PUBLIC_DOMAIN = env.railwayDomain || '';
   process.env.RAILWAY_ENVIRONMENT = env.railwayEnvironment || '';
+  process.env.DISCORD_MEMBER_INTENT = env.memberIntent ?? '';
+  process.env.DISCORD_VIP_SYNC_SECONDS = env.vipSyncSeconds ?? '';
   const { config } = await import(`../src/config.js?case=${caseId++}`);
   return config;
 }
@@ -49,4 +51,17 @@ test('a custom public URL is kept on Railway', async () => {
 test('localhost stays available for local development', async () => {
   const config = await loadConfig({ publicUrl: 'http://localhost:3000' });
   assert.equal(config.publicUrl, 'http://localhost:3000');
+});
+
+test('instant VIP updates request the Server Members intent by default', async () => {
+  const config = await loadConfig({});
+  assert.equal(config.discordMemberIntent, true);
+  assert.equal(config.discordVipSyncSeconds, 60);
+
+  // Une ancienne valeur « false » copiée de .env.example ne coupe plus l'instantané.
+  const legacy = await loadConfig({ memberIntent: 'false' });
+  assert.equal(legacy.discordMemberIntent, true);
+
+  const disabled = await loadConfig({ memberIntent: 'off' });
+  assert.equal(disabled.discordMemberIntent, false);
 });

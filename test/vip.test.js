@@ -6,6 +6,7 @@ import path from 'node:path';
 import { closeDatabase, db, initDatabase } from '../src/db.js';
 import { config } from '../src/config.js';
 import { vipSourceFor } from '../src/auth.js';
+import { handleVipMemberUpdate } from '../src/discord.js';
 
 const { vipSync } = await import('../src/vip.js');
 
@@ -233,6 +234,34 @@ test('bot guild and role listings come from Discord and exclude @everyone', asyn
       vipSync.botInviteUrl('123456789012345678'),
       /client_id=123456789012345678&permissions=84992&scope=bot%20applications\.commands$/,
     );
+  });
+});
+
+test('guildMemberUpdate applies VIP immediately when the Discord role changes', async () => {
+  await withTempDatabase(async () => {
+    config.discordToken = 'bot-token';
+    config.discordGuildId = '999999999999999999';
+    config.discordVipRoles = ['123456789012345678'];
+    const userId = '100000000000000001';
+    db.upsertUser({ id: userId, username: 'alice' });
+    const guild = { id: '999999999999999999', roles: { cache: new Map(), fetch: async () => {} } };
+    const member = (roleIds) => ({
+      id: userId,
+      guild,
+      roles: { cache: new Map(roleIds.map((id) => [id, {}])) },
+    });
+    const changes = [];
+    vipSync.setChangeHandler((user, granted) => changes.push([user.username, granted]));
+
+    await handleVipMemberUpdate(member([]), member(['123456789012345678']));
+    assert.equal(db.getUser(userId).is_vip, 1);
+    assert.equal(vipSourceFor(db.getUser(userId)), 'discord');
+    assert.deepEqual(changes, [['alice', true]]);
+
+    await handleVipMemberUpdate(member(['123456789012345678']), member([]));
+    assert.equal(db.getUser(userId).is_vip, 0);
+    assert.equal(vipSourceFor(db.getUser(userId)), null);
+    assert.deepEqual(changes, [['alice', true], ['alice', false]]);
   });
 });
 

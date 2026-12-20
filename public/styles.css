@@ -7321,6 +7321,26 @@ dialog#cookie-dialog {
   margin-top: 8px;
 }
 
+.link-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 8px;
+}
+
+.link-tool {
+  color: var(--muted);
+}
+
+.link-tool:hover {
+  color: var(--accent-text);
+}
+
+.link-tools-hint {
+  margin-top: 4px;
+}
+
 .url-feedback {
   display: flex;
   align-items: center;
@@ -7482,6 +7502,44 @@ dialog#cookie-dialog {
   color: var(--text-soft);
   font-family: var(--mono);
   font-size: 11.5px;
+}
+
+.public-monitor-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 11px;
+  border-left: 2px solid var(--blue);
+  background: var(--blue-soft);
+}
+
+.public-monitor-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--blue);
+  color: var(--blue);
+  flex-shrink: 0;
+}
+
+.public-monitor-banner-icon .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.public-monitor-banner strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.public-monitor-banner p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .discord-preview {

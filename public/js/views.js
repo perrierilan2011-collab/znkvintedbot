@@ -1012,7 +1012,7 @@ function monitorCard(monitor) {
 }
 
 export function renderMonitorsPage() {
-  const monitors = state.overview?.monitors || [];
+  const monitors = (state.overview?.monitors || []).filter((monitor) => !monitor.isPublic);
   const active = monitors.filter((monitor) => monitor.enabled).length;
   const paused = monitors.filter((monitor) => !monitor.enabled).length;
   const errors = monitors.filter((monitor) => monitor.status === 'error').length;
@@ -1116,7 +1116,7 @@ export function renderPublicPage() {
   const adminActions = isAdmin
     ? `<div class="page-actions">
         <button class="btn btn-ghost" type="button" data-action="open-admin">${ICON('sliders')}<span>${t('Gérer les publications')}</span></button>
-        <button class="btn btn-primary" type="button" data-action="add-public-monitor">${ICON('plus')}<span>${t('Publier une recherche')}</span></button>
+        <button class="btn btn-primary public-create-btn" type="button" data-action="add-public-monitor">${ICON('plus')}<span>${t('Nouvelle recherche publique')}</span></button>
       </div>`
     : '';
 
@@ -1126,6 +1126,7 @@ export function renderPublicPage() {
         ${pageEyebrow('05', esc(t('Catalogue partagé')))}
         <h1>Recherches publiques, <em>ouvertes à tous.</em></h1>
         <p>${t('Les recherches publiées par l’administrateur sont visibles par tous. Cliquez sur une recherche pour voir ses annonces, sur + pour l’ajouter à vos recherches, puis sur le cœur pour modifier votre copie.')}</p>
+        ${isAdmin ? `<p class="page-share-hint">${ICON('eye')}<span>${esc(t('Créez une recherche publique directement ici : elle sera visible par tous les membres.'))}</span></p>` : ''}
       </div>
       ${adminActions}
     </div>
@@ -1145,9 +1146,11 @@ export function renderPublicPage() {
             ${emptyState({
               icon: 'eye',
               title: t('Aucune recherche publique pour le moment.'),
-              copy: t('L’administrateur peut publier une recherche depuis le panel admin. Elle apparaîtra ici pour tous les membres.'),
+              copy: isAdmin
+                ? t('Créez une recherche publique directement depuis cette page. Elle apparaîtra ici pour tous les membres.')
+                : t('Les recherches publiées par l’administrateur apparaîtront ici pour tous les membres.'),
               action: isAdmin
-                ? `<button class="btn btn-primary" type="button" data-action="add-public-monitor">${ICON('plus')}<span>${t('Publier une recherche')}</span></button>`
+                ? `<button class="btn btn-primary public-create-btn" type="button" data-action="add-public-monitor">${ICON('plus')}<span>${t('Nouvelle recherche publique')}</span></button>`
                 : '',
             })}
           </section>`
@@ -1601,6 +1604,7 @@ function adminVipPanelBody() {
   const syncMinutes = Math.max(1, Math.round((Number(describe.syncSeconds) || 300) / 60));
   const hasToken = vip.loaded ? Boolean(vip.configured) : Boolean(describe.hasToken);
   const memberIntent = Boolean(vip.memberIntent ?? describe.memberIntent);
+  const memberIntentBlocked = Boolean(vip.memberIntentBlocked ?? describe.memberIntentBlocked);
   const syncActive = Boolean(vip.roleId && hasToken && vip.selectedGuildId);
 
   const guildBlock = guilds.length
@@ -1751,8 +1755,15 @@ function adminVipPanelBody() {
         <p class="field-hint">${esc(
           memberIntent
             ? t('Mise à jour instantanée active : le VIP est accordé ou retiré dès que le rôle change.')
-            : `${t('Vérification à chaque connexion et toutes les')} ${syncMinutes} min. ${t('Activez DISCORD_MEMBER_INTENT pour une mise à jour instantanée.')}`,
+            : memberIntentBlocked
+              ? `${t('Mise à jour instantanée inactive : activez « Server Members Intent » dans le portail développeur Discord (Applications → Bot → Privileged Gateway Intents), puis reconnectez le bot.')} ${t('Vérification à chaque connexion et toutes les')} ${syncMinutes} min.`
+              : `${t('Vérification à chaque connexion et toutes les')} ${syncMinutes} min. ${t('Activez DISCORD_MEMBER_INTENT pour une mise à jour instantanée.')}`,
         )}</p>
+        ${
+          memberIntentBlocked && !memberIntent
+            ? `<button class="btn btn-quiet btn-sm" type="button" data-action="vip-retry-intent">${ICON('refresh')}<span>${esc(t('Réessayer l’instantané'))}</span></button>`
+            : ''
+        }
         <p class="field-hint">${esc(t('Les VIP manuels restent VIP même sans le rôle. Retirer le rôle ne retire que le VIP Discord.'))}</p>
       </div>
     </div>

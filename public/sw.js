@@ -1,4 +1,4 @@
-const VERSION = '1.23.0';
+const VERSION = '1.25.0';
 const CACHE = `znk-cop-${VERSION}`;
 const SHELL = [
   '/',
@@ -10,6 +10,7 @@ const SHELL = [
   '/js/core.js',
   '/js/views.js',
   '/js/i18n.js',
+  '/js/link-transfer.js',
   '/js/live-refresh.js',
   '/js/notification-prefs.js',
   '/js/notification-center.js',

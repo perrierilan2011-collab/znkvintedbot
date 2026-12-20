@@ -39,6 +39,7 @@ import {
   toast,
 } from './js/core.js';
 import { initI18n } from './js/i18n.js';
+import { linksToText, parseLinksText } from './js/link-transfer.js';
 import { IMAGE_RETRY_LIMIT, listingsSignature, retryDelay, writeListingView } from './js/live-refresh.js';
 import {
   DEFAULT_NOTIFICATION_PREFS,
@@ -1393,6 +1394,9 @@ function bindStaticEvents() {
     if (event.target.id === 'import-monitors-file') {
       void importMonitorsFile(event.target);
     }
+    if (event.target.id === 'import-monitor-links-file') {
+      void importMonitorLinksFile(event.target);
+    }
     if (event.target.id === 'listing-monitor-filter') {
       state.listingFilters.monitor = event.target.value;
       renderRoute();
@@ -1621,6 +1625,7 @@ function bindStaticEvents() {
 
   monitorDialog?.addEventListener('close', () => {
     state.editingMonitor = null;
+    state.publicMode = false;
     state.clearWebhook = false;
     setFormError('');
   });
@@ -1732,6 +1737,9 @@ async function handleAction(action, element) {
     case 'vip-refresh-guilds':
       await refreshAdminVip(element);
       break;
+    case 'vip-retry-intent':
+      await retryVipMemberIntent(element);
+      break;
     case 'vip-select-guild':
       await selectVipGuild(element.dataset.guildId, element);
       break;
@@ -1774,6 +1782,12 @@ async function handleAction(action, element) {
       break;
     case 'remove-monitor-link':
       removeMonitorLink(element.closest('.link-input-row'));
+      break;
+    case 'export-monitor-links':
+      exportMonitorLinks(element);
+      break;
+    case 'import-monitor-links':
+      $('#import-monitor-links-file')?.click();
       break;
     case 'toggle-vip':
       await toggleVip(element);
@@ -2301,6 +2315,116 @@ function removeMonitorLink(row) {
   updateUrlFeedback();
 }
 
+function monitorLinkFileName() {
+  const date = new Date().toISOString().slice(0, 10);
+  const name = state.editingMonitor?.name || $('#monitor-name')?.value?.trim() || 'recherche';
+  const slug = String(name)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return `znk-cop-liens-${slug || 'recherche'}-${date}.txt`;
+}
+
+function exportMonitorLinks(button) {
+  const values = getMonitorLinkValues().filter(Boolean);
+  if (!values.length) {
+    toast({ type: 'info', title: t('Aucun lien à télécharger.') });
+    return;
+  }
+  const content = linksToText(values);
+  const filename = monitorLinkFileName();
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast({
+    type: 'success',
+    title: t('Liens téléchargés'),
+    message: `${values.length} ${t(values.length === 1 ? 'lien' : 'liens')} · ${filename}`,
+  });
+  if (button) flashButtonState(button, 'success', { duration: 1200 });
+}
+
+async function importMonitorLinksFile(input) {
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  if (file.size > 256 * 1024) {
+    toast({
+      type: 'error',
+      title: t('Import de liens impossible'),
+      message: t('Fichier trop volumineux (256 Ko maximum).'),
+    });
+    return;
+  }
+  let text = '';
+  try {
+    text = await file.text();
+  } catch {
+    toast({ type: 'error', title: t('Import de liens impossible'), message: t('Lecture du fichier impossible.') });
+    return;
+  }
+  const lines = parseLinksText(text);
+  if (!lines.length) {
+    toast({
+      type: 'error',
+      title: t('Import de liens impossible'),
+      message: t('Aucun lien trouvé dans le fichier.'),
+    });
+    return;
+  }
+  const valid = [];
+  const seen = new Set();
+  let invalid = 0;
+  for (const line of lines) {
+    if (!analyzeVintedUrl(line).valid) {
+      invalid += 1;
+      continue;
+    }
+    const key = line.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    valid.push(line);
+  }
+  if (!valid.length) {
+    toast({
+      type: 'error',
+      title: t('Import de liens impossible'),
+      message: t('Aucun lien Vinted valide dans le fichier.'),
+    });
+    return;
+  }
+  const maxLinks = maxMonitorLinksForForm();
+  const existingLinks = state.editingMonitor?.links?.length || 0;
+  if (valid.length > maxLinks && !(state.editingMonitor && valid.length <= existingLinks)) {
+    toast({
+      type: 'error',
+      title: t('Limite de liens atteinte'),
+      message:
+        getLanguage() === 'en'
+          ? `Your plan allows ${maxLinks} link${maxLinks > 1 ? 's' : ''} per search.`
+          : `Votre niveau autorise ${maxLinks} lien${maxLinks > 1 ? 's' : ''} par recherche.`,
+    });
+    return;
+  }
+  setMonitorLinks(valid);
+  state.autoName = '';
+  setFormError('');
+  updateUrlFeedback();
+  const parts = [`${valid.length} ${t(valid.length === 1 ? 'lien importé' : 'liens importés')}`];
+  if (invalid) parts.push(`${invalid} ${t(invalid === 1 ? 'lien ignoré' : 'liens ignorés')}`);
+  toast({ type: 'success', title: t('Liens importés'), message: parts.join(' · '), duration: 5500 });
+  $$('#monitor-links .monitor-link-input')[0]?.focus();
+}
+
 function allowedIntervalFor(monitor = null) {
   if (monitor?.intervalSeconds) return monitor.intervalSeconds;
   const access = state.access?.intervals || {};
@@ -2368,7 +2492,8 @@ function allowedAgeFor(monitor = null) {
 }
 
 function openMonitorDialog(monitor = null, { publish = false } = {}) {
-  if (!monitor) {
+  const publicMode = Boolean(!monitor && publish);
+  if (!monitor && !publicMode) {
     const maxMonitors = Number(state.access?.limits?.maxMonitors);
     const used = state.overview?.monitors?.length || 0;
     if (Number.isFinite(maxMonitors) && maxMonitors > 0 && used >= maxMonitors) {
@@ -2385,18 +2510,33 @@ function openMonitorDialog(monitor = null, { publish = false } = {}) {
   }
   document.getElementById('public-dialog')?.close();
   state.editingMonitor = monitor || null;
+  state.publicMode = publicMode;
   state.clearWebhook = false;
   state.webhookWasConfigured = Boolean(monitor?.webhookConfigured);
   state.sourceIsDiscord = Boolean(monitor?.discordConfigured);
   state.autoName = '';
   monitorForm.reset();
   setFormError('');
-  monitorForm.querySelector('.modal-head h2').textContent = monitor ? 'Modifier la recherche' : 'Ajouter une recherche';
-  $('#monitor-dialog-eyebrow').textContent = monitor ? 'Réglages de la recherche' : 'Nouvelle recherche';
-  $('#monitor-dialog-subtitle').textContent = monitor
-    ? 'Ajustez la fréquence, les notifications ou les filtres de cette recherche.'
-    : "Collez un lien Vinted. ZNK COP s'occupe du reste.";
-  $('#monitor-submit-label').textContent = monitor ? 'Enregistrer les modifications' : 'Lancer la recherche';
+  monitorForm.querySelector('.modal-head h2').textContent = publicMode
+    ? 'Nouvelle recherche publique'
+    : monitor
+      ? 'Modifier la recherche'
+      : 'Ajouter une recherche';
+  $('#monitor-dialog-eyebrow').textContent = publicMode
+    ? 'Recherche publique'
+    : monitor
+      ? 'Réglages de la recherche'
+      : 'Nouvelle recherche';
+  $('#monitor-dialog-subtitle').textContent = publicMode
+    ? 'Créez une recherche publiée directement dans la section Publiques.'
+    : monitor
+      ? 'Ajustez la fréquence, les notifications ou les filtres de cette recherche.'
+      : "Collez un lien Vinted. ZNK COP s'occupe du reste.";
+  $('#monitor-submit-label').textContent = publicMode
+    ? 'Publier la recherche'
+    : monitor
+      ? 'Enregistrer les modifications'
+      : 'Lancer la recherche';
   $('#monitor-id').value = monitor?.id || '';
   setMonitorLinks(monitor?.links?.length ? monitor.links.map((link) => link.url) : [monitor?.url || '']);
   $('#monitor-name').value = monitor?.name || '';
@@ -2439,11 +2579,8 @@ function openMonitorDialog(monitor = null, { publish = false } = {}) {
       option.disabled = Boolean(key) && state.access?.ages?.[option.value] === false;
     });
   }
-  const isAdmin = Boolean(state.auth.user?.isAdmin || state.access?.isAdmin);
-  const publicField = $('#monitor-public-field');
-  if (publicField) publicField.hidden = !isAdmin;
-  const publicInput = $('#monitor-public');
-  if (publicInput) publicInput.checked = Boolean(monitor?.isPublic || (!monitor && publish));
+  const publicBanner = $('#monitor-public-banner');
+  if (publicBanner) publicBanner.hidden = !(publicMode || monitor?.isPublic);
   const filtersAllowed = state.access?.filters !== false;
   $$('#filters-details input').forEach((input) => {
     input.disabled = !filtersAllowed;
@@ -2690,6 +2827,7 @@ async function submitMonitor(event) {
   setFormError('');
   const submit = $('#monitor-submit');
   const editing = state.editingMonitor;
+  const publicMode = Boolean(state.publicMode && !editing);
   const urls = [...new Set(getMonitorLinkValues().filter(Boolean))];
   const name = $('#monitor-name').value.trim();
   const webhook = $('#monitor-webhook').value.trim();
@@ -2796,8 +2934,7 @@ async function submitMonitor(event) {
     notify,
     filters: { include, exclude, excludedTypes, minPrice, maxPrice },
   };
-  const publicInput = $('#monitor-public');
-  if (publicInput && !publicInput.closest('[hidden]')) payload.isPublic = publicInput.checked;
+  if (publicMode) payload.isPublic = true;
   if (webhook) payload.webhookUrl = webhook;
   if (editing && state.clearWebhook) payload.webhookUrl = '';
 
@@ -2811,19 +2948,19 @@ async function submitMonitor(event) {
       const countBefore = state.overview?.stats?.totalMonitors || 0;
       toast({
         type: 'success',
-        title: 'Recherche créée',
-        message: 'Analyse initiale lancée. Les prochaines annonces déclencheront vos notifications.',
+        title: publicMode ? t('Recherche publique publiée') : 'Recherche créée',
+        message: publicMode
+          ? t('Elle est maintenant visible dans la section Publiques.')
+          : 'Analyse initiale lancée. Les prochaines annonces déclencheront vos notifications.',
       });
-      if (countBefore === 0 && state.route !== '/publiques') navigate('/recherches');
+      if (!publicMode && countBefore === 0 && state.route !== '/publiques') navigate('/recherches');
       else updateChrome();
       void data;
     }
     monitorDialog.close();
     await loadOverviewData();
-    if (state.route !== '/annonces') renderRoute();
-    else {
-      renderRoute();
-    }
+    if (publicMode && state.route !== '/publiques') navigate('/publiques');
+    else renderRoute();
     if (state.route === '/notifications') void loadDeliveries({ skeleton: false, silent: true });
   } catch (error) {
     if (error.code !== 'AUTH_REQUIRED') setFormError(error.message);
@@ -2895,10 +3032,15 @@ async function loadAdminVipConfig({ silent = false } = {}) {
     vip.guilds = Array.isArray(data.guilds) ? data.guilds : [];
     vip.error = data.error || '';
     vip.memberIntent = Boolean(data.memberIntent);
+    vip.memberIntentBlocked = Boolean(data.memberIntentBlocked);
     vip.selectedGuildId = data.selectedGuildId || '';
     vip.roleId = data.roleId || '';
     if (state.admin?.vipSync) {
-      state.admin.vipSync = { ...state.admin.vipSync, memberIntent: vip.memberIntent };
+      state.admin.vipSync = {
+        ...state.admin.vipSync,
+        memberIntent: vip.memberIntent,
+        memberIntentBlocked: vip.memberIntentBlocked,
+      };
     }
     if (previousGuild !== vip.selectedGuildId) {
       vip.roles = [];
@@ -2964,6 +3106,49 @@ async function refreshAdminVip() {
         ? `${formatNumber(count)} ${t(count > 1 ? 'serveurs avec le bot' : 'serveur avec le bot')}`
         : t('Invitez le bot sur un serveur pour commencer.'),
     });
+  }
+}
+
+async function retryVipMemberIntent(button) {
+  if (!button || button.disabled) return;
+  setFormLoading(button, true, t('Reconnexion…'));
+  let succeeded = false;
+  try {
+    const data = await api('/api/admin/discord/member-intent/retry', { method: 'POST' });
+    const vip = state.adminVip;
+    vip.memberIntent = Boolean(data.active);
+    vip.memberIntentBlocked = Boolean(data.blocked);
+    vip.ready = Boolean(data.ready);
+    if (state.admin?.vipSync) {
+      state.admin.vipSync = {
+        ...state.admin.vipSync,
+        memberIntent: vip.memberIntent,
+        memberIntentBlocked: vip.memberIntentBlocked,
+      };
+    }
+    setFormLoading(button, false);
+    succeeded = true;
+    if (state.route === '/admin') renderAdminVipPanel();
+    if (data.active) {
+      toast({
+        type: 'success',
+        title: t('Mise à jour instantanée activée'),
+        message: t('Le VIP est accordé ou retiré dès que le rôle Discord change.'),
+      });
+      await loadAdminVipConfig({ silent: true });
+    } else {
+      toast({
+        type: 'error',
+        title: t('Mise à jour instantanée indisponible'),
+        message: t('Activez « Server Members Intent » dans le portail développeur Discord, puis réessayez.'),
+      });
+    }
+  } catch (error) {
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Reconnexion impossible'), message: error.message });
+    }
+  } finally {
+    if (!succeeded) setFormLoading(button, false);
   }
 }
 

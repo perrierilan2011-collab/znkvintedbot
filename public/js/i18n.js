@@ -379,6 +379,36 @@ const FR_TO_EN = {
     'Click a search to see its listings.',
   'Voir les annonces': 'View listings',
   Détails: 'Details',
+  'Nouvelle recherche publique': 'New public search',
+  'Créez une recherche publiée directement dans la section Publiques.':
+    'Create a search published straight to the Public section.',
+  'Publier la recherche': 'Publish search',
+  'Recherche publique publiée': 'Public search published',
+  'Elle est maintenant visible dans la section Publiques.':
+    'It is now visible in the Public section.',
+  'Cette recherche est publiée dans la section Publiques et visible par tous les membres.':
+    'This search is published in the Public section and visible to every member.',
+  'Créez une recherche publique directement ici : elle sera visible par tous les membres.':
+    'Create a public search right here: it will be visible to every member.',
+  'Créez une recherche publique directement depuis cette page. Elle apparaîtra ici pour tous les membres.':
+    'Create a public search directly from this page. It will appear here for every member.',
+  'Les recherches publiées par l’administrateur apparaîtront ici pour tous les membres.':
+    'Searches published by the administrator will appear here for every member.',
+  'Télécharger les liens': 'Download links',
+  'Importer des liens': 'Import links',
+  'Fichier texte, un lien par ligne.': 'Text file, one link per line.',
+  'Aucun lien à télécharger.': 'No links to download.',
+  'Liens téléchargés': 'Links downloaded',
+  'Liens importés': 'Links imported',
+  'Import de liens impossible': 'Could not import links',
+  'Lecture du fichier impossible.': 'Could not read the file.',
+  'Aucun lien trouvé dans le fichier.': 'No links found in the file.',
+  'Aucun lien Vinted valide dans le fichier.': 'No valid Vinted link in the file.',
+  lien: 'link',
+  'lien importé': 'link imported',
+  'liens importés': 'links imported',
+  'lien ignoré': 'link skipped',
+  'liens ignorés': 'links skipped',
   'Aucune recherche publique pour le moment.': 'No public search yet.',
   'L’administrateur peut publier une recherche depuis le panel admin. Elle apparaîtra ici pour tous les membres.':
     'The administrator can publish a search from the admin panel. It will appear here for every member.',
@@ -1367,6 +1397,17 @@ const FR_TO_EN = {
     'Choose a server and a VIP role to enable syncing.',
   'Mise à jour instantanée active : le VIP est accordé ou retiré dès que le rôle change.':
     'Instant updates are on: VIP is granted or removed as soon as the role changes.',
+  'Mise à jour instantanée inactive : activez « Server Members Intent » dans le portail développeur Discord (Applications → Bot → Privileged Gateway Intents), puis reconnectez le bot.':
+    'Instant updates are off: enable “Server Members Intent” in the Discord Developer Portal (Applications → Bot → Privileged Gateway Intents), then reconnect the bot.',
+  'Réessayer l’instantané': 'Retry instant updates',
+  'Mise à jour instantanée activée': 'Instant updates enabled',
+  'Le VIP est accordé ou retiré dès que le rôle Discord change.':
+    'VIP is granted or removed as soon as the Discord role changes.',
+  'Mise à jour instantanée indisponible': 'Instant updates unavailable',
+  'Activez « Server Members Intent » dans le portail développeur Discord, puis réessayez.':
+    'Enable “Server Members Intent” in the Discord Developer Portal, then try again.',
+  'Reconnexion…': 'Reconnecting…',
+  'Reconnexion impossible': 'Reconnection failed',
   'Vérification à chaque connexion et toutes les': 'Checked on every sign-in and every',
   'Activez DISCORD_MEMBER_INTENT pour une mise à jour instantanée.':
     'Enable DISCORD_MEMBER_INTENT for instant updates.',

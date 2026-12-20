@@ -14,6 +14,16 @@ test('the interface defaults to English', () => {
   assert.equal(t('Publiques'), 'Public');
   assert.equal(t('Ajouter à mes recherches'), 'Add to my searches');
   assert.equal(t('Aucune recherche publique pour le moment.'), 'No public search yet.');
+  assert.equal(t('Nouvelle recherche publique'), 'New public search');
+  assert.equal(t('Recherche publique publiée'), 'Public search published');
+  assert.equal(t('Télécharger les liens'), 'Download links');
+  assert.equal(t('Importer des liens'), 'Import links');
+  assert.equal(t('Fichier texte, un lien par ligne.'), 'Text file, one link per line.');
+  assert.equal(t('Aucun lien trouvé dans le fichier.'), 'No links found in the file.');
+  assert.equal(t('Aucun lien Vinted valide dans le fichier.'), 'No valid Vinted link in the file.');
+  assert.equal(t('Liens importés'), 'Links imported');
+  assert.equal(t('lien importé'), 'link imported');
+  assert.equal(t('liens ignorés'), 'links skipped');
   assert.equal(t('Importer'), 'Import');
   assert.equal(t('Exporter'), 'Export');
   assert.equal(t('Recherches importées'), 'Searches imported');
@@ -35,6 +45,17 @@ test('the interface defaults to English', () => {
   assert.equal(t('Favori ajouté'), 'Added to favourites');
   assert.equal(t('Favori retiré'), 'Removed from favourites');
   assert.equal(t('Aucun favori pour le moment.'), 'No favourites yet.');
+  assert.equal(t('Mise à jour instantanée active : le VIP est accordé ou retiré dès que le rôle change.'),
+    'Instant updates are on: VIP is granted or removed as soon as the role changes.');
+  assert.equal(
+    t('Mise à jour instantanée inactive : activez « Server Members Intent » dans le portail développeur Discord (Applications → Bot → Privileged Gateway Intents), puis reconnectez le bot.'),
+    'Instant updates are off: enable “Server Members Intent” in the Discord Developer Portal (Applications → Bot → Privileged Gateway Intents), then reconnect the bot.',
+  );
+  assert.equal(t('Réessayer l’instantané'), 'Retry instant updates');
+  assert.equal(t('Mise à jour instantanée activée'), 'Instant updates enabled');
+  assert.equal(t('Mise à jour instantanée indisponible'), 'Instant updates unavailable');
+  assert.equal(t('Reconnexion…'), 'Reconnecting…');
+  assert.equal(t('Reconnexion impossible'), 'Reconnection failed');
   assert.equal(t('Quotas par grade'), 'Plan quotas');
   assert.equal(t('URLs / recherche'), 'URLs / search');
   assert.equal(t('Enregistrer les quotas'), 'Save quotas');

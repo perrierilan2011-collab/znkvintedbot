@@ -75,7 +75,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.23.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.25.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -88,6 +88,7 @@ export const state = {
   route: '/',
   selectedInterval: 5,
   editingMonitor: null,
+  publicMode: false,
   clearWebhook: false,
   webhookWasConfigured: false,
   sourceIsDiscord: false,
@@ -161,6 +162,7 @@ export const state = {
     rolesRequest: 0,
     roleId: '',
     memberIntent: false,
+    memberIntentBlocked: false,
     roleSearch: '',
     savingGuild: false,
     savingRole: false,
