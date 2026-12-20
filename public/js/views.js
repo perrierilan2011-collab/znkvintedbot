@@ -796,7 +796,7 @@ export function renderFavoritesPage() {
     <div class="page-head">
       <div>
         ${pageEyebrow('03', esc(t('Favoris')))}
-        <h1><em>${esc(t('Vos favoris.'))}</em></h1>
+        <h1>Vos favoris, <em>au même endroit.</em></h1>
         <p>${esc(t('Toutes les annonces que vous gardez de côté, au même endroit.'))}</p>
       </div>
       <div class="page-actions">
@@ -853,7 +853,7 @@ export function renderListingsPage() {
       <div class="filter-bar">
         <div class="filter-search">
           <span class="input-icon">${ICON('search')}</span>
-          <input id="listing-search" type="search" autocomplete="off" placeholder="Rechercher un titre, une marque, une taille…" value="${esc(filters.search)}" />
+          <input id="listing-search" type="search" autocomplete="off" placeholder="${esc(t('Rechercher un titre, une marque, une taille…'))}" aria-label="${esc(t('Rechercher un titre, une marque, une taille…'))}" value="${esc(filters.search)}" />
         </div>
         <div class="filter-divider"></div>
         <div class="filter-select">
@@ -1124,7 +1124,7 @@ export function renderPublicPage() {
     <div class="page-head">
       <div>
         ${pageEyebrow('05', esc(t('Catalogue partagé')))}
-        <h1><em>${esc(t('Recherches publiques'))}</em></h1>
+        <h1>Recherches publiques, <em>ouvertes à tous.</em></h1>
         <p>${t('Les recherches publiées par l’administrateur sont visibles par tous. Cliquez sur une recherche pour voir ses annonces, sur + pour l’ajouter à vos recherches, puis sur le cœur pour modifier votre copie.')}</p>
       </div>
       ${adminActions}
@@ -1599,7 +1599,7 @@ export function renderAdminPage() {
           </div>
           <div class="admin-search">
             ${ICON('search')}
-            <input id="admin-user-search" type="search" autocomplete="off" placeholder="Rechercher un pseudo ou un ID…" value="${esc(state.adminSearch)}" />
+            <input id="admin-user-search" name="admin-user-search" type="search" autocomplete="off" placeholder="${esc(t('Rechercher un pseudo ou un ID…'))}" aria-label="${esc(t('Rechercher un pseudo ou un ID…'))}" value="${esc(state.adminSearch)}" />
           </div>
         </div>
         <div class="admin-user-list" id="admin-user-list">${state.adminUsers.map(adminUserRow).join('')}</div>
@@ -1902,6 +1902,7 @@ export function renderTemplatePreview(template = {}) {
       .filter((line) => !/^\s*[^·\n]{1,48}\s*·\s*$/.test(line))
       .join('\n')
       .trim();
+  const previewColor = /^#[0-9a-f]{3,8}$/i.test(String(template.color || '')) ? template.color : '#ff994f';
   const content = replace(template.content || '').trim();
   const author = replace(template.author || 'Nouvelle annonce · {recherche}');
   const title = replace(template.title || '{titre}');
@@ -1916,7 +1917,7 @@ export function renderTemplatePreview(template = {}) {
     );
   return `
     ${content ? `<p class="preview-content">${linkify(content)}</p>` : ''}
-    <div class="discord-preview-embed">
+    <div class="discord-preview-embed" style="--preview-color: ${previewColor}">
       <span class="preview-author">${esc(author)}</span>
       <strong>${esc(title)}</strong>
       <p>${linkify(description).replace(/\n/g, '<br />')}</p>

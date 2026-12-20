@@ -1,3 +1,5 @@
+import { hasConsent } from './consent.js';
+
 export const NOTIFICATION_SOUND_STYLES = Object.freeze([
   'chime',
   'ping',
@@ -179,9 +181,15 @@ export function notificationMatchesItem(prefs, item) {
 
 const STORAGE_KEY = 'znk-notification-prefs';
 
+function storageAllowed(storage) {
+  if (!storage) return false;
+  return hasConsent('preferences');
+}
+
 export function readLocalPrefs(storage = globalThis.localStorage) {
   try {
-    const raw = storage?.getItem(STORAGE_KEY);
+    if (!storageAllowed(storage)) return normalizeNotificationPrefs({});
+    const raw = storage.getItem(STORAGE_KEY);
     return normalizeNotificationPrefs(raw ? JSON.parse(raw) : {});
   } catch {
     return normalizeNotificationPrefs({});
@@ -190,7 +198,8 @@ export function readLocalPrefs(storage = globalThis.localStorage) {
 
 export function writeLocalPrefs(preferences, storage = globalThis.localStorage) {
   try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(normalizeNotificationPrefs(preferences)));
+    if (!storageAllowed(storage)) return false;
+    storage.setItem(STORAGE_KEY, JSON.stringify(normalizeNotificationPrefs(preferences)));
     return true;
   } catch {
     return false;

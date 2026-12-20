@@ -1,7 +1,7 @@
 export const CONSENT_STORAGE_KEY = 'znk-cookie-consent';
 
 export const OPTIONAL_STORAGE_KEYS = Object.freeze({
-  preferences: ['znk-language', 'znk-theme'],
+  preferences: ['znk-language', 'znk-theme', 'znk-notification-prefs'],
   comfort: ['znk-listing-view'],
 });
 

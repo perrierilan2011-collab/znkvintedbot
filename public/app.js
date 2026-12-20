@@ -818,6 +818,10 @@ function saveNotificationPreferences(patch, { render = false } = {}) {
   if (render && state.route === '/application') renderRoute();
 }
 
+document.addEventListener('znk:consent', (event) => {
+  if (event.detail?.preferences) writeLocalPrefs(state.notificationPrefs);
+});
+
 function preferenceValue(element) {
   const key = element.dataset.pref;
   if (element.type === 'checkbox') return element.checked;
@@ -1250,6 +1254,7 @@ function markImageFailed(image) {
   image.dataset.failed = '1';
   const media = image.closest('.listing-media');
   if (media) {
+    media.classList.remove('is-image-loaded');
     media.classList.add('is-image-failed');
     image.style.opacity = '0';
   } else {
@@ -1263,7 +1268,11 @@ function markImageLoaded(image) {
   image.dataset.retrying = '0';
   image.style.opacity = '';
   image.style.visibility = '';
-  image.closest('.listing-media')?.classList.remove('is-image-failed');
+  const media = image.closest('.listing-media');
+  if (media) {
+    media.classList.remove('is-image-failed');
+    media.classList.add('is-image-loaded');
+  }
   clearImageRetry(image);
 }
 

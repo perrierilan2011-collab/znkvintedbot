@@ -231,6 +231,8 @@ const FR_TO_EN = {
   Favoris: 'Favourites',
   Favori: 'Favourite',
   'Vos favoris.': 'Your favourites.',
+  'Vos favoris,': 'Your favourites,',
+  'au même endroit.': 'all in one place.',
   'Toutes les annonces que vous gardez de côté, au même endroit.':
     'Every listing you save, all in one place.',
   'Ajouter aux favoris': 'Add to favourites',
@@ -358,6 +360,8 @@ const FR_TO_EN = {
   'Les liens multiples sont réservés au compte administrateur.':
     'Multiple links are reserved for the administrator account.',
   'Recherches publiques': 'Public searches',
+  'Recherches publiques,': 'Public searches,',
+  'ouvertes à tous.': 'open to everyone.',
   Publiques: 'Public',
   'Catalogue partagé': 'Shared catalogue',
   'Gérer les publications': 'Manage publications',
@@ -1257,8 +1261,8 @@ const FR_TO_EN = {
     'Discord sign-in session and your consent choice. Always on.',
   'Toujours actif': 'Always on',
   Préférences: 'Preferences',
-  "Langue de l'interface (FR / EN) et thème clair ou sombre.":
-    'Interface language (FR / EN) and light or dark theme.',
+  "Langue de l'interface, thème clair ou sombre et préférences d’alertes.":
+    'Interface language, light or dark theme and alert preferences.',
   "Confort d'affichage": 'Display comfort',
   "Mémorise le mode d'affichage des annonces (grille ou flux une par une).":
     'Remembers how listings are shown (grid or one-by-one feed).',
