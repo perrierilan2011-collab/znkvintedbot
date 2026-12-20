@@ -1,4 +1,4 @@
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 const CACHE = `znk-cop-${VERSION}`;
 const SHELL = [
   '/',
@@ -13,7 +13,11 @@ const SHELL = [
   '/js/live-refresh.js',
   '/js/notification-prefs.js',
   '/js/notification-center.js',
-  '/fonts/manrope-latin.woff2',
+  '/fonts/Montserrat-Regular.ttf',
+  '/fonts/Montserrat-Medium.ttf',
+  '/fonts/Montserrat-SemiBold.ttf',
+  '/fonts/Montserrat-Bold.ttf',
+  '/fonts/Montserrat-ExtraBold.ttf',
   '/fonts/jetbrains-mono-latin.woff2',
   '/manifest.webmanifest',
   '/icons/favicon-32.png',
@@ -67,7 +71,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (!/\.(?:js|css|woff2|png|webmanifest)$/.test(url.pathname) && !SHELL.includes(url.pathname)) return;
+  if (!/\.(?:js|css|woff2|ttf|png|webmanifest)$/.test(url.pathname) && !SHELL.includes(url.pathname)) return;
 
   event.respondWith(
     fetch(request)

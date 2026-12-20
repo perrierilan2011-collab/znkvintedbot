@@ -1508,6 +1508,281 @@ function variableChips(variables = []) {
     .join('');
 }
 
+function vipGuildInitial(name) {
+  return (
+    String(name || '?')
+      .replace(/[^\p{L}\p{N}]/gu, '')
+      .slice(0, 2)
+      .toUpperCase() || '?'
+  );
+}
+
+function adminVipHeaderState() {
+  const describe = state.admin?.vipSync || {};
+  const vip = state.adminVip || {};
+  const hasToken = vip.loaded ? Boolean(vip.configured) : Boolean(describe.hasToken);
+  const roleId = vip.loaded ? vip.roleId : describe.roleId;
+  const guildId = vip.loaded
+    ? vip.selectedGuildId
+    : describe.storedGuildId || describe.envGuildId || describe.guildId;
+  if (roleId && hasToken) return { tone: 'pill-green', label: 'ACTIF' };
+  if (roleId && !hasToken) return { tone: 'pill-amber', label: 'TOKEN MANQUANT' };
+  if (guildId && !roleId) return { tone: 'pill-amber', label: 'RÔLE À CHOISIR' };
+  if (!hasToken) return { tone: 'pill-amber', label: 'TOKEN MANQUANT' };
+  return { tone: 'pill-amber', label: 'NON CONFIGURÉ' };
+}
+
+function vipGuildOption(guild, selected, busy) {
+  return `
+    <button class="vip-guild-option${selected ? ' is-selected' : ''}" type="button" data-action="vip-select-guild" data-guild-id="${esc(guild.id)}" aria-pressed="${selected ? 'true' : 'false'}" ${busy ? 'disabled' : ''}>
+      <span class="vip-guild-icon">${
+        guild.iconUrl
+          ? `<img src="${esc(guild.iconUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
+          : `<span aria-hidden="true">${esc(vipGuildInitial(guild.name))}</span>`
+      }</span>
+      <span class="vip-guild-copy">
+        <strong data-i18n-skip>${esc(guild.name)}</strong>
+        <span>${
+          guild.memberCount
+            ? `${formatNumber(guild.memberCount)} ${esc(t('membres'))}`
+            : esc(t('Serveur Discord'))
+        }</span>
+      </span>
+      <span class="vip-option-check">${ICON('check')}</span>
+    </button>
+  `;
+}
+
+function vipRoleOption(role, selected, busy) {
+  const dotStyle = role.colorHex ? ` style="--role-color:${esc(role.colorHex)}"` : '';
+  const meta = role.managed ? t('Rôle géré par Discord') : t('Rôle du serveur');
+  return `
+    <button class="vip-role-option${selected ? ' is-selected' : ''}" type="button" data-action="vip-select-role" data-role-id="${esc(role.id)}" data-role-name="${esc(role.name)}" aria-pressed="${selected ? 'true' : 'false'}" ${busy ? 'disabled' : ''}>
+      <span class="vip-role-dot"${dotStyle} aria-hidden="true"></span>
+      <span class="vip-role-copy">
+        <strong data-i18n-skip>${esc(role.name)}</strong>
+        <span>${esc(meta)}</span>
+      </span>
+      <span class="vip-role-state">${selected ? `${ICON('check')}<span>${esc(t('Rôle VIP'))}</span>` : ''}</span>
+    </button>
+  `;
+}
+
+function adminVipPanelBody() {
+  const vip = state.adminVip || {};
+  const describe = state.admin?.vipSync || {};
+
+  if (vip.loading && !vip.loaded) {
+    return `
+      <div class="vip-config-loading" aria-busy="true" aria-live="polite">
+        <div class="vip-config-loading-card">
+          <div class="skeleton skeleton-line tiny"></div>
+          <div class="skeleton skeleton-line medium"></div>
+          <div class="skeleton skeleton-block"></div>
+        </div>
+        <div class="vip-config-loading-card">
+          <div class="skeleton skeleton-line tiny"></div>
+          <div class="skeleton skeleton-line medium"></div>
+          <div class="skeleton skeleton-block"></div>
+        </div>
+        <span class="sr-only">${esc(t('Chargement de la configuration VIP…'))}</span>
+      </div>
+    `;
+  }
+
+  const bot = vip.bot;
+  const configured = Boolean(vip.configured);
+  const guilds = Array.isArray(vip.guilds) ? vip.guilds : [];
+  const roles = Array.isArray(vip.roles) ? vip.roles : [];
+  const selectedGuild = guilds.find((guild) => String(guild.id) === String(vip.selectedGuildId)) || null;
+  const selectedRole = roles.find((role) => String(role.id) === String(vip.roleId)) || null;
+  const inviteUrl = vip.inviteUrl || state.admin?.discord?.inviteUrl || '';
+  const botName = bot ? bot.globalName || bot.username || 'ZNK COP' : 'ZNK COP';
+  const syncMinutes = Math.max(1, Math.round((Number(describe.syncSeconds) || 300) / 60));
+  const hasToken = vip.loaded ? Boolean(vip.configured) : Boolean(describe.hasToken);
+  const memberIntent = Boolean(vip.memberIntent ?? describe.memberIntent);
+  const syncActive = Boolean(vip.roleId && hasToken && vip.selectedGuildId);
+
+  const guildBlock = guilds.length
+    ? `<div class="vip-guild-grid">${guilds
+        .map((guild) => vipGuildOption(guild, String(guild.id) === String(vip.selectedGuildId), Boolean(vip.savingGuild)))
+        .join('')}</div>`
+    : configured
+      ? `<div class="vip-empty">${ICON('server')}<p>${esc(t('Le bot n’est invité sur aucun serveur pour le moment. Cliquez sur « Inviter le bot », puis sur « Actualiser ».'))}</p></div>`
+      : `<div class="vip-empty">${ICON('alert')}<p>${esc(t('Le bot Discord n’est pas configuré : ajoutez DISCORD_TOKEN dans les variables d’environnement, puis redémarrez le serveur.'))}</p></div>`;
+
+  let rolesBlock = '';
+  if (!vip.selectedGuildId) {
+    rolesBlock = `<div class="vip-empty">${ICON('pointer')}<p>${esc(t('Choisissez d’abord un serveur ci-dessus : les rôles disponibles s’afficheront ici.'))}</p></div>`;
+  } else if (vip.rolesLoading) {
+    rolesBlock = `
+      <div class="vip-role-skeleton" aria-busy="true">
+        ${Array.from({ length: 3 })
+          .map(
+            () => `
+          <div class="vip-role-skeleton-row">
+            <div class="skeleton skeleton-dot"></div>
+            <div class="skeleton skeleton-line"></div>
+          </div>
+        `,
+          )
+          .join('')}
+      </div>
+    `;
+  } else if (vip.rolesError) {
+    rolesBlock = `
+      <div class="vip-empty is-error">
+        ${ICON('alert')}
+        <p>${esc(vip.rolesError)}</p>
+        <button class="btn btn-quiet btn-sm" type="button" data-action="vip-reload-roles">${ICON('refresh')}<span>${esc(t('Réessayer'))}</span></button>
+      </div>
+    `;
+  } else if (!roles.length) {
+    rolesBlock = `<div class="vip-empty">${ICON('crown')}<p>${esc(t('Aucun rôle trouvé sur ce serveur.'))}</p></div>`;
+  } else {
+    rolesBlock = `
+      <div class="vip-role-toolbar">
+        <div class="vip-role-search">
+          ${ICON('search')}
+          <input id="vip-role-search" name="vip-role-search" type="search" autocomplete="off" value="${esc(vip.roleSearch || '')}" placeholder="${esc(t('Filtrer les rôles…'))}" aria-label="${esc(t('Filtrer les rôles…'))}" />
+        </div>
+        <span class="pill pill-accent">${formatNumber(roles.length)} ${esc(t('rôles'))}</span>
+      </div>
+      <div class="vip-role-grid" role="group" aria-label="${esc(t('Rôles du serveur'))}">
+        ${roles.map((role) => vipRoleOption(role, String(role.id) === String(vip.roleId), Boolean(vip.savingRole))).join('')}
+      </div>
+      <p class="vip-role-no-match" id="vip-role-empty" hidden>${esc(t('Aucun rôle ne correspond à cette recherche.'))}</p>
+    `;
+  }
+
+  const selectedGuildLabel = selectedGuild
+    ? selectedGuild.name
+    : vip.selectedGuildId
+      ? `#${vip.selectedGuildId}`
+      : t('Aucun serveur sélectionné');
+  const selectedRoleLabel = selectedRole
+    ? selectedRole.name
+    : vip.roleId
+      ? `#${vip.roleId}`
+      : t('Aucun rôle sélectionné');
+
+  return `
+    <div class="vip-config-steps">
+      <section class="vip-config-step">
+        <div class="vip-step-head">
+          <span class="vip-step-num mono">01</span>
+          <div>
+            <h3>${esc(t('Inviter le bot'))}</h3>
+            <p>${esc(t('Ajoutez le bot sur le ou les serveurs où vérifier le rôle VIP. Aucune permission d’administration n’est demandée.'))}</p>
+          </div>
+        </div>
+        <div class="vip-bot-card">
+          <span class="vip-bot-avatar">${
+            bot?.avatarUrl
+              ? `<img src="${esc(bot.avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
+              : ICON('discord')
+          }</span>
+          <span class="vip-bot-copy">
+            <strong data-i18n-skip>${esc(botName)}</strong>
+            <span class="vip-bot-status ${vip.ready ? 'is-online' : configured ? 'is-offline' : 'is-missing'}">
+              <span class="status-dot ${vip.ready ? 'is-online' : configured ? 'is-warning' : 'is-idle'}"></span>
+              ${esc(
+                vip.ready
+                  ? t('Bot connecté')
+                  : configured
+                    ? t('Bot configuré · hors ligne')
+                    : t('Bot non configuré'),
+              )}
+            </span>
+          </span>
+        </div>
+        <div class="vip-invite-actions">
+          ${
+            inviteUrl
+              ? `<a class="btn btn-primary vip-invite-btn" href="${esc(inviteUrl)}" target="_blank" rel="noopener noreferrer">${ICON('discord')}<span>${esc(t('Inviter le bot'))}</span>${ICON('external')}</a>`
+              : `<button class="btn btn-primary vip-invite-btn" type="button" disabled>${ICON('discord')}<span>${esc(t('Inviter le bot'))}</span></button>`
+          }
+          ${inviteUrl ? copyButton(inviteUrl, t('Copier le lien d’invitation'), { className: 'icon-btn vip-copy-invite' }) : ''}
+          <button class="btn btn-quiet" type="button" data-action="vip-refresh-guilds" ${vip.loading ? 'disabled' : ''}>
+            ${ICON('refresh')}<span>${esc(t('Actualiser'))}</span>
+          </button>
+        </div>
+        ${
+          inviteUrl
+            ? `<p class="vip-config-hint">${esc(t('Le lien d’invitation ouvre Discord : choisissez le serveur et autorisez l’ajout du bot.'))}</p>`
+            : ''
+        }
+        ${!hasToken ? `<p class="vip-config-note is-warning">${ICON('alert')}<span>${esc(t('DISCORD_TOKEN manquant : ajoutez le jeton du bot dans les variables d’environnement puis redémarrez le serveur.'))}</span></p>` : ''}
+        ${vip.error ? `<p class="vip-config-note is-error">${ICON('alert')}<span>${esc(vip.error)}</span></p>` : ''}
+      </section>
+
+      <section class="vip-config-step">
+        <div class="vip-step-head">
+          <span class="vip-step-num mono">02</span>
+          <div>
+            <h3>${esc(t('Choisir le serveur à surveiller'))}</h3>
+            <p>${esc(t('Cliquez sur le serveur où le rôle VIP doit être vérifié.'))}</p>
+          </div>
+        </div>
+        ${guildBlock}
+      </section>
+
+      <section class="vip-config-step vip-config-step-roles">
+        <div class="vip-step-head">
+          <span class="vip-step-num mono">03</span>
+          <div>
+            <h3>${esc(t('Cliquer sur le rôle VIP'))}</h3>
+            <p>${esc(t('Les membres qui possèdent ce rôle deviennent VIP automatiquement. Cliquez sur un rôle pour l’enregistrer.'))}</p>
+          </div>
+        </div>
+        ${rolesBlock}
+      </section>
+    </div>
+    <div class="vip-config-foot">
+      <div class="vip-config-summary">
+        <span class="vip-summary-item${vip.selectedGuildId ? ' is-set' : ''}" title="${esc(t('Serveur surveillé'))}">${ICON('server')}<span data-i18n-skip>${esc(selectedGuildLabel)}</span></span>
+        <span class="vip-summary-item${vip.roleId ? ' is-set' : ''}" title="${esc(t('Rôle VIP'))}">${ICON('crown')}<span data-i18n-skip>${esc(selectedRoleLabel)}</span></span>
+        <span class="vip-summary-item">${ICON('clock')}<span>${esc(t('Toutes les'))} ${syncMinutes} min</span></span>
+      </div>
+      <div class="vip-config-actions">
+        <button class="btn btn-primary btn-sm" type="button" data-action="vip-sync" ${syncActive ? '' : 'disabled'} title="${syncActive ? esc(t('Synchroniser les VIP')) : esc(t('Choisissez un serveur et un rôle VIP pour activer la synchronisation.'))}">
+          ${ICON('refresh')}<span>${esc(t('Synchroniser les VIP'))}</span>
+        </button>
+        <p class="field-hint">${esc(
+          memberIntent
+            ? t('Mise à jour instantanée active : le VIP est accordé ou retiré dès que le rôle change.')
+            : `${t('Vérification à chaque connexion et toutes les')} ${syncMinutes} min. ${t('Activez DISCORD_MEMBER_INTENT pour une mise à jour instantanée.')}`,
+        )}</p>
+        <p class="field-hint">${esc(t('Les VIP manuels restent VIP même sans le rôle. Retirer le rôle ne retire que le VIP Discord.'))}</p>
+      </div>
+    </div>
+  `;
+}
+
+export function renderAdminVipPanel() {
+  const body = $('#admin-vip-body');
+  if (!body) return;
+  body.innerHTML = adminVipPanelBody();
+  const header = adminVipHeaderState();
+  const pill = $('#vip-config-pill');
+  if (pill) {
+    pill.className = `pill ${header.tone}`;
+    pill.textContent = t(header.label);
+  }
+  const subtitle = $('#vip-config-subtitle');
+  if (subtitle) {
+    const describe = state.admin?.vipSync || {};
+    const vip = state.adminVip || {};
+    const roleConfigured = Boolean(vip.roleId || describe.roleId);
+    const guildSelected = Boolean(vip.selectedGuildId || describe.storedGuildId || describe.envGuildId);
+    subtitle.textContent = roleConfigured
+      ? t('Synchronisation automatique avec le rôle configuré.')
+      : guildSelected
+        ? t('Serveur choisi : cliquez sur le rôle VIP ci-dessous.')
+        : t('Invitez le bot, choisissez le serveur puis cliquez sur le rôle qui donne le VIP.');
+  }
+}
+
 export function renderAdminPage() {
   if (!state.auth.user?.isAdmin && !state.access?.isAdmin) {
     main.innerHTML = `<section class="panel">${emptyState({
@@ -1543,16 +1818,7 @@ export function renderAdminPage() {
   const defaultTemplate = admin.defaultWebhookTemplate || {};
   const features = admin.features || [];
   const vipSync = admin.vipSync || {};
-  const vipRoles = [...(vipSync.roleNames || []), ...(vipSync.roleIds || [])].filter(Boolean);
-  const vipRoleLabel = vipRoles.length ? vipRoles.join(', ') : '';
-  const vipSyncActive = Boolean(vipSync.active);
-  const vipSyncPill = vipSyncActive ? 'pill-green' : vipSync.configured ? 'pill-amber' : 'pill-amber';
-  const vipSyncPillLabel = vipSyncActive
-    ? t('ACTIF')
-    : vipSync.configured
-      ? t('TOKEN MANQUANT')
-      : t('NON CONFIGURÉ');
-  const vipSyncInterval = Math.max(1, Math.round((Number(vipSync.syncSeconds) || 300) / 60));
+  const vipHeader = adminVipHeaderState();
   const vipOnlyCount = features.filter((feature) => featureLevel(feature) === 'vip').length;
   const adminOnlyCount = features.filter((feature) => featureLevel(feature) === 'admin').length;
   const persistenceTone = persistence.configured ? (persistence.ready ? 'pill-green' : 'pill-red') : 'pill-amber';
@@ -1590,6 +1856,21 @@ export function renderAdminPage() {
       ${kpiCard({ label: 'Notifications envoyées', value: stats.sentTotal, icon: 'send', detail: `${formatNumber(stats.pendingDeliveries)} en file · ${formatNumber(stats.failedDeliveries)} échec${stats.failedDeliveries > 1 ? 's' : ''}` })}
     </div>
 
+    <section class="panel admin-vip-panel" id="admin-vip-sync">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">${ICON('crown')}${esc(t('VIP par rôle Discord'))}</h2>
+          <p class="panel-subtitle" id="vip-config-subtitle">${
+            vipSync.configured
+              ? esc(t('Synchronisation automatique avec le rôle configuré.'))
+              : esc(t('Invitez le bot, choisissez le serveur puis cliquez sur le rôle qui donne le VIP.'))
+          }</p>
+        </div>
+        <span class="pill ${vipHeader.tone}" id="vip-config-pill">${esc(t(vipHeader.label))}</span>
+      </div>
+      <div class="admin-vip-body" id="admin-vip-body">${adminVipPanelBody()}</div>
+    </section>
+
     <div class="admin-grid">
       <section class="panel admin-accounts-panel" id="admin-accounts">
         <div class="panel-head admin-panel-head">
@@ -1615,36 +1896,6 @@ export function renderAdminPage() {
             <span class="pill pill-accent">${formatNumber(features.length)} RÉGLAGES</span>
           </div>
           <div class="feature-list">${featureGroupList(features)}</div>
-        </section>
-
-        <section class="panel admin-vip-panel" id="admin-vip-sync">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">${ICON('crown')}${esc(t('VIP par rôle Discord'))}</h2>
-              <p class="panel-subtitle">${
-                vipSync.configured
-                  ? esc(t('Synchronisation automatique avec le rôle configuré.'))
-                  : esc(t('Configurez DISCORD_VIP_ROLE_ID pour activer la synchronisation.'))
-              }</p>
-            </div>
-            <span class="pill ${vipSyncPill}">${esc(vipSyncPillLabel)}</span>
-          </div>
-          <div class="vip-sync-card">
-            <div class="vip-sync-row">
-              <span>${esc(t('Rôle(s) surveillé(s)'))}</span>
-              <strong data-i18n-skip>${esc(vipRoleLabel || '—')}</strong>
-            </div>
-            <div class="vip-sync-row">
-              <span>${esc(t('Intervalle de synchronisation'))}</span>
-              <strong>${esc(t('Toutes les'))} ${vipSyncInterval} min</strong>
-            </div>
-          </div>
-          <div class="vip-sync-actions">
-            <button class="btn btn-primary btn-sm" type="button" data-action="vip-sync" ${vipSyncActive ? '' : 'disabled'} title="${vipSyncActive ? esc(t('Synchroniser les VIP')) : esc(t('Synchronisation VIP indisponible : configurez DISCORD_VIP_ROLE_ID et DISCORD_TOKEN.'))}">
-              ${ICON('refresh')}<span>${esc(t('Synchroniser les VIP'))}</span>
-            </button>
-            <p class="field-hint">${esc(t('Les VIP manuels restent VIP même sans le rôle. Retirer le rôle ne retire que le VIP Discord.'))}</p>
-          </div>
         </section>
 
         <section class="panel admin-public-panel">

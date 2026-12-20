@@ -141,6 +141,101 @@ test('syncUser resolves VIP roles configured by name', async () => {
   });
 });
 
+test('admin VIP config overrides environment and persists per guild and role', async () => {
+  await withTempDatabase(() => {
+    config.discordToken = 'bot-token';
+    config.discordVipRoles = ['111111111111111111'];
+    config.discordGuildId = '222222222222222222';
+
+    assert.equal(vipSync.resolveGuildId(), '222222222222222222');
+    assert.deepEqual(vipSync.describe().roles, ['111111111111111111']);
+
+    vipSync.setConfig({ guildId: '333333333333333333' });
+    let info = vipSync.describe();
+    assert.equal(info.storedGuildId, '333333333333333333');
+    assert.equal(info.roleId, null);
+    assert.equal(info.configured, false);
+    assert.equal(vipSync.resolveGuildId(), '333333333333333333');
+
+    vipSync.setConfig({ roleId: '444444444444444444' });
+    info = vipSync.describe();
+    assert.equal(info.roleId, '444444444444444444');
+    assert.equal(info.configured, true);
+    assert.equal(info.active, true);
+    assert.equal(info.roleSource, 'admin');
+    assert.deepEqual(info.roles, ['444444444444444444']);
+    assert.equal(db.getSetting('discord_vip_config').guildId, '333333333333333333');
+
+    // Changer de serveur oblige à choisir un nouveau rôle.
+    vipSync.setConfig({ guildId: '555555555555555555' });
+    info = vipSync.describe();
+    assert.equal(info.roleId, null);
+    assert.equal(info.configured, false);
+    assert.throws(() => vipSync.setConfig({ guildId: 'pas-un-id' }), /invalide/);
+  });
+});
+
+test('syncUser uses the admin selected guild and role before environment values', async () => {
+  await withTempDatabase(async () => {
+    config.discordToken = 'bot-token';
+    config.discordGuildId = '222222222222222222';
+    config.discordVipRoles = ['111111111111111111'];
+    vipSync.setConfig({ guildId: '333333333333333333', roleId: '444444444444444444' });
+    db.upsertUser({ id: '100000000000000001', username: 'alice' });
+
+    const fetchImpl = async (url) => {
+      assert.match(String(url), /\/guilds\/333333333333333333\/members\/100000000000000001$/);
+      return new Response(JSON.stringify({ roles: ['444444444444444444'] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const result = await vipSync.syncUser('100000000000000001', { fetchImpl });
+    assert.equal(result.hasRole, true);
+    assert.equal(db.getUser('100000000000000001').vip_discord, 1);
+  });
+});
+
+test('bot guild and role listings come from Discord and exclude @everyone', async () => {
+  await withTempDatabase(async () => {
+    config.discordToken = 'bot-token';
+    const guildId = '111111111111111111';
+    const fetchImpl = async (url, options) => {
+      const target = String(url);
+      assert.match(options.headers.authorization, /^Bot bot-token$/);
+      if (target.includes('/users/@me/guilds')) {
+        return Response.json([
+          { id: guildId, name: 'Beta', icon: 'a_abc', approximate_member_count: 12 },
+          { id: '222222222222222222', name: 'Alpha', icon: null },
+        ]);
+      }
+      if (target.endsWith(`/guilds/${guildId}/roles`)) {
+        return Response.json([
+          { id: guildId, name: '@everyone', color: 0, position: 0 },
+          { id: '999999999999999999', name: 'Membre', color: 0, position: 1 },
+          { id: '888888888888888888', name: 'VIP', color: 0xff7a45, position: 5, managed: false },
+        ]);
+      }
+      throw new Error(`Unexpected URL ${target}`);
+    };
+
+    const guilds = await vipSync.fetchBotGuilds({ fetchImpl });
+    assert.equal(guilds.error, null);
+    assert.deepEqual(guilds.guilds.map((guild) => guild.name), ['Alpha', 'Beta']);
+    assert.equal(guilds.guilds[1].memberCount, 12);
+    assert.match(guilds.guilds[1].iconUrl, /icons\/111111111111111111\/a_abc\.gif/);
+
+    const roles = await vipSync.fetchGuildRoles(guildId, { fetchImpl });
+    assert.deepEqual(roles.map((role) => role.name), ['VIP', 'Membre']);
+    assert.equal(roles[0].colorHex, '#ff7a45');
+    assert.equal(vipSync.roleColorHex(0), null);
+    assert.match(
+      vipSync.botInviteUrl('123456789012345678'),
+      /client_id=123456789012345678&permissions=84992&scope=bot%20applications\.commands$/,
+    );
+  });
+});
+
 test('applyMemberRoles updates cached guild member roles', async () => {
   await withTempDatabase(() => {
     config.discordVipRoles = ['123456789012345678'];

@@ -110,21 +110,28 @@ Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statis
 
 ### VIP automatique via un rôle Discord
 
-Pour donner le VIP automatiquement aux membres qui possèdent un rôle précis sur le serveur Discord officiel :
+Le plus simple est de tout configurer depuis le panel **`/admin`**, section **VIP par rôle Discord** :
+
+1. Renseignez `DISCORD_TOKEN` et `DISCORD_CLIENT_ID` dans les variables d'environnement, puis redémarrez le bot.
+2. Dans le panel admin, cliquez sur **Inviter le bot** : choisissez le serveur Discord où le bot doit être ajouté (à refaire uniquement quand vous voulez l'inviter sur un nouveau serveur).
+3. Cliquez sur **Actualiser** : la liste des serveurs où le bot est présent apparaît. Cliquez sur le serveur à surveiller.
+4. La liste des rôles de ce serveur s'affiche en dessous : cliquez sur le rôle qui donne le statut VIP. Le choix est enregistré immédiatement et les comptes sont resynchronisés.
 
 ```env
 DISCORD_TOKEN=votre-token-bot
-DISCORD_GUILD_ID=123456789012345678
-DISCORD_VIP_ROLE_ID=123456789012345678
+DISCORD_CLIENT_ID=123456789012345678
 # Facultatif : mise à jour instantanée lors d'un changement de rôle
 DISCORD_MEMBER_INTENT=true
 ```
 
-- `DISCORD_VIP_ROLE_ID` accepte plusieurs IDs et/ou noms de rôles séparés par des virgules (ex. `123456789012345678,987654321098765432`). Les noms de rôles sont résolus via l'API Discord (le bot doit pouvoir lire les rôles du serveur).
+- Le serveur et le rôle choisis dans le panel sont enregistrés en base (table `settings`) et priment sur les variables d'environnement.
+- Les variables `DISCORD_GUILD_ID` et `DISCORD_VIP_ROLE_ID` (plusieurs IDs et/ou noms séparés par des virgules) restent utilisées comme solution de secours si aucun choix n'a été fait dans le panel admin.
 - La vérification a lieu à chaque connexion Discord, périodiquement (par défaut toutes les 5 minutes) et, si `DISCORD_MEMBER_INTENT=true` **et** que l'intent privilégié **Server Members Intent** est activé dans le portail développeur Discord (onglet Bot), instantanément à l'ajout ou au retrait du rôle.
+- Le lien **Inviter le bot** demande les permissions de lecture des salons et d'envoi de messages (aucune permission d'administration) ; le bot lit les rôles et les membres avec son jeton.
 - Le panel admin permet aussi de lancer une synchronisation manuelle (**Synchroniser les VIP**) et indique l'origine du statut de chaque compte : **manuel**, **rôle Discord** ou les deux.
 - Retirer le rôle Discord retire le VIP accordé par le rôle, mais ne retire jamais un VIP attribué manuellement par l'administrateur. Inversement, retirer manuellement le VIP ne retire pas le VIP issu du rôle tant que le membre possède encore le rôle.
 - Sans l'intent `GuildMembers`, la synchronisation périodique et la vérification à la connexion continuent de fonctionner ; seul le changement de rôle n'est pas instantané.
+- Changer de serveur dans le panel réinitialise le rôle : il faut cliquer sur le nouveau rôle VIP, puis la synchronisation met à jour les comptes (les anciens détenteurs perdent le VIP Discord s'ils n'ont pas le nouveau rôle).
 
 Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Le niveau **Admin** réserve une fonctionnalité au seul compte administrateur, y compris face aux comptes VIP. Les comptes standards peuvent conserver une recherche existante mais ne peuvent pas choisir une fréquence verrouillée. Le délai de scan personnalisé est libre entre 5 et 3600 secondes et suit le palier du plus grand préréglage inférieur ou égal (par exemple 42 s dépend du palier 5 s).
 
@@ -265,6 +272,9 @@ Toutes les routes `/api/*` sont protégées par Discord OAuth. Les mutations exi
 | `POST` | `/api/admin/scan-all` | Relancer toutes les recherches actives (admin). |
 | `GET` | `/api/admin/users` | Comptes Discord et recherche (admin). |
 | `PATCH` | `/api/admin/users/:id` | Passer ou retirer le VIP manuel (admin). |
+| `PUT` | `/api/admin/vip-config` | Enregistrer le serveur et/ou le rôle VIP choisis dans le panel (admin). |
+| `GET` | `/api/admin/discord/guilds` | Lister les serveurs où le bot est invité et le lien d'invitation (admin). |
+| `GET` | `/api/admin/discord/guilds/:guildId/roles` | Lister les rôles cliquables d'un serveur (admin). |
 | `POST` | `/api/admin/vip-sync` | Synchroniser immédiatement les VIP depuis les rôles Discord (admin). |
 | `PATCH` | `/api/admin/features` | Basculer une fonctionnalité en VIP-only (admin). |
 | `PATCH` | `/api/admin/limits` | Régler les quotas de recherches et d'URLs par grade (admin). |

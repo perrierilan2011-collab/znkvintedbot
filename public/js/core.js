@@ -75,7 +75,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.20.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.21.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -144,6 +144,27 @@ export const state = {
   adminUsersLoading: false,
   adminSearch: '',
   adminSearchTimer: null,
+  adminVip: {
+    loading: false,
+    loaded: false,
+    configured: false,
+    ready: false,
+    bot: null,
+    inviteUrl: '',
+    guilds: [],
+    error: '',
+    selectedGuildId: '',
+    roles: [],
+    rolesLoading: false,
+    rolesError: '',
+    rolesGuildId: '',
+    rolesRequest: 0,
+    roleId: '',
+    memberIntent: false,
+    roleSearch: '',
+    savingGuild: false,
+    savingRole: false,
+  },
   templateFocus: 'description',
   accountDialog: document.querySelector('#account-dialog'),
 };

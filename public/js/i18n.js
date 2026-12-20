@@ -1320,13 +1320,76 @@ const FR_TO_EN = {
   ACTIF: 'ACTIVE',
   'NON CONFIGURÉ': 'NOT CONFIGURED',
   'TOKEN MANQUANT': 'TOKEN MISSING',
+  'RÔLE À CHOISIR': 'ROLE TO PICK',
+  'Inviter le bot': 'Invite the bot',
+  'Copier le lien d’invitation': 'Copy invite link',
+  'Le lien d’invitation ouvre Discord : choisissez le serveur et autorisez l’ajout du bot.':
+    'The invite link opens Discord: pick the server and allow the bot to join.',
+  'Ajoutez le bot sur le ou les serveurs où vérifier le rôle VIP. Aucune permission d’administration n’est demandée.':
+    'Add the bot to any server where the VIP role should be checked. No administrator permission is requested.',
+  'Bot connecté': 'Bot online',
+  'Bot configuré · hors ligne': 'Bot configured · offline',
+  'Bot non configuré': 'Bot not configured',
+  'DISCORD_TOKEN manquant : ajoutez le jeton du bot dans les variables d’environnement puis redémarrez le serveur.':
+    'Missing DISCORD_TOKEN: add the bot token to the environment variables and restart the server.',
+  'Le bot Discord n’est pas configuré : ajoutez DISCORD_TOKEN dans les variables d’environnement, puis redémarrez le serveur.':
+    'The Discord bot is not configured: add DISCORD_TOKEN to the environment variables, then restart the server.',
+  'Le bot n’est invité sur aucun serveur pour le moment. Cliquez sur « Inviter le bot », puis sur « Actualiser ».':
+    'The bot has not joined any server yet. Click “Invite the bot”, then “Refresh”.',
+  'Choisir le serveur à surveiller': 'Choose the server to watch',
+  'Cliquez sur le serveur où le rôle VIP doit être vérifié.':
+    'Click the server where the VIP role should be checked.',
+  'Cliquer sur le rôle VIP': 'Click the VIP role',
+  'Les membres qui possèdent ce rôle deviennent VIP automatiquement. Cliquez sur un rôle pour l’enregistrer.':
+    'Members with this role become VIP automatically. Click a role to save it.',
+  'Choisissez d’abord un serveur ci-dessus : les rôles disponibles s’afficheront ici.':
+    'Choose a server above first: available roles will appear here.',
+  'Aucun rôle trouvé sur ce serveur.': 'No role found on this server.',
+  'Filtrer les rôles…': 'Filter roles…',
+  rôles: 'roles',
+  'Rôles du serveur': 'Server roles',
+  'Aucun rôle ne correspond à cette recherche.': 'No role matches this search.',
+  'Rôle géré par Discord': 'Managed by Discord',
+  'Rôle du serveur': 'Server role',
+  'Rôle VIP': 'VIP role',
+  'Serveur surveillé': 'Watched server',
+  'Serveur Discord': 'Discord server',
+  'Aucun serveur sélectionné': 'No server selected',
+  'Aucun rôle sélectionné': 'No role selected',
+  'Chargement de la configuration VIP…': 'Loading VIP settings…',
+  'Choisissez un serveur et un rôle VIP pour activer la synchronisation.':
+    'Choose a server and a VIP role to enable syncing.',
+  'Mise à jour instantanée active : le VIP est accordé ou retiré dès que le rôle change.':
+    'Instant updates are on: VIP is granted or removed as soon as the role changes.',
+  'Vérification à chaque connexion et toutes les': 'Checked on every sign-in and every',
+  'Activez DISCORD_MEMBER_INTENT pour une mise à jour instantanée.':
+    'Enable DISCORD_MEMBER_INTENT for instant updates.',
+  'Serveur choisi : cliquez sur le rôle VIP ci-dessous.':
+    'Server selected: click the VIP role below.',
+  'Invitez le bot, choisissez le serveur puis cliquez sur le rôle qui donne le VIP.':
+    'Invite the bot, choose the server, then click the role that grants VIP.',
+  'Serveurs Discord indisponibles': 'Discord servers unavailable',
+  'Serveurs Discord actualisés': 'Discord servers refreshed',
+  'serveur avec le bot': 'server with the bot',
+  'serveurs avec le bot': 'servers with the bot',
+  'Invitez le bot sur un serveur pour commencer.': 'Invite the bot to a server to get started.',
+  'Serveur enregistré': 'Server saved',
+  'Cliquez maintenant sur le rôle VIP ci-dessous.': 'Now click the VIP role below.',
+  'Choisissez d’abord un serveur': 'Choose a server first',
+  'Cliquez sur le serveur à surveiller avant de choisir le rôle VIP.':
+    'Click the server to watch before choosing the VIP role.',
+  'Rôle VIP enregistré': 'VIP role saved',
+  'Les comptes sont resynchronisés automatiquement.': 'Accounts are resynced automatically.',
+  'Le rôle VIP est prêt.': 'The VIP role is ready.',
+  'Synchronisation VIP indisponible : choisissez un serveur et un rôle VIP dans le panneau admin et configurez DISCORD_TOKEN.':
+    'VIP sync unavailable: choose a server and a VIP role in the admin panel and configure DISCORD_TOKEN.',
+  'Synchronisation VIP indisponible : configurez DISCORD_VIP_ROLE_ID et DISCORD_TOKEN.':
+    'VIP sync unavailable: configure DISCORD_VIP_ROLE_ID and DISCORD_TOKEN.',
   'Rôle(s) surveillé(s)': 'Watched role(s)',
   'Intervalle de synchronisation': 'Sync interval',
   'Toutes les': 'Every',
   'Synchroniser les VIP': 'Sync VIPs',
   'Synchronisation VIP terminée': 'VIP sync complete',
-  'Synchronisation VIP indisponible : configurez DISCORD_VIP_ROLE_ID et DISCORD_TOKEN.':
-    'VIP sync unavailable: configure DISCORD_VIP_ROLE_ID and DISCORD_TOKEN.',
   'Les VIP manuels restent VIP même sans le rôle. Retirer le rôle ne retire que le VIP Discord.':
     'Manual VIPs stay VIP without the role. Removing the role only removes Discord VIP.',
   'Rôle Discord': 'Discord role',

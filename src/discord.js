@@ -19,7 +19,7 @@ import { buildAccess } from './features.js';
 import { filtersToPublic } from './lib/filters.js';
 import { formatRelativeShort, formatMoney, startOfToday } from './lib/util.js';
 import { normalizeVintedUrl } from './lib/vinted.js';
-import { parseVipRoles, vipSync } from './vip.js';
+import { parseVipRoles, resolveGuildId, vipSync } from './vip.js';
 
 const COLOR = 0x8b5cf6;
 const STATUS_LABELS = {
@@ -623,6 +623,8 @@ async function handleAutocomplete(interaction, actor) {
 }
 
 async function handleVipMemberUpdate(oldMember, newMember) {
+  const guildId = resolveGuildId();
+  if (guildId && String(newMember?.guild?.id || '') !== String(guildId)) return;
   const expected = parseVipRoles();
   if (!expected.ids.size && !expected.names.size) return;
   const watchedIds = new Set(expected.ids);
@@ -677,6 +679,10 @@ class DiscordService {
 
   getGuildId() {
     return config.discordGuildId || this.client?.guilds?.cache?.first()?.id || null;
+  }
+
+  getBotUserId() {
+    return this.client?.user?.id || config.discordClientId || null;
   }
 
   async getGuildStats() {
@@ -734,6 +740,10 @@ class DiscordService {
       void handleVipMemberUpdate(oldMember, newMember).catch((error) => {
         console.warn(`[vip] Mise à jour du membre impossible : ${error.message}`);
       });
+    });
+
+    client.on('guildCreate', (guild) => {
+      console.log(`[discord] Bot ajouté au serveur ${guild.name} (${guild.id}).`);
     });
 
     client.on('interactionCreate', async (interaction) => {

@@ -875,6 +875,10 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
         configured: Boolean(config.discordToken),
         ready: discordService.isReady(),
         guild,
+        inviteUrl: vipSync.botInviteUrl(
+          config.discordClientId || discordService.getBotUserId?.() || null,
+        ),
+        memberIntent: Boolean(config.discordMemberIntent),
       },
       persistence: persistence.status(),
       features: FEATURES.map((feature) => featureWithLevel(feature, flags)),
@@ -928,12 +932,95 @@ app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
   res.json({ user: publicUser(updated) });
 });
 
+app.get('/api/admin/discord/guilds', requireAdmin, async (req, res) => {
+  try {
+    const [identity, result] = await Promise.all([
+      vipSync.fetchBotIdentity(),
+      vipSync.fetchBotGuilds(),
+    ]);
+    const describe = vipSync.describe();
+    res.json({
+      configured: Boolean(config.discordToken),
+      ready: discordService.isReady(),
+      bot: identity
+        ? {
+            id: identity.id,
+            username: identity.username || 'Bot',
+            globalName: identity.global_name || null,
+            avatarUrl: vipSync.avatarUrl(identity),
+          }
+        : null,
+      inviteUrl: vipSync.botInviteUrl(config.discordClientId || identity?.id || null),
+      guilds: result.guilds || [],
+      error: result.error || null,
+      selectedGuildId: vipSync.getConfig().guildId || config.discordGuildId || null,
+      roleId: describe.roleId,
+      memberIntent: Boolean(config.discordMemberIntent),
+    });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
+app.get('/api/admin/discord/guilds/:guildId/roles', requireAdmin, async (req, res) => {
+  try {
+    const roles = await vipSync.fetchGuildRoles(req.params.guildId);
+    res.json({
+      guildId: String(req.params.guildId),
+      roles,
+      selectedRoleId: vipSync.describe().roleId,
+    });
+  } catch (error) {
+    const status = Number(error.status);
+    res
+      .status(status && status >= 400 && status < 500 ? status : 502)
+      .json({ error: error.message || 'Liste des rôles indisponible.' });
+  }
+});
+
+app.put('/api/admin/vip-config', requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const guildId = body.guildId === undefined ? undefined : body.guildId === null ? null : String(body.guildId).trim();
+    const roleId = body.roleId === undefined ? undefined : body.roleId === null ? null : String(body.roleId).trim();
+    if (guildId !== undefined && guildId !== null && !/^\d{15,24}$/.test(guildId)) {
+      return res.status(400).json({ error: 'Serveur Discord invalide.' });
+    }
+    if (roleId !== undefined && roleId !== null && !/^\d{15,24}$/.test(roleId)) {
+      return res.status(400).json({ error: 'Rôle Discord invalide.' });
+    }
+    const saved = vipSync.setConfig({ guildId, roleId });
+    const info = vipSync.describe();
+    if (info.configured && info.active) {
+      vipSync.start();
+      // Resynchronise immédiatement tous les comptes avec la nouvelle sélection.
+      void vipSync.syncAllUsers().catch((error) => {
+        console.warn(`[vip] Synchronisation après changement de rôle impossible : ${error.message}`);
+      });
+    }
+    db.addActivity(
+      'admin_vip_config',
+      saved.roleId
+        ? `Rôle VIP Discord configuré (serveur ${saved.guildId})`
+        : `Serveur VIP Discord sélectionné (${saved.guildId || 'aucun'})`,
+      null,
+      req.actor.id,
+    );
+    res.json({ config: saved, vipSync: info, syncScheduled: Boolean(info.configured && info.active) });
+  } catch (error) {
+    if (error.code === 'INVALID_CONFIG') {
+      return res.status(400).json({ error: error.message });
+    }
+    sendApiError(res, error);
+  }
+});
+
 app.post('/api/admin/vip-sync', requireAdmin, async (req, res) => {
   try {
     const result = await vipSync.syncAllUsers();
     if (!result.configured) {
       return res.status(400).json({
-        error: 'Synchronisation VIP indisponible : configurez DISCORD_VIP_ROLE_ID et DISCORD_TOKEN.',
+        error: 'Synchronisation VIP indisponible : choisissez un serveur et un rôle VIP dans le panneau admin et configurez DISCORD_TOKEN.',
       });
     }
     if (result.updated > 0) {

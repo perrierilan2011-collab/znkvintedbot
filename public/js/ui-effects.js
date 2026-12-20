@@ -29,7 +29,7 @@ function syncThemeControls(theme) {
     button.dataset.theme = theme;
   });
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#060d19' : '#f2eee5');
+  if (meta) meta.setAttribute('content', dark ? '#0b0a09' : '#f4efe6');
 }
 
 export function applyTheme(theme, { persist = false } = {}) {

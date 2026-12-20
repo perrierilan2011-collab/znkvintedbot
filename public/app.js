@@ -58,6 +58,7 @@ import {
 import {
   facetSearch,
   renderAdminUsers,
+  renderAdminVipPanel,
   renderPublicDetail,
   renderRoute,
   renderTemplatePreview,
@@ -1457,6 +1458,19 @@ function bindStaticEvents() {
     if (event.target.classList.contains('monitor-link-input') && event.target.id === 'monitor-url') {
       updateUrlFeedback();
     }
+    if (event.target.id === 'vip-role-search') {
+      state.adminVip.roleSearch = event.target.value;
+      const query = event.target.value.trim().toLowerCase();
+      const options = $$('.vip-role-option');
+      let visible = 0;
+      for (const option of options) {
+        const matches = !query || String(option.dataset.roleName || '').toLowerCase().includes(query);
+        option.hidden = !matches;
+        if (matches) visible += 1;
+      }
+      const empty = $('#vip-role-empty');
+      if (empty) empty.hidden = visible > 0;
+    }
     if (event.target.id === 'admin-user-search') {
       state.adminSearch = event.target.value;
       clearTimeout(state.adminSearchTimer);
@@ -1714,6 +1728,18 @@ async function handleAction(action, element) {
       break;
     case 'vip-sync':
       await syncAdminVip(element);
+      break;
+    case 'vip-refresh-guilds':
+      await refreshAdminVip(element);
+      break;
+    case 'vip-select-guild':
+      await selectVipGuild(element.dataset.guildId, element);
+      break;
+    case 'vip-select-role':
+      await selectVipRole(element.dataset.roleId, element);
+      break;
+    case 'vip-reload-roles':
+      await loadAdminVipRoles(state.adminVip.selectedGuildId);
       break;
     case 'retry-app':
       window.location.reload();
@@ -2807,6 +2833,7 @@ async function loadAdmin() {
   if (state.route !== '/admin') return;
   state.adminLoading = true;
   if (!state.admin) renderRoute();
+  const vipPromise = loadAdminVipConfig({ silent: Boolean(state.adminVip.loaded) });
   try {
     const data = await api('/api/admin/overview');
     state.admin = data;
@@ -2820,6 +2847,197 @@ async function loadAdmin() {
       if (state.route === '/admin') renderRoute();
     }
   }
+  await vipPromise;
+}
+
+async function loadAdminVipConfig({ silent = false } = {}) {
+  const vip = state.adminVip;
+  if (!silent || !vip.loaded) {
+    vip.loading = true;
+    vip.error = '';
+    if (state.route === '/admin') renderAdminVipPanel();
+  }
+  try {
+    const data = await api('/api/admin/discord/guilds');
+    const previousGuild = vip.selectedGuildId;
+    vip.loading = false;
+    vip.loaded = true;
+    vip.configured = Boolean(data.configured);
+    vip.ready = Boolean(data.ready);
+    vip.bot = data.bot || null;
+    vip.inviteUrl = data.inviteUrl || '';
+    vip.guilds = Array.isArray(data.guilds) ? data.guilds : [];
+    vip.error = data.error || '';
+    vip.memberIntent = Boolean(data.memberIntent);
+    vip.selectedGuildId = data.selectedGuildId || '';
+    vip.roleId = data.roleId || '';
+    if (state.admin?.vipSync) {
+      state.admin.vipSync = { ...state.admin.vipSync, memberIntent: vip.memberIntent };
+    }
+    if (previousGuild !== vip.selectedGuildId) {
+      vip.roles = [];
+      vip.rolesError = '';
+      vip.roleSearch = '';
+    }
+    if (state.route === '/admin') renderAdminVipPanel();
+    if (vip.selectedGuildId) {
+      await loadAdminVipRoles(vip.selectedGuildId, { silent: Boolean(vip.roles.length) });
+    }
+  } catch (error) {
+    vip.loading = false;
+    vip.loaded = true;
+    vip.error = error.message || 'Liste des serveurs Discord indisponible.';
+    if (state.route === '/admin') renderAdminVipPanel();
+    if (!silent && error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Serveurs Discord indisponibles'), message: error.message });
+    }
+  }
+}
+
+async function loadAdminVipRoles(guildId, { silent = false } = {}) {
+  const vip = state.adminVip;
+  if (!guildId) return;
+  vip.rolesRequest = (vip.rolesRequest || 0) + 1;
+  const requestId = vip.rolesRequest;
+  const sameGuild = vip.rolesGuildId === guildId && vip.roles.length > 0;
+  if (!silent || !sameGuild) {
+    vip.rolesGuildId = guildId;
+    vip.roles = [];
+    vip.rolesError = '';
+    vip.rolesLoading = true;
+    if (state.route === '/admin') renderAdminVipPanel();
+  } else {
+    vip.rolesLoading = true;
+  }
+  try {
+    const data = await api(`/api/admin/discord/guilds/${encodeURIComponent(guildId)}/roles`);
+    if (vip.rolesRequest !== requestId || String(vip.selectedGuildId) !== String(guildId)) return;
+    vip.roles = Array.isArray(data.roles) ? data.roles : [];
+    vip.rolesLoading = false;
+    vip.rolesError = '';
+    vip.rolesGuildId = guildId;
+    vip.roleId = data.selectedRoleId || '';
+    if (state.route === '/admin') renderAdminVipPanel();
+  } catch (error) {
+    if (vip.rolesRequest !== requestId || String(vip.selectedGuildId) !== String(guildId)) return;
+    vip.roles = [];
+    vip.rolesLoading = false;
+    vip.rolesError = error.message || 'Liste des rôles Discord indisponible.';
+    if (state.route === '/admin') renderAdminVipPanel();
+  }
+}
+
+async function refreshAdminVip() {
+  await loadAdminVipConfig({ silent: false });
+  const count = state.adminVip.guilds.length;
+  if (state.route === '/admin' && !state.adminVip.error) {
+    toast({
+      type: 'success',
+      title: t('Serveurs Discord actualisés'),
+      message: count
+        ? `${formatNumber(count)} ${t(count > 1 ? 'serveurs avec le bot' : 'serveur avec le bot')}`
+        : t('Invitez le bot sur un serveur pour commencer.'),
+    });
+  }
+}
+
+async function selectVipGuild(guildId) {
+  const vip = state.adminVip;
+  if (!guildId || vip.savingGuild || vip.savingRole) return;
+  const guild = (vip.guilds || []).find((entry) => String(entry.id) === String(guildId));
+  const changed = String(vip.selectedGuildId) !== String(guildId);
+  vip.savingGuild = true;
+  vip.error = '';
+  if (state.route === '/admin') renderAdminVipPanel();
+  try {
+    const data = await api('/api/admin/vip-config', { method: 'PUT', body: { guildId } });
+    if (state.admin) state.admin.vipSync = data.vipSync || state.admin.vipSync;
+    if (data.config) {
+      vip.selectedGuildId = data.config.guildId || '';
+      vip.roleId = data.config.roleId || '';
+    }
+    vip.savingGuild = false;
+    if (changed) {
+      vip.roles = [];
+      vip.rolesError = '';
+      vip.roleSearch = '';
+      vip.rolesGuildId = '';
+    }
+    if (state.route === '/admin') renderAdminVipPanel();
+    if (state.route === '/admin') {
+      toast({
+        type: 'success',
+        title: t('Serveur enregistré'),
+        message: `${guild?.name || data.config?.guildId || guildId}${
+          data.config?.roleId ? '' : ` · ${t('Cliquez maintenant sur le rôle VIP ci-dessous.')}`
+        }`,
+      });
+    }
+    await loadAdminVipRoles(guildId);
+  } catch (error) {
+    vip.savingGuild = false;
+    if (state.route === '/admin') renderAdminVipPanel();
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Enregistrement impossible'), message: error.message });
+    }
+  }
+}
+
+async function selectVipRole(roleId) {
+  const vip = state.adminVip;
+  if (!roleId || vip.savingRole || vip.savingGuild) return;
+  if (!vip.selectedGuildId) {
+    toast({ type: 'error', title: t('Choisissez d’abord un serveur'), message: t('Cliquez sur le serveur à surveiller avant de choisir le rôle VIP.') });
+    return;
+  }
+  const role = (vip.roles || []).find((entry) => String(entry.id) === String(roleId));
+  const alreadySelected = String(vip.roleId) === String(roleId);
+  vip.savingRole = true;
+  if (state.route === '/admin') renderAdminVipPanel();
+  try {
+    const data = await api('/api/admin/vip-config', {
+      method: 'PUT',
+      body: { guildId: vip.selectedGuildId, roleId },
+    });
+    if (state.admin) state.admin.vipSync = data.vipSync || state.admin.vipSync;
+    if (data.config) {
+      vip.selectedGuildId = data.config.guildId || vip.selectedGuildId;
+      vip.roleId = data.config.roleId || '';
+    }
+    vip.savingRole = false;
+    if (state.route === '/admin') renderAdminVipPanel();
+    toast({
+      type: 'success',
+      title: t('Rôle VIP enregistré'),
+      message: `${role?.name ? `@${role.name}` : roleId} · ${
+        data.syncScheduled
+          ? t('Les comptes sont resynchronisés automatiquement.')
+          : t('Le rôle VIP est prêt.')
+      }`,
+    });
+    if (alreadySelected) return;
+    window.setTimeout(() => {
+      if (state.route === '/admin' && state.admin) {
+        void loadAdminUsers({ silent: true });
+        void refreshAdminStats();
+      }
+    }, 2200);
+  } catch (error) {
+    vip.savingRole = false;
+    if (state.route === '/admin') renderAdminVipPanel();
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Enregistrement impossible'), message: error.message });
+    }
+  }
+}
+
+async function refreshAdminStats() {
+  if (state.route !== '/admin') return;
+  try {
+    const data = await api('/api/admin/overview');
+    state.admin = data;
+    if (state.route === '/admin' && !dialogIsOpen() && !isEditableElement()) renderRoute();
+  } catch {}
 }
 
 async function loadAdminUsers({ search = state.adminSearch, silent = false } = {}) {
