@@ -57,6 +57,7 @@ test('instant VIP updates request the Server Members intent by default', async (
   const config = await loadConfig({});
   assert.equal(config.discordMemberIntent, true);
   assert.equal(config.discordVipSyncSeconds, 60);
+  assert.match(config.userAgent, /Electron\//);
 
   // Une ancienne valeur « false » copiée de .env.example ne coupe plus l'instantané.
   const legacy = await loadConfig({ memberIntent: 'false' });
