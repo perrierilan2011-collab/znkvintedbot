@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import { config } from '../config.js';
-import { inferItemColor, inferItemType } from './item-taxonomy.js';
+import { inferItemColor, inferItemTypeFromListing } from './item-taxonomy.js';
 
 const VINTED_HOSTS = new Set([
   'vinted.fr',
@@ -559,7 +559,7 @@ export function parseVintedApiItems(payload, pageUrl = 'https://www.vinted.fr/ca
       brand: brand || null,
       size: size || null,
       condition: condition || null,
-      category: inferItemType(title, rawCategory),
+      category: inferItemTypeFromListing({ title, brand, size, condition }, [rawCategory]),
       color: inferItemColor(title, rawColor),
       priceCents: price.cents,
       totalPriceCents: total.cents ?? null,
@@ -711,7 +711,7 @@ export function parseVintedPage(html, pageUrl = 'https://www.vinted.fr/catalog')
       brand: descriptionTitle || null,
       size: subtitle.size || null,
       condition: subtitle.condition || null,
-      category: inferItemType(title, descriptionTitle),
+      category: inferItemTypeFromListing({ title, brand: descriptionTitle, size: subtitle.size, condition: subtitle.condition }),
       color: inferItemColor(title),
       priceCents: price.cents,
       totalPriceCents: total.cents ?? null,

@@ -2,6 +2,47 @@ const TYPE_KEYWORDS = [
   {
     id: 'shoes',
     keywords: [
+      // Radicaux coupés ou composés (babysneaker, gymschoenen, fussballschuhe…).
+      'sneak',
+      'schuh',
+      'schoen',
+      'chaussure',
+      'chausson',
+      'zapatill',
+      'sapatilh',
+      'gazelle',
+      'spezial',
+      'vomero',
+      'pegasus',
+      'downshifter',
+      'tanjun',
+      'superfly',
+      'airmax',
+      'airforce',
+      'novablast',
+      'kayano',
+      'cumulus',
+      'trabuco',
+      'metaspeed',
+      'metafuji',
+      'shox',
+      'tn',
+      'ultra ultimate',
+      'air max',
+      'air force',
+      'gel nyc',
+      'gel 1130',
+      'gel 1090',
+      'gel quantum',
+      'gel venture',
+      'gel contend',
+      'gel pulse',
+      'gel padel',
+      'gel glorify',
+      'gel cumulus',
+      'gel trabuco',
+      'sl 72',
+      'sl72',
       'shoe',
       'shoes',
       'sneaker',
@@ -12,6 +53,8 @@ const TYPE_KEYWORDS = [
       'baskets',
       'chaussure',
       'chaussures',
+      'chaussons',
+      'zapatillas',
       'schoenen',
       'schoen',
       'schuhe',
@@ -53,7 +96,6 @@ const TYPE_KEYWORDS = [
       'pantoufles',
       'air max',
       'air force',
-      'jordan',
       'dunk',
       'dunks',
       'yeezy',
@@ -154,6 +196,22 @@ const TYPE_KEYWORDS = [
       'salopettes',
       'tailleur',
       'tailleurs',
+      'jogginghose',
+      'jogginghosen',
+      'trainingshose',
+      'trainingshosen',
+      'sporthose',
+      'sporthosen',
+      'sweathose',
+      'sweathosen',
+      'pantalone',
+      'broekje',
+      'broekjes',
+      'sportshorts',
+      'laufhose',
+      'laufhosen',
+      'radlerhose',
+      'radlerhosen',
     ],
   },
   {
@@ -214,6 +272,65 @@ const TYPE_KEYWORDS = [
       'tuniques',
       'sweat à capuche',
       'sweat a capuche',
+      'pullover',
+      'pullovers',
+      'pulli',
+      'pullis',
+      'hoody',
+      'hoodys',
+      'kapuzenpulli',
+      'sweatjacke',
+      'sweatjackes',
+      'trackjacket',
+      'trackjackets',
+      'track jacket',
+      'felpa',
+      'felpas',
+      'sudadera',
+      'sudaderas',
+      'camiseta',
+      'camisetas',
+      'camisola',
+      'camisolas',
+      'maglietta',
+      'magliette',
+      'jersey',
+      'jerseys',
+      'trikot',
+      'trikots',
+      'voetbalshirt',
+      'voetbalshirts',
+      'haut',
+      'hauts',
+      'ensemble',
+      'ensembles',
+      'survêtement',
+      'survetement',
+      'survêtements',
+      'survetements',
+      'tracksuit',
+      'tracksuits',
+      'trainingsanzug',
+      'trainingsanzüge',
+      'sportanzug',
+      'chandal',
+      'chandals',
+      'completo',
+      'completos',
+      'tuta',
+      'tute',
+      'canottiera',
+      'canottiere',
+      'zipper',
+      'zippers',
+      'sportshirt',
+      'sportshirts',
+      'laufshirt',
+      'laufshirts',
+      'truitje',
+      'truitjes',
+      'trui',
+      'truien',
     ],
   },
   {
@@ -234,6 +351,10 @@ const TYPE_KEYWORDS = [
       'abaya',
       'kimono',
       'kimonos',
+      'kleid',
+      'kleider',
+      'jurk',
+      'jurken',
     ],
   },
   {
@@ -245,7 +366,25 @@ const TYPE_KEYWORDS = [
       'jacken',
       'jas',
       'chaqueta',
+      'chaquetas',
       'giacca',
+      'giacche',
+      'giubbotto',
+      'giubbotti',
+      'cappotto',
+      'cappotti',
+      'steppjacke',
+      'steppjacken',
+      'regenjacke',
+      'regenjacken',
+      'trainingsjack',
+      'trainingsjacks',
+      'trainingsjacke',
+      'trainingsjacken',
+      'sportjacke',
+      'sportjacken',
+      'weste',
+      'westen',
       'coat',
       'coats',
       'veste',
@@ -511,8 +650,6 @@ const TYPE_KEYWORDS = [
       'fond de teint',
       'shampoo',
       'shampoing',
-      'creme',
-      'crème',
     ],
   },
   {
@@ -681,11 +818,207 @@ function normalize(value) {
     .trim();
 }
 
+const PARTIAL_KEYWORDS = new Set([
+  'sneak',
+  'schuh',
+  'schoen',
+  'chaussure',
+  'chausson',
+  'zapatill',
+  'sapatilh',
+  'gazelle',
+  'spezial',
+  'vomero',
+  'pegasus',
+  'downshifter',
+  'tanjun',
+  'superfly',
+  'airmax',
+  'airforce',
+  'novablast',
+  'kayano',
+  'cumulus',
+  'trabuco',
+  'metaspeed',
+  'metafuji',
+]);
+
+const FOOTWEAR_BRANDS = [
+  'nike',
+  'jordan',
+  'adidas',
+  'puma',
+  'asics',
+  'new balance',
+  'converse',
+  'vans',
+  'reebok',
+  'under armour',
+  'salomon',
+  'hoka',
+  'skechers',
+  'mizuno',
+  'saucony',
+  'brooks',
+  'veja',
+  'balenciaga',
+  'gucci',
+  'dior',
+  'prada',
+  'louis vuitton',
+  'dr martens',
+  'timberland',
+  'ugg',
+  'crocs',
+  'birkenstock',
+  'fila',
+  'lotto',
+  'diadora',
+  'karhu',
+  'hummel',
+  'merrell',
+  'on running',
+  'le coq sportif',
+];
+
+const SHOE_MODEL_KEYWORDS = new Set([
+  'gazelle',
+  'spezial',
+  'vomero',
+  'pegasus',
+  'downshifter',
+  'tanjun',
+  'superfly',
+  'airmax',
+  'airforce',
+  'air max',
+  'air force',
+  'novablast',
+  'kayano',
+  'cumulus',
+  'trabuco',
+  'metaspeed',
+  'metafuji',
+  'gel nyc',
+  'gel 1130',
+  'gel 1090',
+  'gel quantum',
+  'gel venture',
+  'gel contend',
+  'gel pulse',
+  'gel padel',
+  'gel glorify',
+  'gel cumulus',
+  'gel trabuco',
+  'gel kayano',
+  'gel nimbus',
+  'sl 72',
+  'sl72',
+  'shox',
+  'tn',
+  'ultra ultimate',
+  'dunk',
+  'dunks',
+  'yeezy',
+  'samba',
+  'campus',
+  'superstar',
+  'stan smith',
+  'forum',
+  'nmd',
+  'ultraboost',
+  'ultra boost',
+  'boost',
+  'tiempo',
+  'mercurial',
+  'phantom',
+  'predator',
+  'copa',
+  'new balance 550',
+  'new balance 574',
+  '990',
+  '9060',
+  '2002r',
+  'chuck taylor',
+  'converse',
+  'vans',
+  'basket',
+  'baskets',
+]);
+
 function containsKeyword(haystack, keyword) {
   const needle = normalize(keyword);
   if (!needle) return false;
-  if (needle.includes(' ')) return haystack.includes(needle);
+  if (needle.includes(' ') || PARTIAL_KEYWORDS.has(needle)) return haystack.includes(needle);
   return new RegExp(`(^| )${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`).test(haystack);
+}
+
+function normalizeLoose(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .toLowerCase()
+    .replace(/[’']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function includesPhrase(text, phrase) {
+  if (!text || !phrase) return false;
+  return new RegExp(`(^| )${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`).test(text);
+}
+
+function isFootwearBrand(value) {
+  const text = normalize(value);
+  if (!text) return false;
+  return FOOTWEAR_BRANDS.some((brand) => includesPhrase(text, brand));
+}
+
+function hasFootwearCue(value) {
+  const text = normalizeLoose(value);
+  if (!text) return false;
+  return /paire|pointure|chauss|sneak|basket|schoen|schuh|footwear|\bshoes?\b|\bkicks\b|\b(?:tennis|tenis|bambas?|zapatillas?|calzado)\b/.test(
+    text,
+  );
+}
+
+export function isShoeSize(value) {
+  let text = normalizeLoose(value);
+  if (!text) return false;
+  text = text.replace(/^(?:pointure|taille|maat|size|gr|grosse|groesse|eu|us|uk|fr|t|p)\s*\.?\s*/i, '');
+  let fraction = 0;
+  const fractionMatch = text.match(/\s+(\d)\s*\/\s*(\d)$/);
+  if (fractionMatch) {
+    const denominator = Number(fractionMatch[2]);
+    if (denominator > 0) fraction = Number(fractionMatch[1]) / denominator;
+    text = text.slice(0, fractionMatch.index).trim();
+  }
+  const match = text.match(/^(\d{1,2})(?:[.,](\d{1,2}))?$/);
+  if (!match) return false;
+  const size = Number(match[1]) + (match[2] ? Number(`0.${match[2]}`) : 0) + fraction;
+  return Number.isFinite(size) && size >= 15 && size <= 52;
+}
+
+function mentionsShoeSize(value) {
+  const text = normalizeLoose(value);
+  if (!text) return false;
+  const number = '\\d{2}(?:[.,]\\d{1,2})?';
+  const patterns = [
+    new RegExp(`\\b(?:pointure|taille|maat|size)\\s*[:.]?\\s*${number}\\b`, 'i'),
+    new RegExp(`\\b(?:gr|grosse|groesse|eu|us|uk|fr)\\s*\\.?\\s*${number}\\b`, 'i'),
+    /\b(?:t|p)\.?\s*\d{2}(?:[.,]\d{1,2})?\b/i,
+  ];
+  return patterns.some((pattern) => pattern.test(text));
+}
+
+const NEW_BALANCE_MODEL_PATTERN =
+  /\b(?:1906r?|2002r?|237|327|373|420|530|550|574|576|577|610|620|624|725|827|878|990v?\d?|991|992|993|995|996|997|998|999|1000|1010|1080|1090|1120|1260|1300|1500|1530|1700|2000|2040|300|3040|3090|311|3205|410|440|480|510|540|6000|650|770|850|860|880|900|9060)\b/;
+
+function looksLikeNewBalanceShoes(title, brand) {
+  const combined = normalize(`${title || ''} ${brand || ''}`);
+  if (!includesPhrase(combined, 'new balance')) return false;
+  return NEW_BALANCE_MODEL_PATTERN.test(normalizeLoose(title));
 }
 
 function wordPosition(haystack, keyword) {
@@ -703,19 +1036,49 @@ function wordPosition(haystack, keyword) {
 export function inferItemType(...values) {
   const haystack = normalize(values.filter(Boolean).join(' '));
   if (!haystack) return null;
-  let best = null;
-  let bestLength = 0;
+  let shoeBestLength = 0;
+  let shoeStrong = false;
+  let otherBest = null;
+  let otherBestLength = 0;
   for (const type of TYPE_KEYWORDS) {
     for (const keyword of type.keywords) {
       if (!containsKeyword(haystack, keyword)) continue;
-      const length = normalize(keyword).length;
-      if (length > bestLength) {
-        best = type.id;
-        bestLength = length;
+      const normalized = normalize(keyword);
+      const length = normalized.length;
+      if (type.id === 'shoes') {
+        if (length > shoeBestLength) shoeBestLength = length;
+        if (!SHOE_MODEL_KEYWORDS.has(normalized)) shoeStrong = true;
+      } else if (length > otherBestLength) {
+        otherBest = type.id;
+        otherBestLength = length;
       }
     }
   }
-  return best;
+  if (shoeBestLength > 0) {
+    if (!otherBest) return 'shoes';
+    if (shoeStrong && shoeBestLength > otherBestLength) return 'shoes';
+    return otherBest;
+  }
+  return otherBest;
+}
+
+export function inferItemTypeFromListing(item = {}, extraValues = []) {
+  const extras = Array.isArray(extraValues) ? extraValues : [extraValues];
+  const direct = inferItemType(
+    item?.title,
+    ...extras.filter((value) => value && value !== item?.brand && value !== item?.brand_title),
+  );
+  const title = item?.title || '';
+  const brand = item?.brand || item?.brand_title || '';
+  if (!direct || direct === 'kids') {
+    const footwearSignal =
+      isFootwearBrand(brand) || isFootwearBrand(title) || hasFootwearCue(`${title} ${brand}`);
+    const shoeSizeSignal =
+      isShoeSize(item?.size) || mentionsShoeSize(`${title} ${brand}`);
+    if (looksLikeNewBalanceShoes(title, brand)) return 'shoes';
+    if (footwearSignal && shoeSizeSignal) return 'shoes';
+  }
+  return direct;
 }
 
 export function inferItemColor(...values) {

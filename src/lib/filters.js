@@ -1,4 +1,4 @@
-import { inferItemType, isItemTypeId } from './item-taxonomy.js';
+import { inferItemTypeFromListing, isItemTypeId } from './item-taxonomy.js';
 
 const MAX_TERMS = 12;
 const MAX_TERM_LENGTH = 80;
@@ -128,11 +128,11 @@ export function itemMatchesFilters(item, filters) {
   }
 
   if (normalized.excludedTypes?.length) {
-    const itemType = item.category || inferItemType(item.title, item.brand);
+    const itemType = inferItemTypeFromListing(item) || item.category || null;
     if (itemType && normalized.excludedTypes.includes(itemType)) return false;
   }
 
-  const price = item.priceCents ?? item.price ?? null;
+  const price = item.priceCents ?? item.price_cents ?? item.price ?? null;
   if (price !== null && normalized.minPriceCents !== null && price < normalized.minPriceCents) return false;
   if (price !== null && normalized.maxPriceCents !== null && price > normalized.maxPriceCents) return false;
   return true;

@@ -242,3 +242,34 @@ test('parseVintedApiItems leaves the age empty when the API has no timestamp', (
   assert.equal(result.items[0].size, null);
   assert.equal(result.items[0].condition, null);
 });
+
+test('parseVintedApiItems classifies shoes from size when the catalogue has no category', () => {
+  const payload = {
+    items: [
+      {
+        id: 201,
+        title: 'Nike Vomero',
+        brand_title: 'Nike',
+        size_title: '42,5',
+        price: { amount: '45.00', currency_code: 'EUR' },
+        photo: { full_size_url: 'https://images1.vinted.net/t/01_1/shoe.webp' },
+        url: '/items/201-nike-vomero',
+      },
+      {
+        id: 202,
+        title: 'Jordan Hoodie',
+        brand_title: 'Jordan',
+        size_title: 'L',
+        price: { amount: '35.00', currency_code: 'EUR' },
+        photo: { full_size_url: 'https://images1.vinted.net/t/01_1/hoodie.webp' },
+        url: '/items/202-jordan-hoodie',
+      },
+    ],
+  };
+
+  const result = parseVintedApiItems(payload, 'https://www.vinted.fr/catalog?search_text=nike');
+
+  assert.equal(result.items.length, 2);
+  assert.equal(result.items[0].category, 'shoes');
+  assert.equal(result.items[1].category, 'tops');
+});

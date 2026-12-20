@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { FEATURES, normalizeFeatureLevel, normalizeRankLimits } from './features.js';
 import { DEFAULT_WEBHOOK_TEMPLATE } from './webhook-template.js';
 import { filtersFromDb } from './lib/filters.js';
-import { inferItemColor, inferItemType } from './lib/item-taxonomy.js';
+import { inferItemColor, inferItemTypeFromListing } from './lib/item-taxonomy.js';
 
 let database;
 let databasePath;
@@ -381,24 +381,48 @@ function migrateMonitorOwnerUniqueness(conn) {
 function backfillItemTaxonomy(conn) {
   const rows = conn
     .prepare(
-      `SELECT id, title, brand, category, color FROM items
-       WHERE category IS NULL OR TRIM(category) = '' OR color IS NULL OR TRIM(color) = ''`,
+      `SELECT id, monitor_id, title, brand, size, condition, category, color
+       FROM items`,
     )
     .all();
-  if (!rows.length) return;
-  const update = conn.prepare('UPDATE items SET category = COALESCE(NULLIF(?, \'\'), category), color = COALESCE(NULLIF(?, \'\'), color) WHERE id = ?');
+  if (!rows.length) return 0;
+
+  const excludedByMonitor = new Map();
+  for (const monitor of conn.prepare('SELECT id, filters_json FROM monitors').all()) {
+    const filters = filtersFromDb(monitor.filters_json);
+    if (filters.excludedTypes.length) {
+      excludedByMonitor.set(monitor.id, new Set(filters.excludedTypes));
+    }
+  }
+
+  const update = conn.prepare('UPDATE items SET category = ?, color = ? WHERE id = ?');
+  const remove = conn.prepare('DELETE FROM items WHERE id = ?');
+  let changed = 0;
   conn.exec('BEGIN IMMEDIATE');
   try {
     for (const row of rows) {
-      const category = row.category || inferItemType(row.title, row.brand);
-      const color = row.color || inferItemColor(row.title);
-      update.run(category, color, row.id);
+      const inferred = inferItemTypeFromListing(row);
+      const category = inferred || row.category || null;
+      const color = row.color || inferItemColor(row.title) || null;
+      if (category !== row.category || color !== row.color) {
+        update.run(category, color, row.id);
+        changed += 1;
+      }
+      const excluded = excludedByMonitor.get(row.monitor_id);
+      if (excluded && category && excluded.has(String(category).toLowerCase())) {
+        remove.run(row.id);
+        changed += 1;
+      }
     }
     conn.exec('COMMIT');
   } catch (error) {
-    conn.exec('ROLLBACK');
+    try {
+      conn.exec('ROLLBACK');
+    } catch {}
     throw error;
   }
+  if (changed) touch();
+  return changed;
 }
 
 function getDb() {
@@ -1029,12 +1053,22 @@ export const db = {
   pruneItemsByTypes(monitorId, types = []) {
     const values = normalizeFilterValues(types);
     if (!monitorId || !values.length) return 0;
-    const placeholders = values.map(() => '?').join(', ');
-    const result = getDb()
-      .prepare(`DELETE FROM items WHERE monitor_id = ? AND LOWER(TRIM(category)) IN (${placeholders})`)
-      .run(monitorId, ...values);
-    if (result.changes > 0) touch();
-    return result.changes;
+    const excluded = new Set(values);
+    const rows = getDb()
+      .prepare('SELECT id, title, brand, size, condition, category FROM items WHERE monitor_id = ?')
+      .all(monitorId);
+    if (!rows.length) return 0;
+    const remove = getDb().prepare('DELETE FROM items WHERE id = ?');
+    let removed = 0;
+    for (const row of rows) {
+      const type = inferItemTypeFromListing(row) || row.category || null;
+      if (type && excluded.has(String(type).trim().toLowerCase())) {
+        remove.run(row.id);
+        removed += 1;
+      }
+    }
+    if (removed > 0) touch();
+    return removed;
   },
 
   insertItems(monitor, items, { baseline = false, notify = false } = {}) {
@@ -1077,7 +1111,7 @@ export const db = {
           item.brand,
           item.size,
           item.condition,
-          item.category || inferItemType(item.title, item.brand),
+          item.category || inferItemTypeFromListing(item),
           item.color || inferItemColor(item.title),
           item.priceCents,
           item.totalPriceCents,
@@ -1818,6 +1852,7 @@ export const db = {
       .prepare('UPDATE users SET vip_manual = 1 WHERE is_vip = 1 AND vip_manual = 0 AND vip_discord = 0')
       .run();
     seedDefaults(conn);
+    backfillItemTaxonomy(conn);
     revision = 0;
     return true;
   },
