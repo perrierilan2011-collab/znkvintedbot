@@ -15,7 +15,8 @@ ZNK COP analyse en continu des recherches, dressings et pages de marque Vinted. 
 - **Message personnalisable** : l'administrateur modifie le contenu, l'auteur, le titre, la description, le pied de page, les deux boutons, la couleur et la photo depuis `/admin`, avec des variables entre accolades. Chaque bouton du webhook peut être activé ou désactivé séparément.
 - **Comptes Discord** : connexion OAuth2 (`identify` + `guilds.join`). Chaque compte ne voit et ne gère que ses propres recherches ; l'administrateur voit tout.
 - **Ajout automatique au serveur** : chaque connexion Discord ajoute le compte au serveur `DISCORD_GUILD_ID`. La commande `/add` reste disponible pour rattraper les comptes existants.
-- **Niveaux d'accès et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP, et choix du niveau **Libre**, **VIP** ou **Admin uniquement** pour chaque fonctionnalité. L'état Discord et Supabase reste visible.
+- **VIP automatique par rôle Discord** : les membres du serveur officiel qui possèdent le rôle configuré par `DISCORD_VIP_ROLE_ID` deviennent VIP automatiquement (à la connexion, toutes les 5 minutes et instantanément quand le rôle change avec l'intent `GuildMembers`). Retirer le rôle retire le VIP accordé par le rôle, sans toucher aux attributions manuelles de l'administrateur.
+- **Niveaux d'accès et panel admin** : statistiques serveur, liste et recherche des comptes, attribution ou retrait du VIP (avec origine manuelle ou rôle Discord), synchronisation manuelle des rôles VIP et choix du niveau **Libre**, **VIP** ou **Admin uniquement** pour chaque fonctionnalité. L'état Discord et Supabase reste visible.
 - **Persistance Supabase** : les comptes, recherches, annonces, favoris, abonnements push, préférences de notification, livraisons et réglages sont sauvegardés dans une table Supabase et restaurés après un redéploiement.
 - **Bot Discord facultatif** : commandes `/znk add`, `feeds`, `remove`, `latest`, `scan`, `status`, et notifications dans un salon.
 - **Dashboard complet** : vue d'ensemble, flux d'annonces filtrable/triable, gestion des recherches, journal des envois, statistiques 7 jours, activité en temps réel (SSE). Chaque carte d'annonce indique depuis combien de temps elle a été reçue sur ZNK COP. Les nouvelles annonces arrivent **une par une en direct**, sans rechargement global ni rafraîchissement périodique de la liste, et les photos en échec sont retentées sans recharger la page. Le mode **une par une** affiche les annonces en colonne verticale, permet de choisir un type et se met à jour automatiquement, sans bouton à cliquer.
@@ -77,8 +78,11 @@ npm test      # tests du parseur, des filtres, des comptes et de la persistance
 | `SCAN_CONCURRENCY` | Non | Scans simultanés (1 à 5, défaut 2). |
 | `DEFAULT_INTERVAL_SECONDS` | Non | Fréquence par défaut (5 à 3600, défaut 5). |
 | `MAX_MONITOR_LINKS` | Non | Nombre maximal de liens par recherche (défaut 10, plafond 100). |
-| `DISCORD_TOKEN` | Non | Active le bot Discord et l'ajout automatique au serveur. |
-| `DISCORD_GUILD_ID` | Recommandé | Serveur cible : enregistrement des commandes et ajout automatique des comptes après connexion. S'il est absent, le premier serveur du bot est utilisé. |
+| `DISCORD_TOKEN` | Non | Active le bot Discord et l'ajout automatique au serveur. Requis pour le VIP automatique par rôle Discord. |
+| `DISCORD_GUILD_ID` | Recommandé | Serveur cible : enregistrement des commandes, ajout automatique des comptes après connexion et vérification du rôle VIP. S'il est absent, le premier serveur du bot est utilisé. |
+| `DISCORD_VIP_ROLE_ID` | Non | Un ou plusieurs IDs (ou noms) de rôles Discord séparés par des virgules qui donnent automatiquement le statut VIP aux membres du serveur officiel. |
+| `DISCORD_VIP_SYNC_SECONDS` | Non | Intervalle de la synchronisation périodique des rôles VIP (30 à 3600, défaut 300). |
+| `DISCORD_MEMBER_INTENT` | Non | `true` active l'intent privilégié `GuildMembers` pour une mise à jour VIP instantanée quand un rôle est ajouté ou retiré (à activer aussi dans le portail développeur Discord). |
 | `VINTED_COOKIE` | Non | Cookie Vinted si une session est nécessaire. |
 | `VINTED_USER_AGENT` | Non | User-Agent HTTP personnalisé. |
 
@@ -103,6 +107,24 @@ ADMIN_DISCORD=123456789012345678,@monpseudo
 ```
 
 Le panel **`/admin`** est réservé à cet administrateur. Il affiche les statistiques du serveur, tous les comptes Discord, une recherche par pseudo ou ID, et un bouton **Passer VIP / Retirer VIP**. Le bouton **Relancer toutes les recherches** reprogramme immédiatement toutes les recherches actives, sans supprimer l'historique ni les réglages. Il permet aussi de choisir le niveau d'accès de chaque fonctionnalité : **Libre**, **VIP** ou **Admin**.
+
+### VIP automatique via un rôle Discord
+
+Pour donner le VIP automatiquement aux membres qui possèdent un rôle précis sur le serveur Discord officiel :
+
+```env
+DISCORD_TOKEN=votre-token-bot
+DISCORD_GUILD_ID=123456789012345678
+DISCORD_VIP_ROLE_ID=123456789012345678
+# Facultatif : mise à jour instantanée lors d'un changement de rôle
+DISCORD_MEMBER_INTENT=true
+```
+
+- `DISCORD_VIP_ROLE_ID` accepte plusieurs IDs et/ou noms de rôles séparés par des virgules (ex. `123456789012345678,987654321098765432`). Les noms de rôles sont résolus via l'API Discord (le bot doit pouvoir lire les rôles du serveur).
+- La vérification a lieu à chaque connexion Discord, périodiquement (par défaut toutes les 5 minutes) et, si `DISCORD_MEMBER_INTENT=true` **et** que l'intent privilégié **Server Members Intent** est activé dans le portail développeur Discord (onglet Bot), instantanément à l'ajout ou au retrait du rôle.
+- Le panel admin permet aussi de lancer une synchronisation manuelle (**Synchroniser les VIP**) et indique l'origine du statut de chaque compte : **manuel**, **rôle Discord** ou les deux.
+- Retirer le rôle Discord retire le VIP accordé par le rôle, mais ne retire jamais un VIP attribué manuellement par l'administrateur. Inversement, retirer manuellement le VIP ne retire pas le VIP issu du rôle tant que le membre possède encore le rôle.
+- Sans l'intent `GuildMembers`, la synchronisation périodique et la vérification à la connexion continuent de fonctionner ; seul le changement de rôle n'est pas instantané.
 
 Par défaut, le scan instantané (5 s), le scan 1 minute, le scan 2 minutes et les liens multiples sont réservés aux VIP. Toutes les autres fonctionnalités sont libres. Le niveau **Admin** réserve une fonctionnalité au seul compte administrateur, y compris face aux comptes VIP. Les comptes standards peuvent conserver une recherche existante mais ne peuvent pas choisir une fréquence verrouillée. Le délai de scan personnalisé est libre entre 5 et 3600 secondes et suit le palier du plus grand préréglage inférieur ou égal (par exemple 42 s dépend du palier 5 s).
 
@@ -169,7 +191,7 @@ La clé secret (ou l'ancienne clé `service_role`) contourne les policies RLS : 
 3. Ajoutez un **volume** monté sur `/data` si vous voulez garder SQLite, ou configurez Supabase pour la persistance.
 4. Renseignez au minimum `PUBLIC_URL`, `SESSION_SECRET`, les variables Discord OAuth (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `ADMIN_DISCORD`), l'ajout automatique (`DISCORD_TOKEN`, `DISCORD_GUILD_ID`) et, si utilisé, Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
 5. Vérifiez que l'URL de retour OAuth déclarée dans Discord correspond exactement à `PUBLIC_URL + /api/auth/discord/callback`.
-6. Déployez. L'URL de production attendue est `https://znkcop.up.railway.app`. Renseignez `PUBLIC_URL=https://znkcop.up.railway.app` et `DISCORD_REDIRECT_URI=https://znkcop.up.railway.app/api/auth/discord/callback` dans les variables du service Railway, puis ajoutez la même adresse de retour dans le portail développeur Discord.
+6. Déployez. L'URL de production attendue est `https://znkvintedcop.up.railway.app`. Renseignez `PUBLIC_URL=https://znkvintedcop.up.railway.app` et `DISCORD_REDIRECT_URI=https://znkvintedcop.up.railway.app/api/auth/discord/callback` dans les variables du service Railway, puis ajoutez la même adresse de retour dans le portail développeur Discord.
 
 Sans volume ni Supabase, la base SQLite est perdue à chaque redéploiement. Le dashboard exige Discord OAuth : configurez toujours `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET`, sinon l'accès reste verrouillé.
 
@@ -242,7 +264,8 @@ Toutes les routes `/api/*` sont protégées par Discord OAuth. Les mutations exi
 | `GET` | `/api/admin/overview` | Statistiques serveur, fonctionnalités, modèle, persistance (admin). |
 | `POST` | `/api/admin/scan-all` | Relancer toutes les recherches actives (admin). |
 | `GET` | `/api/admin/users` | Comptes Discord et recherche (admin). |
-| `PATCH` | `/api/admin/users/:id` | Passer ou retirer le VIP (admin). |
+| `PATCH` | `/api/admin/users/:id` | Passer ou retirer le VIP manuel (admin). |
+| `POST` | `/api/admin/vip-sync` | Synchroniser immédiatement les VIP depuis les rôles Discord (admin). |
 | `PATCH` | `/api/admin/features` | Basculer une fonctionnalité en VIP-only (admin). |
 | `PATCH` | `/api/admin/limits` | Régler les quotas de recherches et d'URLs par grade (admin). |
 | `GET`/`PUT` | `/api/admin/webhook-template` | Lire ou enregistrer le modèle des notifications (admin). |
@@ -265,6 +288,7 @@ src/
   auth.js              OAuth Discord, jetons guilds.join, sessions et admin
   token-crypto.js      chiffrement AES-256-GCM des jetons OAuth
   features.js          catalogue VIP et calcul des droits
+  vip.js               synchronisation VIP automatique via les rôles Discord
   persistence.js       sauvegarde/restauration Supabase
   webhook-template.js  variables, validation et rendu des notifications
   engine.js            planificateur, scans multi-liens, détection

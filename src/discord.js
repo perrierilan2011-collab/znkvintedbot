@@ -19,6 +19,7 @@ import { buildAccess } from './features.js';
 import { filtersToPublic } from './lib/filters.js';
 import { formatRelativeShort, formatMoney, startOfToday } from './lib/util.js';
 import { normalizeVintedUrl } from './lib/vinted.js';
+import { parseVipRoles, vipSync } from './vip.js';
 
 const COLOR = 0x8b5cf6;
 const STATUS_LABELS = {
@@ -621,6 +622,48 @@ async function handleAutocomplete(interaction, actor) {
   await interaction.respond(choices).catch(() => {});
 }
 
+async function handleVipMemberUpdate(oldMember, newMember) {
+  const expected = parseVipRoles();
+  if (!expected.ids.size && !expected.names.size) return;
+  const watchedIds = new Set(expected.ids);
+  if (expected.names.size) {
+    const guild = newMember.guild;
+    if (guild?.roles?.fetch) {
+      try {
+        await guild.roles.fetch();
+      } catch (error) {
+        console.warn(`[vip] Liste des rôles du serveur indisponible : ${error.message}`);
+      }
+    }
+    for (const role of guild?.roles?.cache?.values?.() || []) {
+      if (expected.names.has(String(role.name || '').trim().toLowerCase())) {
+        watchedIds.add(String(role.id));
+      }
+    }
+  }
+  if (!watchedIds.size) return;
+  const oldIds = new Set(oldMember?.roles?.cache ? oldMember.roles.cache.keys() : []);
+  const newIds = new Set(newMember?.roles?.cache ? newMember.roles.cache.keys() : []);
+  let relevant = false;
+  for (const id of watchedIds) {
+    if (oldIds.has(id) !== newIds.has(id)) {
+      relevant = true;
+      break;
+    }
+  }
+  if (!relevant) return;
+  const hasRole = [...watchedIds].some((id) => newIds.has(id));
+  const result = vipSync.applyDiscordVip(newMember.id || newMember.user?.id, hasRole);
+  if (result.changed) {
+    db.addActivity(
+      'vip_role',
+      `${hasRole ? 'VIP activé' : 'VIP retiré'} via le rôle Discord pour ${result.user?.username || newMember.id}`,
+      null,
+      newMember.id || newMember.user?.id,
+    );
+  }
+}
+
 class DiscordService {
   constructor() {
     this.client = null;
@@ -663,7 +706,10 @@ class DiscordService {
   async start() {
     if (!config.discordToken || this.starting) return;
     this.starting = true;
-    const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+    const intents = [GatewayIntentBits.Guilds];
+    // Intent privilégié, à activer aussi dans le portail développeur Discord.
+    if (config.discordMemberIntent) intents.push(GatewayIntentBits.GuildMembers);
+    const client = new Client({ intents });
     this.client = client;
     activeBotClient = client;
 
@@ -679,6 +725,15 @@ class DiscordService {
       } catch (error) {
         console.error('[discord] Enregistrement des commandes impossible :', error.message);
       }
+      if (vipSync.start({ syncNow: true })) {
+        console.log(`[vip] Synchronisation automatique des rôles Discord active (${vipSync.describe().roles.join(', ')}).`);
+      }
+    });
+
+    client.on('guildMemberUpdate', (oldMember, newMember) => {
+      void handleVipMemberUpdate(oldMember, newMember).catch((error) => {
+        console.warn(`[vip] Mise à jour du membre impossible : ${error.message}`);
+      });
     });
 
     client.on('interactionCreate', async (interaction) => {
@@ -688,6 +743,7 @@ class DiscordService {
         try {
           const user = ensureDiscordUser(interaction.user);
           actor = actorFromUser(user, 'discord');
+          void vipSync.syncUserThrottled(user.id);
         } catch (error) {
           console.error('[discord] Compte impossible à enregistrer :', error.message);
         }

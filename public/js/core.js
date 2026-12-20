@@ -75,7 +75,7 @@ export const ICON = (name, className = 'icon') =>
   `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
 export const state = {
-  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.16.0' },
+  auth: { required: true, authenticated: false, oauth: false, autoJoin: false, user: null, version: '1.20.0' },
   access: null,
   overview: null,
   monitors: [],
@@ -407,6 +407,7 @@ export function itemCard(item, { compact = false, arriving = false, priority = f
       <a class="listing-media${image ? '' : ' is-image-failed'}" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(openLabel)}">
         <div class="listing-image-fallback">${ICON('tag')}<span>${esc(t('Image indisponible'))}</span></div>
         ${image}
+        <span class="listing-scanline" aria-hidden="true"></span>
         ${item.isNew ? `<span class="badge-new"><span class="live-dot"></span>${esc(t('Nouveau'))}</span>` : ''}
         ${item.favouriteCount ? `<span class="listing-fav">${ICON('heart')}${formatCompact(item.favouriteCount)}</span>` : ''}
         <span class="listing-source" data-i18n-skip>${esc(monitorName)}</span>
@@ -440,6 +441,27 @@ export function itemCard(item, { compact = false, arriving = false, priority = f
   `;
 }
 
+let pendingRequests = 0;
+let busyTimer = null;
+
+function trackRequestStart() {
+  pendingRequests += 1;
+  if (pendingRequests === 1) {
+    clearTimeout(busyTimer);
+    busyTimer = setTimeout(() => {
+      if (pendingRequests > 0) document.documentElement.classList.add('is-busy');
+    }, 140);
+  }
+}
+
+function trackRequestEnd() {
+  pendingRequests = Math.max(0, pendingRequests - 1);
+  if (pendingRequests === 0) {
+    clearTimeout(busyTimer);
+    document.documentElement.classList.remove('is-busy');
+  }
+}
+
 export async function api(path, { method = 'GET', body, headers = {}, authAware = true } = {}) {
   const requestHeaders = { accept: 'application/json', ...headers };
   if (method !== 'GET') {
@@ -449,10 +471,12 @@ export async function api(path, { method = 'GET', body, headers = {}, authAware 
   const options = { method, headers: requestHeaders, credentials: 'same-origin' };
   if (body !== undefined) options.body = JSON.stringify(body);
 
+  trackRequestStart();
   let response;
   try {
     response = await fetch(path, options);
   } catch {
+    trackRequestEnd();
     throw new Error('Connexion impossible. Vérifiez votre réseau puis réessayez.');
   }
 
@@ -461,6 +485,7 @@ export async function api(path, { method = 'GET', body, headers = {}, authAware 
   if (contentType.includes('application/json')) {
     data = await response.json().catch(() => null);
   }
+  trackRequestEnd();
 
   if (response.status === 401 && authAware) {
     showLogin();
@@ -478,7 +503,7 @@ export async function api(path, { method = 'GET', body, headers = {}, authAware 
 
 export function toast({ title, message = '', type = 'info', duration = 4200 } = {}) {
   if (!toastStack) return;
-  const icon = type === 'success' ? 'check' : type === 'error' ? 'alert' : type === 'live' ? 'zap' : 'bell';
+  const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'alert' : type === 'live' ? 'zap' : 'bell';
   const element = document.createElement('div');
   element.className = `toast is-${type}`;
   element.innerHTML = `

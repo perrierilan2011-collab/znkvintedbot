@@ -1,3 +1,5 @@
+import { hasConsent, readConsent } from './consent.js';
+
 const STORAGE_KEY = 'znk-language';
 const SUPPORTED = new Set(['en', 'fr']);
 
@@ -1222,6 +1224,162 @@ const FR_TO_EN = {
     'Safari: Share button, then “Add to Home Screen”.',
   'Navigateur : menu ou icône d’installation, puis « Installer l’application ».':
     'Browser: install menu or icon, then “Install app”.',
+
+  // Theme, consent and UI effects
+  'Activer le thème clair': 'Switch to light theme',
+  'Activer le thème sombre': 'Switch to dark theme',
+  'Préférences enregistrées': 'Preferences saved',
+  'Vos choix sont appliqués sur cet appareil.': 'Your choices are applied on this device.',
+  'Seul le stockage strictement nécessaire est conservé.': 'Only strictly necessary storage is kept.',
+  'Dernière mise à jour': 'Last updated',
+  'Aucun choix enregistré pour le moment.': 'No choice saved yet.',
+  'Copié': 'Copied',
+  'Copie impossible': 'Copy failed',
+  'Copiez le texte manuellement.': 'Copy the text manually.',
+  'Exemple copié': 'Example copied',
+  'Remplacez « nike » par votre recherche.': 'Replace “nike” with your search.',
+  'Adresse du site copiée': 'Site address copied',
+  'Lien Vinted copié': 'Vinted link copied',
+  'Confidentialité / Cookies': 'Privacy / Cookies',
+  'CONFIDENTIALITÉ / COOKIES': 'PRIVACY / COOKIES',
+  'Vos préférences, votre choix.': 'Your preferences, your choice.',
+  "ZNK COP n'utilise aucun cookie publicitaire. Vous choisissez ce que cet appareil mémorise : langue, thème et mode d'affichage.":
+    'ZNK COP uses no advertising cookies. You choose what this device remembers: language, theme and listing view.',
+  Personnaliser: 'Customise',
+  'Tout refuser': 'Refuse all',
+  'Tout accepter': 'Accept all',
+  'Cookies & confidentialité': 'Cookies & privacy',
+  'Choisissez ce que nous mémorisons.': 'Choose what we remember.',
+  'Aucun traceur publicitaire. Seulement des préférences utiles, stockées dans votre navigateur.':
+    'No advertising trackers. Only useful preferences, stored in your browser.',
+  'Strictement nécessaire': 'Strictly necessary',
+  'Session de connexion Discord et mémorisation de votre choix de consentement. Toujours actif.':
+    'Discord sign-in session and your consent choice. Always on.',
+  'Toujours actif': 'Always on',
+  Préférences: 'Preferences',
+  "Langue de l'interface (FR / EN) et thème clair ou sombre.":
+    'Interface language (FR / EN) and light or dark theme.',
+  "Confort d'affichage": 'Display comfort',
+  "Mémorise le mode d'affichage des annonces (grille ou flux une par une).":
+    'Remembers how listings are shown (grid or one-by-one feed).',
+  'Enregistrer mes choix': 'Save my choices',
+  Cookies: 'Cookies',
+  'Préférences cookies': 'Cookie preferences',
+  'Revenir en haut de la page': 'Back to top',
+  HAUT: 'TOP',
+  'Aller au contenu': 'Skip to content',
+  'Sections de la page': 'Page sections',
+  'Chiffres clés': 'Key figures',
+
+  // Section headings (split for highlighted accents)
+  'Vos recherches,': 'Your searches,',
+  "en un coup d'œil.": 'at a glance.',
+  'sous contrôle.': 'under control.',
+  'Le serveur,': 'The server,',
+  'Les trouvailles': 'What your searches',
+  'de vos recherches.': 'find.',
+  'Chaque trouvaille,': 'Every find,',
+  'au bon endroit.': 'in the right place.',
+  'Vos alertes,': 'Your alerts,',
+  'exactement comme vous voulez.': 'exactly how you want them.',
+
+  // Hold / morphing feedback
+  'Maintenez le bouton pour confirmer': 'Hold the button to confirm',
+  'Maintenez pour confirmer': 'Hold to confirm',
+  'Traitement…': 'Processing…',
+  'Relance…': 'Restarting…',
+  'Synchronisation…': 'Syncing…',
+  Synchronisé: 'Synced',
+  Échec: 'Failed',
+  'Supprimer définitivement': 'Delete permanently',
+  Supprimer: 'Delete',
+  Tester: 'Test',
+  Scanner: 'Scan',
+  Activité: 'Activity',
+  Actualiser: 'Refresh',
+  Ouvrir: 'Open',
+  Prix: 'Price',
+  Catégorie: 'Category',
+  État: 'Condition',
+  Marque: 'Brand',
+  Taille: 'Size',
+  Couleur: 'Colour',
+  'Tout relancer': 'Rescan all',
+  'Retirer tous les appareils': 'Remove all devices',
+  'Tout voir': 'View all',
+
+  // VIP sync and badges
+  'VIP par rôle Discord': 'VIP via Discord role',
+  'Synchronisation automatique avec le rôle configuré.': 'Automatic sync with the configured role.',
+  'Configurez DISCORD_VIP_ROLE_ID pour activer la synchronisation.':
+    'Set DISCORD_VIP_ROLE_ID to enable syncing.',
+  ACTIF: 'ACTIVE',
+  'NON CONFIGURÉ': 'NOT CONFIGURED',
+  'TOKEN MANQUANT': 'TOKEN MISSING',
+  'Rôle(s) surveillé(s)': 'Watched role(s)',
+  'Intervalle de synchronisation': 'Sync interval',
+  'Toutes les': 'Every',
+  'Synchroniser les VIP': 'Sync VIPs',
+  'Synchronisation VIP terminée': 'VIP sync complete',
+  'Synchronisation VIP indisponible : configurez DISCORD_VIP_ROLE_ID et DISCORD_TOKEN.':
+    'VIP sync unavailable: configure DISCORD_VIP_ROLE_ID and DISCORD_TOKEN.',
+  'Les VIP manuels restent VIP même sans le rôle. Retirer le rôle ne retire que le VIP Discord.':
+    'Manual VIPs stay VIP without the role. Removing the role only removes Discord VIP.',
+  'Rôle Discord': 'Discord role',
+  Manuel: 'Manual',
+  'Attribution manuelle': 'Manual grant',
+  'VIP manuel': 'Manual VIP',
+  'Retirer VIP manuel': 'Remove manual VIP',
+  'VIP manuel activé': 'Manual VIP enabled',
+  'VIP manuel retiré': 'Manual VIP removed',
+  'Statut VIP retiré': 'VIP status removed',
+  'Statut VIP activé': 'VIP status enabled',
+  'Compte passé en VIP': 'Account upgraded to VIP',
+  'Votre rôle Discord vous donne accès aux fonctions VIP.':
+    'Your Discord role unlocks VIP features.',
+  'Les limites standard s’appliquent à nouveau.': 'Standard limits apply again.',
+  'Compte VIP': 'VIP account',
+  'VIP · rôle Discord': 'VIP · Discord role',
+  'VIP · manuel': 'VIP · manual',
+  'VIP · manuel + rôle': 'VIP · manual + role',
+  'Recherche mise à jour': 'Search updated',
+  'Recherche supprimée': 'Search deleted',
+  'Recherche en pause': 'Search paused',
+  'Recherche reprise': 'Search resumed',
+  'Scan lancé': 'Scan started',
+  'Flux actualisé': 'Feed refreshed',
+  'Panel actualisé': 'Admin panel refreshed',
+  'Statut VIP': 'VIP status',
+  'Le statut VIP est invalide.': 'Invalid VIP status.',
+  'Accès administrateur requis.': 'Administrator access required.',
+  'Accorder manuellement le statut VIP.': 'Grant VIP status manually.',
+  'Retirer uniquement le VIP accordé manuellement.': 'Remove only the manually granted VIP.',
+  'Ce compte est déjà VIP via son rôle Discord. Ajouter un VIP manuel.':
+    'This account is already VIP via its Discord role. Add a manual VIP.',
+  'Copier le lien Vinted': 'Copy Vinted link',
+  'Copier l’adresse du site': 'Copy site address',
+  'Activation…': 'Enabling…',
+  'Retrait…': 'Removing…',
+  'Envoi…': 'Sending…',
+  'Synchronisation impossible': 'Sync failed',
+  Désactivées: 'Disabled',
+  Page: 'Page',
+  'Accès VIP par rôle': 'VIP access by role',
+  'Adresse du tableau de bord': 'Dashboard address',
+  'Alertes Discord': 'Discord alerts',
+  "Centre d'opérations Vinted": 'Vinted operations centre',
+  'Chaque recherche Vinted est analysée à son propre rythme.':
+    'Every Vinted search is scanned at its own pace.',
+  'Détection en continu': 'Continuous detection',
+  ENVOYÉ: 'SENT',
+  NOUVEAU: 'NEW',
+  'Haut de page': 'Back to top',
+  'Photo, prix et lien direct, sans doublon ni bruit.':
+    'Photo, price and direct link, no duplicates or noise.',
+  'Publiée par l’administrateur.': 'Published by the administrator.',
+  'Votre grade Discord débloque les limites étendues automatiquement.':
+    'Your Discord role automatically unlocks extended limits.',
+  'recherches scannées': 'searches scanned',
 };
 
 const PATTERNS = [
@@ -1433,6 +1591,8 @@ const NORMALIZED_DICTIONARY = new Map(
 const storage = {
   get() {
     try {
+      const consent = readConsent();
+      if (consent && !consent.preferences) return null;
       return localStorage.getItem(STORAGE_KEY);
     } catch {
       return null;
@@ -1440,6 +1600,7 @@ const storage = {
   },
   set(value) {
     try {
+      if (!hasConsent('preferences')) return;
       localStorage.setItem(STORAGE_KEY, value);
     } catch {
       /* ignore */

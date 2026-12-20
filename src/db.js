@@ -216,6 +216,12 @@ export function initDatabase(dataDir) {
   ensureColumn(database, 'users', 'oauth_refresh_token', 'TEXT');
   ensureColumn(database, 'users', 'oauth_token_expires_at', 'TEXT');
   ensureColumn(database, 'users', 'oauth_scopes', 'TEXT');
+  ensureColumn(database, 'users', 'vip_manual', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(database, 'users', 'vip_discord', 'INTEGER NOT NULL DEFAULT 0');
+  // Les comptes VIP créés avant le suivi des sources étaient tous attribués manuellement.
+  database
+    .prepare('UPDATE users SET vip_manual = 1 WHERE is_vip = 1 AND vip_manual = 0 AND vip_discord = 0')
+    .run();
   migrateMonitorOwnerUniqueness(database);
   database.exec(`
     CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
@@ -649,12 +655,48 @@ export const db = {
   },
 
   setUserVip(id, vip) {
+    const existing = this.getUser(id);
+    if (!existing) return null;
+    const manual = vip ? 1 : 0;
+    const isVip = manual || Number(existing.vip_discord) ? 1 : 0;
     const now = nowIso();
+    const vipSince = isVip ? (Number(existing.is_vip) && existing.vip_since ? existing.vip_since : now) : null;
     const result = getDb()
-      .prepare('UPDATE users SET is_vip = ?, vip_since = ?, updated_at = ? WHERE id = ?')
-      .run(vip ? 1 : 0, vip ? now : null, now, id);
+      .prepare(
+        'UPDATE users SET is_vip = ?, vip_manual = ?, vip_since = ?, updated_at = ? WHERE id = ?',
+      )
+      .run(isVip, manual, vipSince, now, id);
     if (result.changes) touch();
     return result.changes > 0 ? this.getUser(id) : null;
+  },
+
+  setUserDiscordVip(id, hasRole) {
+    const existing = this.getUser(id);
+    if (!existing) return { user: null, changed: false };
+    const discord = hasRole ? 1 : 0;
+    const isVip = Number(existing.vip_manual) || discord ? 1 : 0;
+    if (Number(existing.vip_discord) === discord && Number(existing.is_vip) === isVip) {
+      return { user: existing, changed: false };
+    }
+    const now = nowIso();
+    const vipSince = isVip ? (Number(existing.is_vip) && existing.vip_since ? existing.vip_since : now) : null;
+    getDb()
+      .prepare(
+        'UPDATE users SET is_vip = ?, vip_discord = ?, vip_since = ?, updated_at = ? WHERE id = ?',
+      )
+      .run(isVip, discord, vipSince, now, id);
+    touch();
+    return { user: this.getUser(id), changed: true };
+  },
+
+  listUsersForVipSync(limit = 1000) {
+    const safeLimit = Math.min(5000, Math.max(1, Number(limit) || 1000));
+    return getDb()
+      .prepare(
+        `SELECT id, username, is_vip, vip_manual, vip_discord
+         FROM users ORDER BY updated_at DESC LIMIT ?`,
+      )
+      .all(safeLimit);
   },
 
   claimUnownedMonitors(userId) {
@@ -1770,6 +1812,11 @@ export const db = {
     } finally {
       conn.exec('PRAGMA foreign_keys = ON');
     }
+    // Les anciennes sauvegardes ne connaissent pas encore les sources VIP :
+    // un compte VIP restauré sans source est considéré comme attribué à la main.
+    conn
+      .prepare('UPDATE users SET vip_manual = 1 WHERE is_vip = 1 AND vip_manual = 0 AND vip_discord = 0')
+      .run();
     seedDefaults(conn);
     revision = 0;
     return true;

@@ -1,15 +1,20 @@
-const VERSION = '1.19.17';
+const VERSION = '1.20.0';
 const CACHE = `znk-cop-${VERSION}`;
 const SHELL = [
   '/',
   '/styles.css',
   '/app.js',
+  '/js/theme-init.js',
+  '/js/consent.js',
+  '/js/ui-effects.js',
   '/js/core.js',
   '/js/views.js',
   '/js/i18n.js',
   '/js/live-refresh.js',
   '/js/notification-prefs.js',
   '/js/notification-center.js',
+  '/fonts/manrope-latin.woff2',
+  '/fonts/jetbrains-mono-latin.woff2',
   '/manifest.webmanifest',
   '/icons/favicon-32.png',
   '/icons/icon-192.png',

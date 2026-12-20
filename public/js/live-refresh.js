@@ -1,3 +1,5 @@
+import { hasConsent } from './consent.js';
+
 export const IMAGE_RETRY_LIMIT = 4;
 export const LISTING_VIEW_STORAGE_KEY = 'znk-listing-view';
 
@@ -21,6 +23,9 @@ export function readListingView(storage) {
 export function writeListingView(view, storage) {
   const normalized = normalizeListingView(view);
   try {
+    // Le stockage explicite (tests, migrations) reste autorisé ; le stockage
+    // navigateur par défaut dépend du consentement « confort ».
+    if (!storage && !hasConsent('comfort')) return normalized;
     const target = storage ?? globalThis.localStorage;
     target?.setItem(LISTING_VIEW_STORAGE_KEY, normalized);
   } catch {}

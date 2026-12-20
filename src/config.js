@@ -11,7 +11,14 @@ function integer(value, fallback, min, max) {
   return Math.min(max, Math.max(min, parsed));
 }
 
-const PRODUCTION_URL = 'https://znkcop.up.railway.app';
+const PRODUCTION_URL = 'https://znkvintedcop.up.railway.app';
+
+function envList(value) {
+  return String(value || '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
 
 function normalizeBaseUrl(value) {
   if (!value) return '';
@@ -121,6 +128,9 @@ export const config = {
   discordClientId: process.env.DISCORD_CLIENT_ID || '',
   discordClientSecret: process.env.DISCORD_CLIENT_SECRET || '',
   discordGuildId: process.env.DISCORD_GUILD_ID || '',
+  discordVipRoles: envList(process.env.DISCORD_VIP_ROLE_ID || process.env.DISCORD_VIP_ROLES),
+  discordVipSyncSeconds: integer(process.env.DISCORD_VIP_SYNC_SECONDS, 300, 30, 3600),
+  discordMemberIntent: /^(1|true|yes|on)$/i.test(String(process.env.DISCORD_MEMBER_INTENT || '').trim()),
   discordRedirectUri:
     process.env.DISCORD_REDIRECT_URI || `${publicUrl}/api/auth/discord/callback`,
   adminDiscord: process.env.ADMIN_DISCORD || process.env.ADMIN_DISCORD_ID || '',
@@ -142,5 +152,5 @@ export const config = {
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.19.17',
+  version: '1.20.0',
 };

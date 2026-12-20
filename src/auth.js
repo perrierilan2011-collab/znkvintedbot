@@ -106,8 +106,20 @@ export function avatarUrl(user) {
   }
 }
 
+export function vipSourceFor(user) {
+  if (!user || !Number(user.is_vip)) return null;
+  const manual = Boolean(Number(user.vip_manual));
+  const discord = Boolean(Number(user.vip_discord));
+  if (manual && discord) return 'manual+discord';
+  if (discord) return 'discord';
+  if (manual) return 'manual';
+  // Comptes VIP historiques sans source enregistrée : attribution manuelle.
+  return 'manual';
+}
+
 export function publicUser(user) {
   if (!user) return null;
+  const vipSource = vipSourceFor(user);
   return {
     id: user.id,
     username: user.username,
@@ -116,6 +128,9 @@ export function publicUser(user) {
     avatarUrl: avatarUrl(user),
     isAdmin: Boolean(user.is_admin),
     isVip: Boolean(user.is_vip),
+    vipSource,
+    vipManual: vipSource === 'manual' || vipSource === 'manual+discord',
+    vipDiscord: Boolean(Number(user.vip_discord)),
     vipSince: user.vip_since || null,
     monitorCount: Number(user.monitor_count ?? 0),
     createdAt: user.created_at,
@@ -125,6 +140,7 @@ export function publicUser(user) {
 
 export function actorFromUser(user, mode = 'discord') {
   if (!user) return null;
+  const vipSource = vipSourceFor(user);
   return {
     id: user.id,
     username: user.username,
@@ -132,6 +148,7 @@ export function actorFromUser(user, mode = 'discord') {
     avatarUrl: avatarUrl(user),
     isAdmin: Boolean(user.is_admin),
     isVip: Boolean(user.is_vip),
+    vipSource,
     mode,
   };
 }

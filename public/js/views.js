@@ -48,6 +48,62 @@ function eyebrowDate() {
   return `<span class="date-chip">${formatDateEyebrow()}</span>`;
 }
 
+function pageEyebrow(index, label, extra = true) {
+  return `<div class="eyebrow"><span class="eyebrow-index">${index}</span><span class="eyebrow-rule"></span><span>${label}</span>${
+    extra ? ` <span class="meta-separator"></span> ${eyebrowDate()}` : ''
+  }</div>`;
+}
+
+function anchorNav(items = []) {
+  if (!items.length) return '';
+  return `
+    <nav class="page-anchors" aria-label="${esc(t('Sections de la page'))}">
+      ${items
+        .map(
+          ([index, href, label]) =>
+            `<a class="anchor-link" href="${esc(href)}"><span class="anchor-index">${index}</span><span>${esc(label)}</span></a>`,
+        )
+        .join('')}
+    </nav>
+  `;
+}
+
+function copyButton(value, label, { className = 'icon-btn mini copy-confirm' } = {}) {
+  return `<button class="${className}" type="button" data-action="copy-text" data-copy="${esc(value)}" aria-label="${esc(label)}" title="${esc(label)}">${ICON('copy')}</button>`;
+}
+
+function statSkeleton() {
+  return `
+    <div class="kpi-card kpi-skeleton" aria-hidden="true">
+      <div class="skeleton skeleton-line tiny"></div>
+      <div class="skeleton skeleton-value"></div>
+      <div class="skeleton skeleton-line short"></div>
+    </div>
+  `;
+}
+
+function cardSkeleton(rows = 3) {
+  return `
+    <div class="panel skeleton-panel" aria-hidden="true">
+      <div class="skeleton skeleton-line tiny"></div>
+      <div class="skeleton skeleton-line medium"></div>
+      ${Array.from({ length: rows })
+        .map(
+          () => `
+            <div class="skeleton-row">
+              <div class="skeleton skeleton-avatar"></div>
+              <div class="skeleton-row-copy">
+                <div class="skeleton skeleton-line"></div>
+                <div class="skeleton skeleton-line short"></div>
+              </div>
+            </div>
+          `,
+        )
+        .join('')}
+    </div>
+  `;
+}
+
 function kpiCard({ label, value, unit = '', icon, detail, accent = false }) {
   return `
     <article class="kpi-card${accent ? ' is-accent' : ''}">
@@ -103,7 +159,7 @@ function renderActivity(activity = []) {
   `;
 }
 
-function renderChart(days = []) {
+function renderChart(days = [], { id = 'overview-volume' } = {}) {
   const safeDays = days.length
     ? days
     : Array.from({ length: 7 }).map((_, index) => {
@@ -114,7 +170,7 @@ function renderChart(days = []) {
   const max = Math.max(1, ...safeDays.map((day) => Number(day.count) || 0));
   const total = safeDays.reduce((sum, day) => sum + (Number(day.count) || 0), 0);
   return `
-    <section class="panel chart-panel">
+    <section class="panel chart-panel" id="${esc(id)}">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">${ICON('trend')}Volume capté</h2>
@@ -156,7 +212,7 @@ function renderChart(days = []) {
 
 function activityPanel(activity = []) {
   return `
-    <section class="panel activity-panel">
+    <section class="panel activity-panel" id="overview-activity">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">${ICON('activity')}Activité</h2>
@@ -234,8 +290,8 @@ export function renderOverviewPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>Vue d'ensemble <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>Vos recherches, en un coup d'œil.</h1>
+        ${pageEyebrow('01', "Vue d'ensemble")}
+        <h1>Vos recherches, <em>en un coup d'œil.</em></h1>
         <p>${
           monitors.length
             ? `${formatNumber(active)} ${plural(active, 'recherche')} active${active > 1 ? 's' : ''} analyse${active > 1 ? 'nt' : ''} Vinted en continu. Chaque nouveauté atterrit ici, puis dans votre Discord.`
@@ -245,7 +301,14 @@ export function renderOverviewPage() {
       ${pageActions()}
     </div>
 
-    <div class="kpi-grid">
+    ${anchorNav([
+      ['01', '#overview-metrics', t('Chiffres clés')],
+      ['02', '#overview-latest', t('Dernières trouvailles')],
+      ['03', '#overview-volume', t('Volume capté')],
+      ['04', '#overview-activity', t('Activité')],
+    ])}
+
+    <div class="kpi-grid" id="overview-metrics">
       ${kpiCard({
         label: 'Annonces suivies',
         value: stats.totalItems,
@@ -276,7 +339,7 @@ export function renderOverviewPage() {
 
     <div class="overview-grid">
       <div class="overview-main">
-        <section class="panel">
+        <section class="panel" id="overview-latest">
           <div class="panel-head">
             <div>
               <h2 class="panel-title">${ICON('tag')}Dernières trouvailles</h2>
@@ -314,9 +377,16 @@ export function renderOverviewPage() {
 
 function renderInitialLoader() {
   main.innerHTML = `
-    <div class="initial-loader">
-      <span class="loader-ring"></span>
-      <p>Chargement des recherches…</p>
+    <div class="page-loading-skeleton" aria-busy="true" aria-live="polite">
+      <div class="skeleton skeleton-eyebrow"></div>
+      <div class="skeleton skeleton-title"></div>
+      <div class="skeleton skeleton-subtitle"></div>
+      <div class="kpi-grid">${Array.from({ length: 4 }).map(statSkeleton).join('')}</div>
+      <div class="overview-grid">
+        <div class="overview-main">${cardSkeleton(4)}</div>
+        <aside class="overview-side">${cardSkeleton(2)}${cardSkeleton(3)}</aside>
+      </div>
+      <span class="sr-only">Chargement des recherches…</span>
     </div>
   `;
 }
@@ -595,13 +665,11 @@ export function facetSearch(menu, query) {
   });
 }
 
-export function updateListingsUI() {
+export function updateListingsMetaUI() {
   if (state.route !== '/annonces') return;
-  const grid = $('#listings-grid');
   const count = $('#listings-count');
   const layout = $('.listings-layout');
   const footer = $('#listings-footer');
-  if (grid) reconcileListingsGrid(grid);
   if (count) {
     count.textContent = `${formatNumber(state.listingTotal)} ${plural(state.listingTotal, 'annonce')}`;
   }
@@ -613,6 +681,13 @@ export function updateListingsUI() {
   }
   updateFeedToolbar();
   updateListingFacetsUI();
+}
+
+export function updateListingsUI() {
+  if (state.route !== '/annonces') return;
+  const grid = $('#listings-grid');
+  if (grid) reconcileListingsGrid(grid);
+  updateListingsMetaUI();
 }
 
 function publicListingBanner(monitor) {
@@ -720,8 +795,8 @@ export function renderFavoritesPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>${esc(t('Favoris'))} <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>${esc(t('Vos favoris.'))}</h1>
+        ${pageEyebrow('03', esc(t('Favoris')))}
+        <h1><em>${esc(t('Vos favoris.'))}</em></h1>
         <p>${esc(t('Toutes les annonces que vous gardez de côté, au même endroit.'))}</p>
       </div>
       <div class="page-actions">
@@ -765,8 +840,8 @@ export function renderListingsPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>Flux d'annonces <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>Les trouvailles de vos recherches.</h1>
+        ${pageEyebrow('02', "Flux d'annonces")}
+        <h1>Les trouvailles <em>de vos recherches.</em></h1>
         <p>Toutes les annonces captées par vos recherches, au même endroit. Cliquez sur une annonce pour l'ouvrir sur Vinted.</p>
       </div>
       ${pageActions({
@@ -881,7 +956,8 @@ function monitorCard(monitor) {
         <div class="monitor-actions-head">
           ${
             canManage
-              ? `<button class="icon-btn mini" type="button" data-action="export-monitor" data-id="${esc(monitor.id)}" aria-label="${t('Télécharger les réglages de cette recherche')}" title="${t('Télécharger les réglages')}">
+              ? `${copyButton(monitor.url, t('Copier le lien Vinted'))}
+                <button class="icon-btn mini" type="button" data-action="export-monitor" data-id="${esc(monitor.id)}" aria-label="${t('Télécharger les réglages de cette recherche')}" title="${t('Télécharger les réglages')}">
                   ${ICON('download')}
                 </button>
                 <button class="icon-btn mini" type="button" data-action="toggle-monitor" data-id="${esc(monitor.id)}" aria-label="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}" title="${monitor.enabled ? 'Mettre en pause' : 'Reprendre'}">
@@ -947,8 +1023,8 @@ export function renderMonitorsPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>Recherches <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>Vos recherches, sous contrôle.</h1>
+        ${pageEyebrow('04', 'Recherches')}
+        <h1>Vos recherches, <em>sous contrôle.</em></h1>
         <p>Recherches, dressings, marques : chaque recherche est analysée à son propre rythme. Les nouveautés sont mémorisées, puis poussées sur Discord.</p>
         <p class="page-share-hint">${ICON('download')}<span>${esc(t('Partagez une recherche : téléchargez ses réglages, puis importez le fichier chez l’autre personne.'))}</span></p>
       </div>
@@ -1047,8 +1123,8 @@ export function renderPublicPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>${t('Catalogue partagé')} <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>${t('Recherches publiques')}</h1>
+        ${pageEyebrow('05', esc(t('Catalogue partagé')))}
+        <h1><em>${esc(t('Recherches publiques'))}</em></h1>
         <p>${t('Les recherches publiées par l’administrateur sont visibles par tous. Cliquez sur une recherche pour voir ses annonces, sur + pour l’ajouter à vos recherches, puis sur le cœur pour modifier votre copie.')}</p>
       </div>
       ${adminActions}
@@ -1207,8 +1283,8 @@ export function renderAlertsPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>Notifications <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>Chaque trouvaille, au bon endroit.</h1>
+        ${pageEyebrow('06', 'Notifications')}
+        <h1>Chaque trouvaille, <em>au bon endroit.</em></h1>
         <p>Quand une annonce apparaît, ZNK COP l'envoie sur Discord avec sa photo, son prix et un lien direct — sans jamais noyer le salon.</p>
       </div>
       <div class="page-actions">
@@ -1317,6 +1393,15 @@ function adminUserRow(user) {
   const avatar = user.avatarUrl
     ? `<img src="${esc(user.avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
     : esc((name || '?').slice(0, 1).toUpperCase());
+  const vipSource = user.vipSource || null;
+  const vipManual = user.vipManual ?? (vipSource === 'manual' || vipSource === 'manual+discord');
+  const vipDiscord = user.vipDiscord ?? (vipSource === 'discord' || vipSource === 'manual+discord');
+  const vipButtonLabel = vipManual ? t('Retirer VIP manuel') : vipDiscord ? t('VIP manuel') : t('Passer VIP');
+  const vipButtonTitle = vipDiscord && !vipManual
+    ? t('Ce compte est déjà VIP via son rôle Discord. Ajouter un VIP manuel.')
+    : vipManual
+      ? t('Retirer uniquement le VIP accordé manuellement.')
+      : t('Accorder manuellement le statut VIP.');
   return `
     <div class="admin-user-row">
       <div class="admin-user-avatar">${avatar}</div>
@@ -1325,6 +1410,8 @@ function adminUserRow(user) {
           <strong data-i18n-skip>${esc(name)}</strong>
           ${user.isAdmin ? '<span class="admin-badge">ADMIN</span>' : ''}
           ${user.isVip ? `<span class="vip-badge">${ICON('crown')} VIP</span>` : ''}
+          ${vipDiscord ? `<span class="pill pill-cyan vip-source-badge" title="${esc(t('Rôle Discord'))}">${ICON('discord')} ${esc(t('Rôle Discord'))}</span>` : ''}
+          ${vipManual ? `<span class="pill vip-source-badge" title="${esc(t('Attribution manuelle'))}">${ICON('key')} ${esc(t('Manuel'))}</span>` : ''}
         </div>
         <span data-i18n-skip>@${esc(user.username || user.id)} <span class="meta-separator"></span> ${esc(user.id)}</span>
       </div>
@@ -1332,9 +1419,9 @@ function adminUserRow(user) {
         <span><strong>${formatNumber(user.monitorCount)}</strong> ${user.monitorCount > 1 ? (getLanguage() === 'en' ? 'searches' : 'recherches') : (getLanguage() === 'en' ? 'search' : 'recherche')}</span>
         <span title="${esc(formatDateTime(user.createdAt))}">${getLanguage() === 'en' ? 'Joined' : 'Inscrit'} ${esc(relativeTime(user.createdAt))}</span>
       </div>
-      <button class="btn ${user.isVip ? 'btn-ghost' : 'btn-primary'} btn-sm admin-vip-btn" type="button" data-action="toggle-vip" data-id="${esc(user.id)}" data-vip="${user.isVip ? 'true' : 'false'}">
+      <button class="btn ${vipManual ? 'btn-ghost' : vipDiscord ? 'btn-quiet' : 'btn-primary'} btn-sm admin-vip-btn" type="button" data-action="toggle-vip" data-id="${esc(user.id)}" data-vip="${vipManual ? 'true' : 'false'}" title="${esc(vipButtonTitle)}">
         ${ICON('crown')}
-        <span>${user.isVip ? 'Retirer VIP' : 'Passer VIP'}</span>
+        <span>${esc(vipButtonLabel)}</span>
       </button>
     </div>
   `;
@@ -1433,9 +1520,16 @@ export function renderAdminPage() {
   }
   if (!state.admin) {
     main.innerHTML = `
-      <div class="initial-loader">
-        <span class="loader-ring"></span>
-        <p>Chargement du panel admin…</p>
+      <div class="page-loading-skeleton page-loading-admin" aria-busy="true" aria-live="polite">
+        <div class="skeleton skeleton-eyebrow"></div>
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-subtitle"></div>
+        <div class="kpi-grid admin-kpi-grid">${Array.from({ length: 4 }).map(statSkeleton).join('')}</div>
+        <div class="admin-grid">
+          ${cardSkeleton(5)}
+          <div class="admin-side">${cardSkeleton(3)}${cardSkeleton(2)}</div>
+        </div>
+        <span class="sr-only">Chargement du panel admin…</span>
       </div>
     `;
     return;
@@ -1448,6 +1542,17 @@ export function renderAdminPage() {
   const template = admin.webhookTemplate || {};
   const defaultTemplate = admin.defaultWebhookTemplate || {};
   const features = admin.features || [];
+  const vipSync = admin.vipSync || {};
+  const vipRoles = [...(vipSync.roleNames || []), ...(vipSync.roleIds || [])].filter(Boolean);
+  const vipRoleLabel = vipRoles.length ? vipRoles.join(', ') : '';
+  const vipSyncActive = Boolean(vipSync.active);
+  const vipSyncPill = vipSyncActive ? 'pill-green' : vipSync.configured ? 'pill-amber' : 'pill-amber';
+  const vipSyncPillLabel = vipSyncActive
+    ? t('ACTIF')
+    : vipSync.configured
+      ? t('TOKEN MANQUANT')
+      : t('NON CONFIGURÉ');
+  const vipSyncInterval = Math.max(1, Math.round((Number(vipSync.syncSeconds) || 300) / 60));
   const vipOnlyCount = features.filter((feature) => featureLevel(feature) === 'vip').length;
   const adminOnlyCount = features.filter((feature) => featureLevel(feature) === 'admin').length;
   const persistenceTone = persistence.configured ? (persistence.ready ? 'pill-green' : 'pill-red') : 'pill-amber';
@@ -1460,16 +1565,23 @@ export function renderAdminPage() {
   main.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="eyebrow"><span class="eyebrow-line"></span>Administration <span class="meta-separator"></span> ${eyebrowDate()}</div>
-        <h1>Le serveur, sous contrôle.</h1>
+        ${pageEyebrow('08', 'Administration')}
+        <h1>Le serveur, <em>sous contrôle.</em></h1>
         <p>Comptes Discord, statut VIP, fonctionnalités et message des webhooks. Tout se pilote ici.</p>
       </div>
       <div class="page-actions">
         <span class="pill ${persistenceTone}">${ICON('database')} ${persistenceLabel}</span>
-        <button class="btn btn-primary" type="button" data-action="admin-rescan-all" title="Relancer toutes les recherches actives" aria-label="Relancer toutes les recherches actives">${ICON('scan')}<span>Tout relancer</span></button>
+        <button class="btn btn-primary btn-hold" type="button" data-action="admin-rescan-all" data-hold-confirm title="${esc(t('Maintenez pour confirmer'))} · Relancer toutes les recherches actives" aria-label="Relancer toutes les recherches actives">${ICON('scan')}<span>Tout relancer</span></button>
         <button class="btn btn-quiet" type="button" data-action="refresh-admin">${ICON('refresh')}<span>Actualiser</span></button>
       </div>
     </div>
+
+    ${anchorNav([
+      ['01', '#admin-accounts', t('Comptes')],
+      ['02', '#admin-vip-sync', t('VIP par rôle Discord')],
+      ['03', '#admin-limits', t('Quotas par grade')],
+      ['04', '#admin-server', t('Serveur & Discord')],
+    ])}
 
     <div class="kpi-grid admin-kpi-grid">
       ${kpiCard({ label: 'Comptes Discord', value: stats.users, icon: 'users', detail: `${formatNumber(stats.admins)} admin${stats.admins > 1 ? 's' : ''} · ${formatNumber(stats.vipUsers)} VIP` })}
@@ -1479,7 +1591,7 @@ export function renderAdminPage() {
     </div>
 
     <div class="admin-grid">
-      <section class="panel admin-accounts-panel">
+      <section class="panel admin-accounts-panel" id="admin-accounts">
         <div class="panel-head admin-panel-head">
           <div>
             <h2 class="panel-title">${ICON('users')}Comptes</h2>
@@ -1503,6 +1615,36 @@ export function renderAdminPage() {
             <span class="pill pill-accent">${formatNumber(features.length)} RÉGLAGES</span>
           </div>
           <div class="feature-list">${featureGroupList(features)}</div>
+        </section>
+
+        <section class="panel admin-vip-panel" id="admin-vip-sync">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">${ICON('crown')}${esc(t('VIP par rôle Discord'))}</h2>
+              <p class="panel-subtitle">${
+                vipSync.configured
+                  ? esc(t('Synchronisation automatique avec le rôle configuré.'))
+                  : esc(t('Configurez DISCORD_VIP_ROLE_ID pour activer la synchronisation.'))
+              }</p>
+            </div>
+            <span class="pill ${vipSyncPill}">${esc(vipSyncPillLabel)}</span>
+          </div>
+          <div class="vip-sync-card">
+            <div class="vip-sync-row">
+              <span>${esc(t('Rôle(s) surveillé(s)'))}</span>
+              <strong data-i18n-skip>${esc(vipRoleLabel || '—')}</strong>
+            </div>
+            <div class="vip-sync-row">
+              <span>${esc(t('Intervalle de synchronisation'))}</span>
+              <strong>${esc(t('Toutes les'))} ${vipSyncInterval} min</strong>
+            </div>
+          </div>
+          <div class="vip-sync-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-action="vip-sync" ${vipSyncActive ? '' : 'disabled'} title="${vipSyncActive ? esc(t('Synchroniser les VIP')) : esc(t('Synchronisation VIP indisponible : configurez DISCORD_VIP_ROLE_ID et DISCORD_TOKEN.'))}">
+              ${ICON('refresh')}<span>${esc(t('Synchroniser les VIP'))}</span>
+            </button>
+            <p class="field-hint">${esc(t('Les VIP manuels restent VIP même sans le rôle. Retirer le rôle ne retire que le VIP Discord.'))}</p>
+          </div>
         </section>
 
         <section class="panel admin-public-panel">
@@ -1539,7 +1681,7 @@ export function renderAdminPage() {
         </section>
       </aside>
 
-      <section class="panel admin-limits-panel">
+      <section class="panel admin-limits-panel" id="admin-limits">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">${ICON('sliders')}${t('Quotas par grade')}</h2>
@@ -1628,7 +1770,7 @@ export function renderAdminPage() {
             <div class="template-options">
               <label class="form-field template-color-field">
                 <span class="field-label">Couleur de l’embed</span>
-                <span class="color-field"><input id="template-color" data-template-field="color" type="color" value="${esc(template.color || '#8b5cf6')}" /><span>${esc(template.color || '#8b5cf6')}</span></span>
+                <span class="color-field"><input id="template-color" data-template-field="color" type="color" value="${esc(template.color || '#ff994f')}" /><span>${esc(template.color || '#ff994f')}</span></span>
               </label>
               <div class="template-toggle-group">
                 <label class="switch template-image-switch">
@@ -1676,7 +1818,7 @@ export function renderAdminPage() {
         </form>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="admin-server">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">${ICON('server')}Serveur & Discord</h2>
@@ -1685,6 +1827,14 @@ export function renderAdminPage() {
           <span class="pill ${admin.discord?.ready ? 'pill-green' : 'pill-amber'}">${admin.discord?.ready ? 'BOT CONNECTÉ' : admin.discord?.configured ? 'BOT HORS LIGNE' : 'BOT DÉSACTIVÉ'}</span>
         </div>
         <div class="admin-server-grid">
+          <div class="admin-server-card">
+            <span class="admin-server-label">Adresse publique</span>
+            <strong data-i18n-skip>${esc(admin.siteUrl || 'https://znkvintedcop.up.railway.app')}</strong>
+            <div class="admin-server-copy-row">
+              <span>Tableau de bord ZNK COP</span>
+              ${copyButton(admin.siteUrl || 'https://znkvintedcop.up.railway.app', t('Copier l’adresse du site'), { className: 'icon-btn mini copy-confirm' })}
+            </div>
+          </div>
           <div class="admin-server-card">
             <span class="admin-server-label">Discord</span>
             ${
@@ -1714,7 +1864,7 @@ export function renderAdminPage() {
       </section>
 
       <div class="admin-chart-panel">
-        ${renderChart(admin.days || [])}
+        ${renderChart(admin.days || [], { id: 'admin-volume' })}
       </div>
     </div>
   `;
@@ -1723,7 +1873,7 @@ export function renderAdminPage() {
 }
 
 export function renderTemplatePreview(template = {}) {
-  const siteUrl = state.admin?.siteUrl || 'https://znkcop.up.railway.app';
+  const siteUrl = state.admin?.siteUrl || 'https://znkvintedcop.up.railway.app';
   const defaults = state.admin?.defaultWebhookTemplate || {};
   const sample = {
     titre: 'Nike Air Max 95 Essential',
@@ -1803,7 +1953,7 @@ export function serializeTemplateForm() {
     siteButton: siteButton.trim() ? siteButton : showSiteButton ? defaults.siteButton || 'Ouvrir ZNK COP' : '',
     showButton,
     showSiteButton,
-    color: $('#template-color')?.value || '#8b5cf6',
+    color: $('#template-color')?.value || '#ff994f',
     showImage: $('#template-show-image')?.checked !== false,
   };
 }
@@ -1903,8 +2053,8 @@ export function renderApplicationPage() {
   main.innerHTML = `
     <div class="page-head app-page-head">
       <div class="page-head-copy">
-        <div class="eyebrow"><span class="eyebrow-line"></span>${esc(t('Réglages des notifications'))} ${eyebrowDate()}</div>
-        <h1>${esc(t('Vos alertes, exactement comme vous voulez.'))}</h1>
+        ${pageEyebrow('07', esc(t('Réglages des notifications')))}
+        <h1>Vos alertes, <em>exactement comme vous voulez.</em></h1>
         <p class="page-subtitle">${esc(
           desktop
             ? t('Votre application de bureau est installée. Choisissez comment le bot vous prévient sur ce PC.')
@@ -1919,7 +2069,15 @@ export function renderApplicationPage() {
       </div>
     </div>
 
-    <section class="app-hero">
+    ${anchorNav([
+      ['01', '#settings-notifications', t('Notifications')],
+      ['02', '#settings-sound', t('Son et durée')],
+      ['03', '#settings-display', t('Affichage et contenu')],
+      ['04', '#settings-monitors', t('Recherches et filtres')],
+      ['05', '#settings-hero', t('Application')],
+    ])}
+
+    <section class="app-hero" id="settings-hero">
       <div class="app-hero-copy">
         <span class="pill pill-accent">${ICON('smartphone')} ${esc(t('SUR MESURE'))}</span>
         <h2>${esc(t('Votre bot ne dort jamais.'))}</h2>
@@ -1971,7 +2129,21 @@ export function renderApplicationPage() {
       </div>
     </section>
 
-    <div class="app-status-grid">
+    <div class="app-status-grid${state.pushLoading && !state.pushConfig ? ' is-loading' : ''}">
+      ${
+        state.pushLoading && !state.pushConfig
+          ? Array.from({ length: 4 })
+              .map(
+                () => `<article class="app-status-card app-status-skeleton" aria-hidden="true">
+                  <div class="skeleton skeleton-icon"></div>
+                  <div class="skeleton skeleton-line tiny"></div>
+                  <div class="skeleton skeleton-line medium"></div>
+                  <div class="skeleton skeleton-line short"></div>
+                </article>`,
+              )
+              .join('')
+          : ''
+      }
       ${appStatusCard({
         icon: 'smartphone',
         label: t('Installation'),
@@ -2019,7 +2191,7 @@ export function renderApplicationPage() {
     </div>
 
     <div class="settings-grid">
-      <section class="panel settings-panel">
+      <section class="panel settings-panel" id="settings-notifications">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">${ICON('bell')}${esc(t('Notifications'))}</h2>
@@ -2089,7 +2261,7 @@ export function renderApplicationPage() {
             <button class="btn btn-quiet btn-sm" type="button" data-action="disable-push" ${devices.length ? '' : 'disabled'}>
               ${ICON('x')}<span>${esc(t('Désactiver cet appareil'))}</span>
             </button>
-            <button class="btn btn-ghost btn-sm" type="button" data-action="disable-all-push" ${devices.length ? '' : 'disabled'}>
+            <button class="btn btn-ghost btn-sm btn-hold" type="button" data-action="disable-all-push" data-hold-confirm ${devices.length ? '' : 'disabled'} title="${esc(t('Maintenez pour confirmer'))}">
               ${esc(t('Retirer tous les appareils'))}
             </button>
           </div>
@@ -2115,7 +2287,7 @@ export function renderApplicationPage() {
         }
       </section>
 
-      <section class="panel settings-panel">
+      <section class="panel settings-panel" id="settings-sound">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">${ICON('volume')}${esc(t('Son et durée'))}</h2>
@@ -2191,7 +2363,7 @@ export function renderApplicationPage() {
       </section>
     </div>
 
-    <section class="panel settings-panel">
+    <section class="panel settings-panel" id="settings-display">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">${ICON('sliders')}${esc(t('Affichage et contenu'))}</h2>
@@ -2251,7 +2423,7 @@ export function renderApplicationPage() {
       </div>
     </section>
 
-    <section class="panel settings-panel">
+    <section class="panel settings-panel" id="settings-monitors">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">${ICON('radar')}${esc(t('Recherches et filtres'))}</h2>
@@ -2318,7 +2490,7 @@ export function renderApplicationPage() {
     ${
       desktop
         ? ''
-        : `<section class="panel settings-panel install-panel">
+        : `<section class="panel settings-panel install-panel" id="settings-install">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">${ICON('download')}${esc(t('Installer l’application'))}</h2>
@@ -2352,6 +2524,8 @@ export function renderApplicationPage() {
   `;
 }
 
+let lastRenderedRoute = '';
+
 export function renderRoute() {
   const route = routeInfo();
   state.route = route.path;
@@ -2369,6 +2543,14 @@ export function renderRoute() {
   else if (route.key === 'admin') renderAdminPage();
   updateChrome();
   main.setAttribute('aria-busy', 'false');
+  const changed = lastRenderedRoute !== state.route;
+  lastRenderedRoute = state.route;
+  if (changed) {
+    main.classList.remove('page-enter');
+    void main.offsetWidth;
+    main.classList.add('page-enter');
+  }
+  document.dispatchEvent(new CustomEvent('znk:route-rendered', { detail: { route: state.route, changed } }));
 }
 
 export function updateChrome() {
@@ -2462,7 +2644,13 @@ export function updateChrome() {
       ? t('Administrateur · VIP')
       : t('Administrateur')
     : user?.isVip
-      ? t('Compte VIP')
+      ? user.vipSource === 'discord'
+        ? t('VIP · rôle Discord')
+        : user.vipSource === 'manual+discord'
+          ? t('VIP · manuel + rôle')
+          : user.vipSource === 'manual'
+            ? t('VIP · manuel')
+            : t('Compte VIP')
       : user?.mode === 'open'
         ? t('Accès libre')
         : t('Compte Discord');

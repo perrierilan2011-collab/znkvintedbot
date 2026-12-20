@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#08070a" />
+    <meta name="theme-color" content="#060d19" />
     <meta
       name="description"
       content="ZNK COP — your Vinted searches. Get every new listing on Discord."
@@ -18,9 +18,14 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ZNK COP" />
-    <link rel="stylesheet" href="/styles.css?v=1.19.17" />
+    <script src="/js/theme-init.js?v=1.20.0"></script>
+    <link rel="stylesheet" href="/styles.css?v=1.20.0" />
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Aller au contenu</a>
+    <div class="route-progress" id="route-progress" aria-hidden="true"><span></span></div>
+    <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
     <div class="desktop-titlebar" id="desktop-titlebar">
       <div class="desktop-titlebar-brand" aria-hidden="true">
         <span class="desktop-titlebar-name">ZNK <em>COP</em></span>
@@ -45,7 +50,7 @@
     </div>
 
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
       <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></symbol>
       <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.6 11 23.2a2 2 0 0 1-2.8 0L1.4 16.4a2 2 0 0 1-.6-1.4V4a2 2 0 0 1 2-2h11a2 2 0 0 1 1.4.6l5.4 5.4a4 4 0 0 1 0 5.6Z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
       <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 19 5"/><circle cx="12" cy="12" r="1"/></symbol>
@@ -64,10 +69,11 @@
       <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></symbol>
+      <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
       <symbol id="i-window-minimize" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
-      <symbol id="i-window-maximize" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
-      <symbol id="i-window-restore" viewBox="0 0 24 24"><rect x="8" y="4" width="12" height="12" rx="1.5"/><path d="M16 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h3"/></symbol>
+      <symbol id="i-window-maximize" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+      <symbol id="i-window-restore" viewBox="0 0 24 24"><rect x="8" y="4" width="12" height="12" rx="1"/><path d="M16 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h3"/></symbol>
       <symbol id="i-window-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
       <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.4 9.4 0 0 1-3.8-.9L3 21l1.7-4.6a8.4 8.4 0 0 1-1-4A8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z"/></symbol>
       <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1"/></symbol>
@@ -82,57 +88,103 @@
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="m3 3 18 18"/><path d="M10.6 10.7a2 2 0 0 0 2.7 2.7M9.9 5.2A10.5 10.5 0 0 1 12 5c6.5 0 10 7 10 7a16 16 0 0 1-3 3.8M6.2 6.2A16 16 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 4.1-.8"/></symbol>
       <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+      <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
       <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-3 8-10V5l-8-3-8 3v7c0 7 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
       <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h16"/></symbol>
       <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></symbol>
       <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></symbol>
       <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
-      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
       <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
-      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M16 3v4M8 3v4M3 11h18"/></symbol>
       <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
       <symbol id="i-pause-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
       <symbol id="i-discord" viewBox="0 0 24 24"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.445.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.009c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029ZM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.095 2.157 2.419 0 1.334-.955 2.419-2.157 2.419Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.095 2.157 2.419 0 1.334-.946 2.419-2.157 2.419Z"/></symbol>
       <symbol id="i-crown" viewBox="0 0 24 24"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 12H5L3 7Z"/><path d="M5 19h14"/></symbol>
       <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
-      <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></symbol>
-      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+      <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/><path d="M7 6.5h.01M7 17.5h.01"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="1"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
       <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
-      <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3Z"/><path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z"/><path d="m5 14 .6 1.6L7 16l-1.4.4L5 18l-.6-1.6L3 16l1.4-.4L5 14Z"/></symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3Z"/><path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z"/></symbol>
       <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
       <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 21h16"/></symbol>
-      <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.2"/><path d="M10.8 18h2.4"/></symbol>
+      <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10.8 18h2.4"/></symbol>
       <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.7 8.7 0 1 0 10.7 10.7Z"/></symbol>
+      <symbol id="i-cookie" viewBox="0 0 24 24"><path d="M21 12.4A8.7 8.7 0 1 1 11.6 3a4.3 4.3 0 0 0 4.6 5.3 4.2 4.2 0 0 0 4.8 4.1Z"/><circle cx="8.5" cy="10" r=".8"/><circle cx="12" cy="15.5" r=".8"/><circle cx="7.5" cy="15" r=".8"/></symbol>
+      <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12h3l2-5 3 10 3-14 3 12 2-6 2 3h2"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="1"/><path d="m6.5 9 3 3-3 3M12.5 15h5"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20V14M9 20V9M14 20V5M19 20V2"/></symbol>
+      <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M8 3v11l2.8-2.8 2.4 5.6 2.4-1.1-2.4-5.5H18Z"/></symbol>
     </svg>
 
     <div class="boot-screen" id="boot-screen" aria-live="polite">
-      <div class="boot-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></div>
-      <div class="boot-line"><span></span></div>
-      <p>Initialisation de ZNK COP</p>
+      <div class="boot-inner">
+        <div class="boot-brand">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="boot-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></span>
+        </div>
+        <div class="boot-line"><span></span></div>
+        <p class="mono">Initialisation de ZNK COP</p>
+      </div>
     </div>
 
     <section class="auth-screen" id="auth-screen" hidden>
-      <div class="auth-layout">
+      <div class="auth-shell">
         <div class="auth-panel">
-          <div class="auth-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></div>
+          <div class="auth-top">
+            <div class="auth-wordmark wordmark">
+              <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>ZNK</span><span class="wordmark-accent">COP</span>
+            </div>
+            <button class="icon-btn auth-theme-toggle" type="button" data-theme-toggle aria-label="Activer le thème clair" title="Activer le thème clair">
+              <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+              <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+            </button>
+          </div>
           <div class="auth-content">
-            <div class="eyebrow"><span class="eyebrow-line"></span>Accès privé</div>
-            <h1>Le bon article.<br /><span>Avant tout le monde.</span></h1>
+            <div class="eyebrow"><span class="eyebrow-index">01</span><span class="eyebrow-rule"></span><span>Accès privé</span></div>
+            <h1><span>Le bon article.</span><br /><em>Avant tout le monde.</em></h1>
             <p class="auth-lede" id="auth-lede">
               Connectez votre compte Discord pour retrouver vos recherches Vinted et vos notifications.
             </p>
             <button type="button" class="btn btn-discord btn-full" id="discord-login" hidden>
               <svg class="icon"><use href="#i-discord"></use></svg>
               <span>Continuer avec Discord</span>
+              <svg class="icon btn-arrow"><use href="#i-arrow-right"></use></svg>
             </button>
             <p class="auth-note" id="discord-scope-note" hidden>
               <svg class="icon"><use href="#i-shield"></use></svg>
               La connexion vous ajoute automatiquement au serveur Discord officiel.
             </p>
             <p class="form-error" id="auth-global-error" role="alert"></p>
+            <div class="auth-points">
+              <div class="auth-point">
+                <span class="mono">01</span>
+                <div>
+                  <strong>Détection en continu</strong>
+                  <span>Chaque recherche Vinted est analysée à son propre rythme.</span>
+                </div>
+              </div>
+              <div class="auth-point">
+                <span class="mono">02</span>
+                <div>
+                  <strong>Alertes Discord</strong>
+                  <span>Photo, prix et lien direct, sans doublon ni bruit.</span>
+                </div>
+              </div>
+              <div class="auth-point">
+                <span class="mono">03</span>
+                <div>
+                  <strong>Accès VIP par rôle</strong>
+                  <span>Votre grade Discord débloque les limites étendues automatiquement.</span>
+                </div>
+              </div>
+            </div>
           </div>
           <p class="auth-footnote">
             <svg class="icon"><use href="#i-shield"></use></svg>
@@ -140,28 +192,59 @@
           </p>
         </div>
         <div class="auth-visual" aria-hidden="true">
-          <div class="auth-visual-grid"></div>
-          <div class="auth-orbit auth-orbit-1"></div>
-          <div class="auth-orbit auth-orbit-2"></div>
-          <div class="auth-radar">
-            <div class="auth-radar-sweep"></div>
-            <span class="radar-point radar-point-1"></span>
-            <span class="radar-point radar-point-2"></span>
-            <span class="radar-point radar-point-3"></span>
-            <div class="radar-center"></div>
-          </div>
-          <div class="auth-card-float auth-card-float-a">
-            <span class="mini-label">DERNIÈRE TROUVAILLE</span>
-            <strong>Veste Nike — 18,00 €</strong>
-            <span>il y a 12 secondes</span>
-          </div>
-          <div class="auth-card-float auth-card-float-b">
-            <span class="live-dot"></span>
-            <span>3 recherches scannées</span>
-          </div>
-          <div class="auth-visual-caption">
-            <span class="mono">VINTED / LIVE FEED</span>
-            <p>Chaque nouvelle annonce arrive ici.<br />Puis directement sur votre Discord.</p>
+          <div class="auth-visual-frame">
+            <div class="auth-visual-head">
+              <span class="mono">SIGNAL // VINTED</span>
+              <span class="auth-live mono"><span class="live-dot"></span>LIVE FEED</span>
+            </div>
+            <div class="auth-wave">
+              <i style="--h: 22%"></i><i style="--h: 34%"></i><i style="--h: 18%"></i><i style="--h: 46%"></i><i style="--h: 62%"></i><i style="--h: 38%"></i><i style="--h: 74%"></i><i style="--h: 52%"></i><i style="--h: 88%"></i><i style="--h: 44%"></i><i style="--h: 66%"></i><i style="--h: 30%"></i><i style="--h: 56%"></i><i style="--h: 78%"></i><i style="--h: 42%"></i><i style="--h: 96%"></i><i style="--h: 58%"></i><i style="--h: 36%"></i><i style="--h: 70%"></i><i style="--h: 50%"></i><i style="--h: 82%"></i><i style="--h: 40%"></i><i style="--h: 60%"></i><i style="--h: 28%"></i><i style="--h: 48%"></i><i style="--h: 72%"></i><i style="--h: 32%"></i><i style="--h: 54%"></i><i style="--h: 24%"></i><i style="--h: 44%"></i><i style="--h: 20%"></i><i style="--h: 30%"></i>
+            </div>
+            <div class="auth-readout">
+              <div>
+                <span class="mono">DERNIÈRE TROUVAILLE</span>
+                <strong>Veste Nike — 18,00 €</strong>
+                <span class="auth-readout-meta">il y a 12 secondes</span>
+              </div>
+              <div class="auth-readout-side">
+                <span class="mono">SCAN</span>
+                <strong>03</strong>
+                <span class="auth-readout-meta">recherches scannées</span>
+              </div>
+            </div>
+            <div class="auth-feed">
+              <div class="auth-feed-row is-fresh">
+                <span class="feed-idx mono">01</span>
+                <span class="feed-thumb"></span>
+                <div class="feed-copy">
+                  <strong>Veste Nike — 18,00 €</strong>
+                  <span class="mono">VINTED.FR · 12 S</span>
+                </div>
+                <span class="feed-status mono">NOUVEAU</span>
+              </div>
+              <div class="auth-feed-row">
+                <span class="feed-idx mono">02</span>
+                <span class="feed-thumb feed-thumb-b"></span>
+                <div class="feed-copy">
+                  <strong>Jordan 1 Mid — 64,00 €</strong>
+                  <span class="mono">VINTED.FR · 01:48</span>
+                </div>
+                <span class="feed-status mono">ENVOYÉ</span>
+              </div>
+              <div class="auth-feed-row">
+                <span class="feed-idx mono">03</span>
+                <span class="feed-thumb feed-thumb-c"></span>
+                <div class="feed-copy">
+                  <strong>Sac Levi's vintage — 22,00 €</strong>
+                  <span class="mono">VINTED.FR · 04:10</span>
+                </div>
+                <span class="feed-status mono">ENVOYÉ</span>
+              </div>
+            </div>
+            <div class="auth-visual-caption">
+              <span class="mono">VINTED / LIVE FEED</span>
+              <p>Chaque nouvelle annonce arrive ici.<br />Puis directement sur votre Discord.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -169,12 +252,13 @@
 
     <div class="app" id="app" hidden>
       <div class="mobile-overlay" id="mobile-overlay" hidden></div>
-      <aside class="sidebar" id="sidebar">
+      <aside class="sidebar" id="sidebar" aria-label="Navigation ZNK COP">
         <div class="sidebar-head">
-          <a class="wordmark sidebar-wordmark" href="/" data-nav="home" aria-label="ZNK COP — vue d'ensemble">
+          <a class="wordmark sidebar-wordmark" href="/" data-nav="overview" aria-label="ZNK COP — vue d'ensemble">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
             <span>ZNK</span><span class="wordmark-accent">COP</span>
           </a>
-          <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="Fermer le menu">
+          <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Fermer le menu">
             <svg class="icon"><use href="#i-x"></use></svg>
           </button>
         </div>
@@ -227,10 +311,10 @@
         </nav>
         <div class="sidebar-bottom">
           <div class="system-card">
+            <div class="system-card-eyebrow mono"><span>SIGNAL / SCAN</span><span class="system-pulse" id="system-pulse"></span></div>
             <div class="system-card-head">
               <span class="status-dot" id="system-status-dot"></span>
               <span id="system-status-label">Aucune recherche active</span>
-              <span class="system-pulse" id="system-pulse"></span>
             </div>
             <p class="system-card-copy" id="system-card-copy">Ajoutez une première recherche pour commencer.</p>
             <div class="system-meta">
@@ -249,8 +333,11 @@
             </button>
           </div>
           <div class="sidebar-version">
-            <span>ZNK COP <span id="app-version">v1.18.0</span></span>
-            <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
+            <span>ZNK COP <span id="app-version">v1.20.0</span></span>
+            <span class="sidebar-version-links">
+              <button class="footer-link" type="button" data-action="open-cookie-settings">Cookies</button>
+              <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
+            </span>
           </div>
         </div>
       </aside>
@@ -258,7 +345,7 @@
       <div class="app-main">
         <header class="topbar">
           <div class="topbar-left">
-            <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Ouvrir le menu">
+            <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Ouvrir le menu" aria-controls="sidebar" aria-expanded="false">
               <svg class="icon"><use href="#i-menu"></use></svg>
             </button>
             <div class="breadcrumb">
@@ -268,6 +355,10 @@
             </div>
           </div>
           <div class="topbar-actions">
+            <button class="icon-btn theme-toggle" id="theme-toggle" type="button" data-theme-toggle aria-label="Activer le thème clair" title="Activer le thème clair">
+              <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+              <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+            </button>
             <button class="btn btn-quiet btn-sm lang-toggle" id="lang-toggle" type="button" aria-label="Switch to French" title="Switch to French">
               <svg class="icon"><use href="#i-globe"></use></svg>
               <span id="lang-toggle-label">FR</span>
@@ -287,7 +378,7 @@
             <a class="icon-btn topbar-settings" href="/application" data-nav="app" data-app-only hidden aria-label="Réglages des notifications" title="Réglages des notifications">
               <svg class="icon"><use href="#i-sliders"></use></svg>
             </a>
-            <button class="icon-btn topbar-help" type="button" data-action="open-guide" aria-label="Ouvrir le guide">
+            <button class="icon-btn topbar-help" type="button" data-action="open-guide" aria-label="Ouvrir le guide" title="Ouvrir le guide">
               <svg class="icon"><use href="#i-help"></use></svg>
             </button>
             <button class="avatar topbar-avatar" type="button" data-action="open-account" aria-label="Mon compte" id="topbar-avatar">Z</button>
@@ -304,9 +395,34 @@
           <span>ZNK COP — recherche Vinted indépendante</span>
           <span class="footer-separator"></span>
           <span>Analyse en continu</span>
+          <span class="footer-separator"></span>
+          <button class="footer-link" type="button" data-action="open-cookie-settings">Préférences cookies</button>
+          <span class="footer-separator"></span>
+          <a class="footer-link" href="#main-content">Haut de page</a>
         </footer>
       </div>
     </div>
+
+    <button class="back-to-top" id="back-to-top" type="button" aria-label="Revenir en haut de la page" title="Revenir en haut">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-up"></use></svg>
+      <span class="mono">HAUT</span>
+    </button>
+
+    <section class="cookie-banner" id="cookie-banner" role="region" aria-label="Préférences cookies" hidden>
+      <div class="cookie-banner-mark" aria-hidden="true">
+        <svg class="icon"><use href="#i-cookie"></use></svg>
+      </div>
+      <div class="cookie-banner-copy">
+        <span class="mono">CONFIDENTIALITÉ / COOKIES</span>
+        <strong>Vos préférences, votre choix.</strong>
+        <p>ZNK COP n'utilise aucun cookie publicitaire. Vous choisissez ce que cet appareil mémorise : langue, thème et mode d'affichage.</p>
+      </div>
+      <div class="cookie-banner-actions">
+        <button class="text-button" type="button" data-cookie-action="customize">Personnaliser</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-cookie-action="refuse">Tout refuser</button>
+        <button class="btn btn-primary btn-sm" type="button" data-cookie-action="accept">Tout accepter</button>
+      </div>
+    </section>
 
     <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
@@ -316,7 +432,7 @@
         <input type="hidden" id="monitor-source" />
         <div class="modal-head">
           <div>
-            <div class="eyebrow"><span class="eyebrow-line"></span><span id="monitor-dialog-eyebrow">Nouvelle recherche</span></div>
+            <div class="eyebrow"><span class="eyebrow-index">02</span><span class="eyebrow-rule"></span><span id="monitor-dialog-eyebrow">Nouvelle recherche</span></div>
             <h2 id="monitor-dialog-title">Ajouter une recherche</h2>
             <p id="monitor-dialog-subtitle">Collez un lien Vinted. ZNK COP s'occupe du reste.</p>
           </div>
@@ -569,7 +685,7 @@
     <dialog class="modal public-detail-dialog" id="public-dialog">
       <div class="modal-head">
         <div>
-          <div class="eyebrow"><span class="eyebrow-line"></span><span>Recherche publique</span></div>
+          <div class="eyebrow"><span class="eyebrow-index">03</span><span class="eyebrow-rule"></span><span>Recherche publique</span></div>
           <h2 id="public-dialog-title">Recherche publique</h2>
           <p id="public-dialog-subtitle">Publiée par l’administrateur.</p>
         </div>
@@ -590,7 +706,7 @@
     <dialog class="modal modal-sm" id="confirm-dialog">
       <div class="modal-head">
         <div>
-          <div class="eyebrow"><span class="eyebrow-line"></span>Confirmation</div>
+          <div class="eyebrow"><span class="eyebrow-index">04</span><span class="eyebrow-rule"></span>Confirmation</div>
           <h2 id="confirm-title">Supprimer cette recherche ?</h2>
           <p id="confirm-copy">Cette action est définitive. Les annonces déjà captées seront retirées des recherches.</p>
         </div>
@@ -598,16 +714,22 @@
           <svg class="icon"><use href="#i-x"></use></svg>
         </button>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-ghost" data-close-dialog="confirm-dialog">Annuler</button>
-        <button type="button" class="btn btn-danger" id="confirm-action">Supprimer</button>
+      <div class="modal-footer confirm-footer">
+        <span class="hold-hint" id="confirm-hold-hint">
+          <svg class="icon"><use href="#i-pointer"></use></svg>
+          Maintenez le bouton pour confirmer
+        </span>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-ghost" data-close-dialog="confirm-dialog">Annuler</button>
+          <button type="button" class="btn btn-danger btn-hold" id="confirm-action" data-hold-confirm>Supprimer</button>
+        </div>
       </div>
     </dialog>
 
     <dialog class="modal modal-sm" id="account-dialog">
       <div class="modal-head">
         <div>
-          <div class="eyebrow"><span class="eyebrow-line"></span>Mon compte</div>
+          <div class="eyebrow"><span class="eyebrow-index">05</span><span class="eyebrow-rule"></span>Mon compte</div>
           <h2 id="account-title">Profil</h2>
           <p id="account-subtitle">Votre accès à ZNK COP.</p>
         </div>
@@ -625,6 +747,15 @@
         </div>
         <div class="account-badges" id="account-badges"></div>
         <div class="account-meta" id="account-meta"></div>
+        <div class="account-site">
+          <span class="field-label">Adresse du tableau de bord</span>
+          <div class="account-site-row">
+            <code data-i18n-skip>znkvintedcop.up.railway.app</code>
+            <button class="icon-btn mini copy-confirm" type="button" data-action="copy-text" data-copy="https://znkvintedcop.up.railway.app" aria-label="Copier l’adresse du site" title="Copier l’adresse du site">
+              <svg class="icon"><use href="#i-copy"></use></svg>
+            </button>
+          </div>
+        </div>
         <button type="button" class="btn btn-primary btn-full" data-action="open-admin" id="account-admin-btn" hidden>
           <svg class="icon"><use href="#i-shield"></use></svg>
           <span>Ouvrir le panel admin</span>
@@ -639,7 +770,7 @@
     <dialog class="modal" id="guide-dialog">
       <div class="modal-head">
         <div>
-          <div class="eyebrow"><span class="eyebrow-line"></span>Guide de démarrage</div>
+          <div class="eyebrow"><span class="eyebrow-index">06</span><span class="eyebrow-rule"></span>Guide de démarrage</div>
           <h2>Trois étapes. Zéro friction.</h2>
           <p>Un espace prêt à traquer les bonnes affaires pendant que vous vaquez à vos occupations.</p>
         </div>
@@ -653,7 +784,7 @@
           <div>
             <h3>Copiez une URL de recherche, de dressing ou de marque</h3>
             <p>Sur Vinted, lancez votre recherche puis copiez l'URL de la barre d'adresse. Un dressing et une page de marque fonctionnent aussi.</p>
-            <div class="guide-code"><span>www.vinted.fr/catalog?search_text=nike&order=newest</span><button type="button" class="icon-btn mini" data-action="copy-guide-url" aria-label="Copier l'exemple"><svg class="icon"><use href="#i-copy"></use></svg></button></div>
+            <div class="guide-code"><span>www.vinted.fr/catalog?search_text=nike&order=newest</span><button type="button" class="icon-btn mini copy-confirm" data-action="copy-guide-url" aria-label="Copier l'exemple" title="Copier l'exemple"><svg class="icon"><use href="#i-copy"></use></svg></button></div>
           </div>
         </div>
         <div class="guide-step">
@@ -684,8 +815,55 @@
       </div>
     </dialog>
 
+    <dialog class="modal modal-sm cookie-dialog" id="cookie-dialog">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-index">07</span><span class="eyebrow-rule"></span>Cookies & confidentialité</div>
+          <h2>Choisissez ce que nous mémorisons.</h2>
+          <p>Aucun traceur publicitaire. Seulement des préférences utiles, stockées dans votre navigateur.</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-dialog="cookie-dialog" aria-label="Fermer">
+          <svg class="icon"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="modal-body cookie-body">
+        <div class="cookie-row">
+          <div>
+            <strong>Strictement nécessaire</strong>
+            <p>Session de connexion Discord et mémorisation de votre choix de consentement. Toujours actif.</p>
+          </div>
+          <span class="pill pill-green">Toujours actif</span>
+        </div>
+        <label class="cookie-row">
+          <div>
+            <strong>Préférences</strong>
+            <p>Langue de l'interface (FR / EN) et thème clair ou sombre.</p>
+          </div>
+          <span class="switch">
+            <input type="checkbox" id="cookie-pref-preferences" checked />
+            <span class="switch-track"><span></span></span>
+          </span>
+        </label>
+        <label class="cookie-row">
+          <div>
+            <strong>Confort d'affichage</strong>
+            <p>Mémorise le mode d'affichage des annonces (grille ou flux une par une).</p>
+          </div>
+          <span class="switch">
+            <input type="checkbox" id="cookie-pref-comfort" checked />
+            <span class="switch-track"><span></span></span>
+          </span>
+        </label>
+        <p class="field-hint" id="cookie-updated-at">Aucun choix enregistré pour le moment.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-cookie-action="refuse">Tout refuser</button>
+        <button type="button" class="btn btn-primary" data-cookie-action="save">Enregistrer mes choix</button>
+      </div>
+    </dialog>
+
     <input type="file" id="import-monitors-file" accept="application/json,.json" hidden />
 
-    <script type="module" src="/app.js?v=1.19.17"></script>
+    <script type="module" src="/app.js?v=1.20.0"></script>
   </body>
 </html>

@@ -32,6 +32,7 @@ import {
   SESSION_TTL_MS,
   storeDiscordOAuth,
   verifyOAuthState,
+  vipSourceFor,
 } from './auth.js';
 import {
   buildAccess,
@@ -48,6 +49,7 @@ import { push } from './push.js';
 import { resolveMyInstantsSound, SoundError } from './myinstants.js';
 import { clearScrapeCache } from './lib/vinted.js';
 import { persistence } from './persistence.js';
+import { vipSync } from './vip.js';
 import {
   DEFAULT_WEBHOOK_TEMPLATE,
   WEBHOOK_VARIABLES,
@@ -68,6 +70,16 @@ const OAUTH_STATE_COOKIE = 'znk_oauth_state';
 
 const discordService = createDiscordService();
 notifications.setDiscordService(discordService);
+vipSync.setGuildIdResolver(() => autoJoinGuildId());
+vipSync.setChangeHandler((user) => {
+  if (!user) return;
+  engine.emit('vip:updated', {
+    userId: user.id,
+    username: user.username,
+    isVip: Boolean(user.is_vip),
+    vipSource: vipSourceFor(user),
+  });
+});
 
 engine.events.on('item:new', (item) => {
   void push.notifyNewItem(item);
@@ -316,6 +328,15 @@ app.get('/api/auth/discord/callback', authRateLimit, async (req, res) => {
     } catch (error) {
       console.warn(`[oauth] Ajout au serveur impossible pour ${user.username} : ${error.message}`);
     }
+    try {
+      // Applique immédiatement le statut VIP si le rôle Discord est déjà présent.
+      const vipResult = await vipSync.syncUser(user.id, { force: true });
+      if (vipResult.status === 'error') {
+        console.warn(`[vip] Vérification du rôle impossible pour ${user.username} : ${vipResult.error}`);
+      }
+    } catch (error) {
+      console.warn(`[vip] Vérification du rôle impossible pour ${user.username} : ${error.message}`);
+    }
     return res.redirect('/');
   } catch (error) {
     console.error('[oauth]', error.message);
@@ -434,6 +455,9 @@ function eventMonitorId(event) {
 function canReceiveEvent(actor, event) {
   if (!actor) return false;
   if (!actor.id || actor.isAdmin) return true;
+  if (event?.type === 'vip:updated') {
+    return String(event.payload?.userId || '') === String(actor.id);
+  }
   const monitorId = eventMonitorId(event);
   if (!monitorId) return false;
   const monitor = db.getMonitor(monitorId);
@@ -860,6 +884,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       variables: WEBHOOK_VARIABLES,
       defaultWebhookTemplate: DEFAULT_WEBHOOK_TEMPLATE,
       siteUrl: config.publicUrl,
+      vipSync: vipSync.describe(),
       days: db.getItemsByDay(7),
       serverTime: new Date().toISOString(),
     });
@@ -901,6 +926,28 @@ app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
     updated.id,
   );
   res.json({ user: publicUser(updated) });
+});
+
+app.post('/api/admin/vip-sync', requireAdmin, async (req, res) => {
+  try {
+    const result = await vipSync.syncAllUsers();
+    if (!result.configured) {
+      return res.status(400).json({
+        error: 'Synchronisation VIP indisponible : configurez DISCORD_VIP_ROLE_ID et DISCORD_TOKEN.',
+      });
+    }
+    if (result.updated > 0) {
+      db.addActivity(
+        'admin_vip_sync',
+        `${result.updated} compte${result.updated > 1 ? 's' : ''} VIP mis à jour via les rôles Discord`,
+        null,
+        req.actor.id,
+      );
+    }
+    res.json(result);
+  } catch (error) {
+    sendApiError(res, error);
+  }
 });
 
 app.patch('/api/admin/features', requireAdmin, (req, res) => {
@@ -1085,6 +1132,17 @@ server.listen(config.port, '0.0.0.0', () => {
   } else {
     console.log('[discord] Bot désactivé (DISCORD_TOKEN non défini). Les webhooks restent disponibles.');
   }
+  if (vipSync.vipRoleConfigured()) {
+    const info = vipSync.describe();
+    if (info.active) {
+      console.log(
+        `[vip] Rôle(s) VIP Discord : ${info.roles.join(', ')} — synchronisation toutes les ${info.syncSeconds}s.`,
+      );
+      vipSync.start();
+    } else {
+      console.log('[vip] DISCORD_VIP_ROLE_ID défini mais DISCORD_TOKEN manquant : synchronisation inactive.');
+    }
+  }
   engine.start();
   persistence.start();
 });
@@ -1094,6 +1152,7 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[znk-cop] Arrêt (${signal})…`);
+  vipSync.stop();
   engine.stop();
   for (const client of activeSseClients) {
     try {

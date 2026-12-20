@@ -63,8 +63,15 @@ import {
   renderTemplatePreview,
   serializeTemplateForm,
   updateChrome,
+  updateListingsMetaUI,
   updateListingsUI,
 } from './js/views.js';
+import {
+  copyWithFeedback,
+  flashButtonState,
+  initUiEffects,
+  openCookieDialog,
+} from './js/ui-effects.js';
 
 let started = false;
 let overviewPromise = null;
@@ -281,6 +288,7 @@ async function startApp() {
   if (window.location.pathname !== info.path) history.replaceState({}, '', info.path);
   state.route = info.path;
   void registerServiceWorker();
+  document.dispatchEvent(new CustomEvent('znk:route-start'));
   renderRoute();
   updateChrome();
   hideBoot();
@@ -467,6 +475,29 @@ function updateListingCountText() {
   if (count) count.textContent = listingCountText();
 }
 
+const LIVE_FACET_FIELDS = [
+  ['brands', 'brand'],
+  ['sizes', 'size'],
+  ['conditions', 'condition'],
+  ['categories', 'category'],
+  ['colors', 'color'],
+];
+
+function incrementLiveFacets(item) {
+  if (!item) return;
+  const facets = state.listingFacets || (state.listingFacets = {});
+  for (const [facetKey, itemKey] of LIVE_FACET_FIELDS) {
+    const value = String(item[itemKey] ?? '').trim();
+    if (!value) continue;
+    const list = Array.isArray(facets[facetKey]) ? facets[facetKey] : (facets[facetKey] = []);
+    const existing = list.find(
+      (entry) => String(entry?.value ?? '').toLowerCase() === value.toLowerCase(),
+    );
+    if (existing) existing.count = (Number(existing.count) || 0) + 1;
+    else list.push({ value, count: 1 });
+  }
+}
+
 function filterPriceValue(value) {
   const parsed = Number.parseFloat(String(value ?? '').replace(',', '.'));
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
@@ -540,7 +571,7 @@ function mergeListingUpdates(data) {
     state.listingTotal = Math.max(total, state.listingItems.length);
     enqueueLiveReveal(accepted);
   }
-  updateListingCountText();
+  updateListingsMetaUI();
 }
 
 async function syncListings() {
@@ -1187,6 +1218,7 @@ function navigate(path, { replace = false } = {}) {
     if (clean === '/admin') void loadAdmin();
     return;
   }
+  document.dispatchEvent(new CustomEvent('znk:route-start'));
   if (replace) history.replaceState({}, '', clean);
   else history.pushState({}, '', clean);
   state.route = clean;
@@ -1448,6 +1480,10 @@ function bindStaticEvents() {
   });
 
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && $('#sidebar')?.classList.contains('is-open')) {
+      closeMobileMenu();
+      return;
+    }
     if (event.key === '/' && !isEditableElement() && !dialogIsOpen() && state.route === '/annonces') {
       event.preventDefault();
       $('#listing-search')?.focus();
@@ -1549,7 +1585,7 @@ function bindStaticEvents() {
     });
   });
 
-  [monitorDialog, confirmDialog, guideDialog, state.accountDialog].forEach((dialog) => {
+  [monitorDialog, confirmDialog, guideDialog, state.accountDialog, $('#public-dialog'), $('#cookie-dialog')].forEach((dialog) => {
     if (!dialog) return;
     dialog.addEventListener('click', (event) => {
       if (event.target !== dialog) return;
@@ -1657,6 +1693,18 @@ async function handleAction(action, element) {
       break;
     case 'open-guide':
       if (!guideDialog.open) guideDialog.showModal();
+      break;
+    case 'open-cookie-settings':
+      openCookieDialog();
+      break;
+    case 'copy-text':
+      await copyWithFeedback(element, element.dataset.copy || '', {
+        title: t('Copié'),
+        message: element.dataset.copy || '',
+      });
+      break;
+    case 'vip-sync':
+      await syncAdminVip(element);
       break;
     case 'retry-app':
       window.location.reload();
@@ -1775,7 +1823,7 @@ async function handleAction(action, element) {
       await retryDelivery(id, element);
       break;
     case 'copy-guide-url':
-      await copyGuideUrl();
+      await copyGuideUrl(element);
       break;
     case 'close-menu':
       openMobileMenu(false);
@@ -1819,10 +1867,12 @@ function findMonitor(id) {
 
 async function scanAll(button) {
   const previous = button.innerHTML;
+  let succeeded = false;
   button.disabled = true;
   button.classList.add('is-loading');
   try {
     const data = await api('/api/scan-all', { method: 'POST' });
+    succeeded = true;
     if (!data.launched) {
       toast({ title: 'Aucune recherche active', message: 'Ajoutez ou reprenez une recherche.' });
     } else {
@@ -1838,14 +1888,17 @@ async function scanAll(button) {
     button.innerHTML = previous;
     button.disabled = false;
     button.classList.remove('is-loading');
+    if (succeeded) flashButtonState(button, 'success', { duration: 1300 });
     updateChrome();
   }
 }
 
 async function rescanAllMonitors(button) {
-  setFormLoading(button, true, 'Relance…');
+  setFormLoading(button, true, t('Relance…'));
+  let succeeded = false;
   try {
     const data = await api('/api/admin/scan-all', { method: 'POST' });
+    succeeded = true;
     toast({
       type: 'success',
       title: 'Recherches relancées',
@@ -1859,6 +1912,7 @@ async function rescanAllMonitors(button) {
     }
   } finally {
     setFormLoading(button, false);
+    if (succeeded) flashButtonState(button, 'success', { duration: 1400 });
   }
 }
 
@@ -1880,9 +1934,11 @@ async function scanMonitor(id, button) {
 async function testMonitor(id, button) {
   if (!id) return;
   const monitor = findMonitor(id);
-  setFormLoading(button, true, 'Envoi…');
+  setFormLoading(button, true, t('Envoi…'));
+  let succeeded = false;
   try {
     await api(`/api/monitors/${encodeURIComponent(id)}/test`, { method: 'POST' });
+    succeeded = true;
     toast({
       type: 'success',
       title: 'Message de test envoyé',
@@ -1894,6 +1950,7 @@ async function testMonitor(id, button) {
     }
   } finally {
     setFormLoading(button, false);
+    flashButtonState(button, succeeded ? 'success' : 'error', { duration: 1500 });
   }
 }
 
@@ -1968,13 +2025,13 @@ function openDeleteConfirm(id) {
   const monitor = findMonitor(id);
   if (!monitor) return;
   const button = $('#confirm-action');
-  button.textContent = 'Supprimer définitivement';
-  button.className = 'btn btn-danger';
-  $('#confirm-title').textContent = 'Supprimer cette recherche ?';
+  button.innerHTML = `<span>${esc(t('Supprimer définitivement'))}</span>`;
+  button.className = 'btn btn-danger btn-hold';
+  $('#confirm-title').textContent = t('Supprimer cette recherche ?');
   $('#confirm-copy').textContent = `« ${monitor.name} » et ses annonces seront retirées des recherches. Cette action est définitive.`;
   state.confirmAction = async () => {
     await api(`/api/monitors/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    toast({ type: 'success', title: 'Recherche supprimée', message: monitor.name });
+    toast({ type: 'success', title: t('Recherche supprimée'), message: monitor.name });
     await refreshOverview({ render: true });
   };
   confirmDialog.showModal();
@@ -1982,9 +2039,9 @@ function openDeleteConfirm(id) {
 
 function openLogoutConfirm() {
   const button = $('#confirm-action');
-  button.textContent = 'Se déconnecter';
-  button.className = 'btn btn-danger';
-  $('#confirm-title').textContent = 'Fermer cette session ?';
+  button.innerHTML = `<span>${esc(t('Se déconnecter'))}</span>`;
+  button.className = 'btn btn-danger btn-hold';
+  $('#confirm-title').textContent = t('Fermer cette session ?');
   $('#confirm-copy').textContent = 'Vous devrez vous reconnecter avec Discord pour revenir sur ZNK COP.';
   state.confirmAction = async () => {
     await api('/api/auth/logout', { method: 'POST' });
@@ -2007,22 +2064,37 @@ async function retryDelivery(id, button) {
   }
 }
 
-async function copyGuideUrl() {
+async function copyGuideUrl(button = null) {
   const value = 'https://www.vinted.fr/catalog?search_text=nike&order=newest';
-  try {
-    await navigator.clipboard.writeText(value);
-    toast({ type: 'success', title: 'Exemple copié', message: 'Remplacez « nike » par votre recherche.' });
-  } catch {
-    toast({ type: 'error', title: 'Copie impossible', message: 'Copiez l’URL manuellement.' });
-  }
+  await copyWithFeedback(button, value, {
+    title: t('Exemple copié'),
+    message: t('Remplacez « nike » par votre recherche.'),
+  });
 }
+
+let mobileOverlayTimer = null;
 
 function openMobileMenu(open) {
   const sidebar = $('#sidebar');
   const overlay = $('#mobile-overlay');
+  const toggle = $('#mobile-menu-btn');
   if (!sidebar) return;
+  clearTimeout(mobileOverlayTimer);
   sidebar.classList.toggle('is-open', open);
-  if (overlay) overlay.hidden = !open;
+  sidebar.setAttribute('aria-hidden', String(!open && window.matchMedia?.('(max-width: 920px)').matches));
+  toggle?.setAttribute('aria-expanded', String(open));
+  if (overlay) {
+    if (open) {
+      overlay.hidden = false;
+      requestAnimationFrame(() => overlay.classList.add('is-visible'));
+    } else {
+      overlay.classList.remove('is-visible');
+      mobileOverlayTimer = setTimeout(() => {
+        if (!sidebar.classList.contains('is-open')) overlay.hidden = true;
+      }, 280);
+    }
+  }
+  document.body.classList.toggle('menu-open', open);
   document.body.style.overflow = open ? 'hidden' : '';
 }
 
@@ -2858,30 +2930,54 @@ async function saveRankLimits(event) {
   }
 }
 
+function applyVipFields(target, user) {
+  if (!target || !user) return target;
+  const source = user.vipSource || null;
+  const isVip = Boolean(user.isVip);
+  return {
+    ...target,
+    isVip,
+    vipSource: source,
+    vipManual: user.vipManual ?? (source === 'manual' || source === 'manual+discord'),
+    vipDiscord: user.vipDiscord ?? (source === 'discord' || source === 'manual+discord'),
+    vipSince: user.vipSince ?? target.vipSince ?? null,
+  };
+}
+
 async function toggleVip(button) {
   const id = button.dataset.id;
   if (!id) return;
-  const isVip = button.dataset.vip === 'true';
-  setFormLoading(button, true, isVip ? 'Retrait…' : 'Activation…');
+  const manualVip = button.dataset.vip === 'true';
+  const index = state.adminUsers.findIndex((user) => user.id === id);
+  const previous = index >= 0 ? state.adminUsers[index] : null;
+  setFormLoading(button, true, manualVip ? t('Retrait…') : t('Activation…'));
+  let succeeded = false;
   try {
     const data = await api(`/api/admin/users/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: { isVip: !isVip },
+      body: { isVip: !manualVip },
     });
-    const index = state.adminUsers.findIndex((user) => user.id === id);
-    if (index >= 0) state.adminUsers[index] = data.user;
+    const updatedUser = applyVipFields(previous || {}, data.user);
+    if (index >= 0) state.adminUsers[index] = updatedUser;
     if (state.admin?.stats) {
-      state.admin.stats.vipUsers = Math.max(
-        0,
-        (state.admin.stats.vipUsers || 0) + (data.user.isVip ? 1 : -1),
-      );
+      const beforeVip = Boolean(previous?.isVip);
+      const afterVip = Boolean(updatedUser.isVip);
+      if (beforeVip !== afterVip) {
+        state.admin.stats.vipUsers = Math.max(
+          0,
+          (state.admin.stats.vipUsers || 0) + (afterVip ? 1 : -1),
+        );
+      }
     }
-    if (state.auth.user?.id === id) state.auth.user = { ...state.auth.user, isVip: data.user.isVip };
+    if (state.auth.user?.id === id) state.auth.user = applyVipFields(state.auth.user, updatedUser);
+    succeeded = true;
     renderAdminUsers();
+    const manual = Boolean(updatedUser.vipManual);
+    const stillVip = Boolean(updatedUser.isVip);
     toast({
       type: 'success',
-      title: data.user.isVip ? 'Compte passé en VIP' : 'Statut VIP retiré',
-      message: data.user.globalName || data.user.username,
+      title: manual ? t('VIP manuel activé') : stillVip ? t('VIP manuel retiré') : t('Statut VIP retiré'),
+      message: updatedUser.globalName || updatedUser.username,
     });
   } catch (error) {
     if (error.code !== 'AUTH_REQUIRED') {
@@ -2889,6 +2985,93 @@ async function toggleVip(button) {
     }
   } finally {
     setFormLoading(button, false);
+    if (!succeeded) flashButtonState(button, 'error', { duration: 1300 });
+  }
+}
+
+function vipSyncSummary(data) {
+  const parts = [];
+  if (getLanguage() === 'en') {
+    parts.push(`${formatNumber(data.checked || 0)} account${data.checked === 1 ? '' : 's'} checked`);
+    parts.push(`${formatNumber(data.updated || 0)} updated`);
+    if (data.errors) parts.push(`${formatNumber(data.errors)} error${data.errors > 1 ? 's' : ''}`);
+  } else {
+    parts.push(`${formatNumber(data.checked || 0)} compte${data.checked > 1 ? 's' : ''} vérifié${data.checked > 1 ? 's' : ''}`);
+    parts.push(`${formatNumber(data.updated || 0)} mis à jour`);
+    if (data.errors) parts.push(`${formatNumber(data.errors)} erreur${data.errors > 1 ? 's' : ''}`);
+  }
+  return parts.join(' · ');
+}
+
+async function syncAdminVip(button) {
+  if (!button || button.disabled) return;
+  setFormLoading(button, true, t('Synchronisation…'));
+  try {
+    const data = await api('/api/admin/vip-sync', { method: 'POST' });
+    setFormLoading(button, false);
+    flashButtonState(button, 'success', { label: t('Synchronisé'), duration: 1500 });
+    toast({
+      type: 'success',
+      title: t('Synchronisation VIP terminée'),
+      message: vipSyncSummary(data),
+    });
+    if (state.admin?.stats && Number.isFinite(Number(data.vip))) {
+      state.admin.stats.vipUsers = Number(data.vip);
+    }
+    await loadAdminUsers({ silent: true });
+    window.setTimeout(() => {
+      if (state.route === '/admin') void loadAdmin();
+    }, 1100);
+  } catch (error) {
+    setFormLoading(button, false);
+    flashButtonState(button, 'error', { label: t('Échec'), duration: 1500 });
+    if (error.code !== 'AUTH_REQUIRED') {
+      toast({ type: 'error', title: t('Synchronisation impossible'), message: error.message });
+    }
+  }
+}
+
+async function handleVipUpdated(payload) {
+  if (!payload?.userId) return;
+  const current = state.auth.user;
+  if (current?.id && String(current.id) === String(payload.userId)) {
+    const wasVip = Boolean(current.isVip);
+    state.auth.user = applyVipFields(current, payload);
+    updateChrome();
+    if (wasVip !== Boolean(payload.isVip)) {
+      toast({
+        type: payload.isVip ? 'success' : 'info',
+        title: payload.isVip ? t('Statut VIP activé') : t('Statut VIP retiré'),
+        message: payload.isVip
+          ? t('Votre rôle Discord vous donne accès aux fonctions VIP.')
+          : t('Les limites standard s’appliquent à nouveau.'),
+      });
+    }
+    try {
+      await loadOverviewData();
+      if (state.route !== '/admin' || !dialogIsOpen()) renderRoute();
+      updateChrome();
+    } catch (error) {
+      if (error.code !== 'AUTH_REQUIRED') console.warn('[vip:updated]', error.message);
+    }
+  }
+  if (state.auth.user?.isAdmin) {
+    const index = state.adminUsers.findIndex((user) => user.id === payload.userId);
+    if (index >= 0) {
+      const previous = state.adminUsers[index];
+      const updated = applyVipFields(previous, payload);
+      state.adminUsers[index] = updated;
+      if (state.route === '/admin') {
+        renderAdminUsers();
+        if (state.admin?.stats && Boolean(previous.isVip) !== Boolean(updated.isVip)) {
+          state.admin.stats.vipUsers = Math.max(
+            0,
+            (state.admin.stats.vipUsers || 0) + (updated.isVip ? 1 : -1),
+          );
+        }
+      }
+    }
+    if (state.route === '/admin') scheduleBackgroundSync();
   }
 }
 
@@ -2920,8 +3103,15 @@ function openAccountDialog() {
   const badges = $('#account-badges');
   if (badges) {
     const values = [];
+    const vipSource = user?.vipSource || null;
     if (user?.isAdmin) values.push(`<span class="admin-badge">${ICON('shield')} ADMIN</span>`);
     if (user?.isVip) values.push(`<span class="vip-badge">${ICON('crown')} VIP</span>`);
+    if (vipSource === 'discord' || vipSource === 'manual+discord') {
+      values.push(`<span class="pill pill-cyan vip-source-badge">${ICON('discord')} ${esc(t('Rôle Discord'))}</span>`);
+    }
+    if (vipSource === 'manual' || vipSource === 'manual+discord') {
+      values.push(`<span class="pill vip-source-badge">${ICON('key')} ${esc(t('Attribution manuelle'))}</span>`);
+    }
     if (!values.length) values.push('<span class="pill">COMPTE STANDARD</span>');
     badges.innerHTML = values.join('');
   }
@@ -2933,7 +3123,7 @@ function openAccountDialog() {
   }
   const adminButton = $('#account-admin-btn');
   if (adminButton) adminButton.hidden = !(user?.isAdmin || state.access?.isAdmin);
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 
 function updateAdminTemplatePreview() {
@@ -2972,9 +3162,9 @@ function resetWebhookTemplate() {
     if (input) input.value = template[field] || '';
   }
   const color = $('#template-color');
-  if (color) color.value = template.color || '#8b5cf6';
+  if (color) color.value = template.color || '#ff994f';
   const colorLabel = color?.closest('.color-field')?.querySelector('span');
-  if (colorLabel) colorLabel.textContent = color?.value || '#8b5cf6';
+  if (colorLabel) colorLabel.textContent = color?.value || '#ff994f';
   const showImage = $('#template-show-image');
   if (showImage) showImage.checked = template.showImage !== false;
   const showButton = $('#template-show-button');
@@ -3046,6 +3236,14 @@ function connectStream() {
       onLiveItem(payload.payload);
     } catch (error) {
       console.warn('[stream:item]', error);
+    }
+  });
+  source.addEventListener('vip:updated', (event) => {
+    try {
+      const payload = JSON.parse(event.data).payload;
+      void handleVipUpdated(payload);
+    } catch (error) {
+      console.warn('[stream:vip]', error);
     }
   });
   source.addEventListener('monitor:updated', (event) => {
@@ -3166,8 +3364,9 @@ function insertLiveListing(item) {
   if (duplicate) return;
   state.listingItems = [item, ...state.listingItems];
   state.listingTotal += 1;
+  incrementLiveFacets(item);
   enqueueLiveReveal(item);
-  updateListingCountText();
+  updateListingsMetaUI();
 }
 
 function onLiveItem(item) {
@@ -3259,18 +3458,17 @@ function scheduleBackgroundSync() {
   }, 850);
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    initI18n();
-    init().catch((error) => {
-      console.error(error);
-      hideBoot();
-    });
-  });
-} else {
+function bootApp() {
   initI18n();
+  initUiEffects();
   init().catch((error) => {
     console.error(error);
     hideBoot();
   });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootApp);
+} else {
+  bootApp();
 }
