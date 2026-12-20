@@ -565,6 +565,18 @@ body.is-desktop .desktop-titlebar {
   white-space: nowrap;
 }
 
+.desktop-titlebar-mark {
+  display: block;
+  width: auto;
+  height: 14px;
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+}
+
+html[data-theme="light"] .desktop-titlebar-mark {
+  filter: none;
+}
+
 .desktop-titlebar-name em {
   color: var(--orange);
   font-style: normal;
@@ -716,37 +728,6 @@ body.is-desktop .route-progress {
    05 — Brand & boot
    ========================================================================== */
 
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-}
-
-.brand-mark i {
-  display: block;
-  width: 4px;
-  background: var(--orange);
-  transform: skewX(-16deg);
-}
-
-.brand-mark i:nth-child(1) {
-  height: 58%;
-  background: var(--orange);
-}
-
-.brand-mark i:nth-child(2) {
-  height: 100%;
-  background: var(--blue);
-}
-
-.brand-mark i:nth-child(3) {
-  height: 76%;
-  background: var(--violet);
-}
-
 .wordmark {
   display: inline-flex;
   align-items: center;
@@ -757,15 +738,6 @@ body.is-desktop .route-progress {
   letter-spacing: -0.045em;
   line-height: 1;
   white-space: nowrap;
-}
-
-.wordmark .brand-mark {
-  margin-right: 8px;
-}
-
-.wordmark-accent {
-  margin-left: 0.2em;
-  color: var(--orange);
 }
 
 .boot-screen {
@@ -6347,6 +6319,18 @@ details[open] > summary .summary-chevron {
   overflow-wrap: anywhere;
 }
 
+.admin-server-card .admin-server-copy-row {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.admin-server-card .admin-server-copy-row > span {
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+
 .admin-server-copy-row {
   display: flex;
   align-items: center;
@@ -9357,19 +9341,51 @@ h2 {
   font-size: 19px;
 }
 
-.brand-mark i:nth-child(1) {
-  background: linear-gradient(180deg, #ff9a6b, var(--orange));
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 28px;
+  gap: 0;
+  flex-shrink: 0;
 }
 
-.brand-mark i:nth-child(2) {
-  background: var(--orange-strong);
+.brand-mark img {
+  display: block;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
+  filter: brightness(0) invert(1) drop-shadow(0 5px 12px rgba(255, 122, 69, 0.22));
 }
 
-.brand-mark i:nth-child(3) {
-  background: #ffb08a;
+html[data-theme="light"] .brand-mark img {
+  filter: drop-shadow(0 5px 12px rgba(120, 60, 20, 0.14));
+}
+
+.wordmark .brand-mark {
+  margin-right: 10px;
+}
+
+.boot-brand .brand-mark {
+  height: 38px;
+}
+
+.auth-wordmark .brand-mark {
+  height: 32px;
+}
+
+.app-phone-top .brand-mark {
+  height: 15px;
+}
+
+.app-phone-top .brand-mark img,
+html[data-theme="light"] .app-phone-top .brand-mark img {
+  filter: brightness(0) invert(1);
 }
 
 .wordmark-accent {
+  margin-left: 0.2em;
   color: var(--accent);
 }
 
@@ -9388,10 +9404,6 @@ h2 {
 
 .sidebar-head {
   padding: 4px 8px 18px;
-}
-
-.brand-mark img {
-  filter: drop-shadow(0 6px 14px rgba(255, 122, 69, 0.24));
 }
 
 .workspace-chip {

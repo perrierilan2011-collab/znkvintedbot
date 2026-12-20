@@ -513,7 +513,13 @@ const FR_TO_EN = {
   'BOT DÉSACTIVÉ': 'BOT DISABLED',
   'Sauvegarde Supabase': 'Supabase backup',
   'Synchronisation active': 'Sync active',
+  'Synchronisation en erreur': 'Sync error',
   'Stockage local uniquement': 'Local storage only',
+  'Réessayer': 'Retry',
+  'Connexion Supabase rétablie': 'Supabase connection restored',
+  'Connexion Supabase impossible': 'Supabase connection failed',
+  'Vérifiez SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY.':
+    'Check SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.',
   'Base locale': 'Local database',
   'Processus': 'Process',
   'Aucun serveur détecté': 'No server detected',

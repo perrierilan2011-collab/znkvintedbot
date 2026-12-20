@@ -34,9 +34,23 @@ function normalizeBaseUrl(value) {
   }
 }
 
+function normalizeHeaderSecret(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim()
+    .replace(/^Bearer\s+/i, '')
+    .replace(/^["']|["']$/g, '')
+    .trim();
+}
+
 function normalizeSupabaseUrl(value) {
-  const raw = String(value || '').trim();
+  let raw = String(value || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
   if (!raw) return '';
+  if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
   try {
     const url = new URL(raw);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
@@ -134,10 +148,15 @@ export const config = {
   discordRedirectUri:
     process.env.DISCORD_REDIRECT_URI || `${publicUrl}/api/auth/discord/callback`,
   adminDiscord: process.env.ADMIN_DISCORD || process.env.ADMIN_DISCORD_ID || '',
-  supabaseUrl: normalizeSupabaseUrl(process.env.SUPABASE_URL),
-  supabaseServiceKey: (process.env.SUPABASE_SERVICE_ROLE_KEY || '')
-    .trim()
-    .replace(/^Bearer\s+/i, ''),
+  supabaseUrl: normalizeSupabaseUrl(
+    process.env.SUPABASE_URL || process.env.SUPABASE_PROJECT_URL || '',
+  ),
+  supabaseServiceKey: normalizeHeaderSecret(
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_KEY ||
+      '',
+  ),
   supabaseStateTable: (process.env.SUPABASE_STATE_TABLE || 'znk_state').trim() || 'znk_state',
   desktopDownloadUrl:
     process.env.DESKTOP_DOWNLOAD_URL ||
@@ -152,5 +171,5 @@ export const config = {
   userAgent:
     process.env.VINTED_USER_AGENT ||
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  version: '1.21.0',
+  version: '1.22.0',
 };

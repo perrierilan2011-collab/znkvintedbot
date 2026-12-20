@@ -29,3 +29,21 @@ test('an empty key never sends a malformed authorization header', () => {
   assert.equal(headers.apikey, '');
   assert.equal(headers.authorization, undefined);
 });
+
+test('the retry headers add a bearer token for opaque secret keys', async () => {
+  const { supabaseFallbackHeaders } = await import('../src/persistence.js');
+  const headers = supabaseFallbackHeaders('sb_secret_example');
+  assert.equal(headers.apikey, 'sb_secret_example');
+  assert.equal(headers.authorization, 'Bearer sb_secret_example');
+  const legacy = supabaseFallbackHeaders('eyJhbGciOiJIUzI1NiJ9.example.signature');
+  assert.equal(legacy.authorization, 'Bearer eyJhbGciOiJIUzI1NiJ9.example.signature');
+});
+
+test('supabase env values tolerate quotes, Bearer prefix and missing protocol', async () => {
+  process.env.SUPABASE_URL = '"abc123.supabase.co/rest/v1/"';
+  process.env.SUPABASE_SECRET_KEY = ' "Bearer sb_secret_quoted" ';
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const { config } = await import(`../src/config.js?supabase-alias=${Date.now()}`);
+  assert.equal(config.supabaseUrl, 'https://abc123.supabase.co');
+  assert.equal(config.supabaseServiceKey, 'sb_secret_quoted');
+});

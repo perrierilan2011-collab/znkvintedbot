@@ -72,7 +72,7 @@ npm test      # tests du parseur, des filtres, des comptes et de la persistance
 | `ADMIN_DISCORD` | OAuth | ID Discord et/ou pseudo `@` de l'administrateur, séparés par des virgules. |
 | `ADMIN_DISCORD_ID` | Non | Alias de `ADMIN_DISCORD`. |
 | `SUPABASE_URL` | Non | URL du projet Supabase. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Non | Clé **secret** (`sb_secret_...`) ou ancienne clé `service_role` (jamais exposée au frontend). |
+| `SUPABASE_SERVICE_ROLE_KEY` | Non | Clé **secret** (`sb_secret_...`) ou ancienne clé `service_role` (jamais exposée au frontend). Alias : `SUPABASE_SECRET_KEY`. |
 | `SUPABASE_STATE_TABLE` | Non | Nom de la table d'état, `znk_state` par défaut. |
 | `NODE_ENV` | Non | `production` en ligne. |
 | `SCAN_CONCURRENCY` | Non | Scans simultanés (1 à 5, défaut 2). |
@@ -145,7 +145,7 @@ Chaque carte d'annonce possède un bouton **cœur** pour l'ajouter aux **Favoris
 
 Le bouton **Télécharger l'app** en haut à droite télécharge l'installateur Windows `ZNK-COP-Setup.exe`. L'application de bureau (Electron) s'installe en un clic dans le profil de l'utilisateur, crée un raccourci sur le bureau et dans le menu Démarrer, puis s'ouvre dans sa propre fenêtre avec une barre de titre ZNK COP personnalisée. Elle utilise le même compte Discord et retrouve les recherches, favoris et réglages. Seul l'onglet **Notifications** apparaît dans l'application ; les réglages s'ouvrent avec l'icône curseurs. Le site reste utilisable dans un navigateur classique et sur mobile, sans aucune notification ni onglet Application.
 
-L'icône de l'application Windows, le favicon et les icônes PWA viennent de `logo.png` à la racine. L'interface affiche le nom **ZNK COP** en texte dans la barre de titre, au démarrage, sur l'écran de connexion, dans le menu latéral et dans l'aperçu téléphone, sans image de logo. Après avoir remplacé `logo.png`, régénérez les déclinaisons avec `npm run icons` : la commande recadre le logo, crée les tailles PWA et met à jour `desktop/build/icon.png` utilisé par l'installateur Windows.
+L'icône de l'application Windows, le favicon et les icônes PWA viennent de `logo.png` à la racine. Le logo (couronne + Z stylisé) est aussi affiché dans l'interface : barre de titre, démarrage, écran de connexion, menu latéral et aperçu téléphone. Après avoir remplacé `logo.png`, régénérez les déclinaisons avec `npm run icons` : la commande recadre le logo, crée le logo d'interface `public/logo-mark.png`, les tailles PWA et met à jour `desktop/build/icon.png` utilisé par l'installateur Windows.
 
 L'installateur est publié dans les releases GitHub du dépôt et téléchargé via la route `/telecharger`. Pour le compiler soi-même :
 
@@ -179,11 +179,11 @@ Depuis **Recherches**, le bouton **Télécharger les réglages** télécharge un
 Supabase conserve l'état complet de SQLite dans une seule ligne JSONB. C'est la solution recommandée sur Railway si le volume persistant n'est pas disponible.
 
 1. Créez un projet Supabase.
-2. Ouvrez le **SQL Editor** et exécutez **tout** [`supabase/schema.sql`](supabase/schema.sql), une seule fois. Le script est idempotent : il peut être relancé sans perdre les données et répare aussi une ancienne table incomplète.
-3. Renseignez `SUPABASE_URL` (par exemple `https://xxxx.supabase.co`, sans `/rest/v1`), `SUPABASE_SERVICE_ROLE_KEY` (la clé **secret** `sb_secret_...` ou l'ancienne clé `service_role`, jamais la clé publishable/anon) et éventuellement `SUPABASE_STATE_TABLE`.
-4. Déployez.
+2. Ouvrez le **SQL Editor** et exécutez **tout** [`supabase/schema.sql`](supabase/schema.sql), une seule fois. Le script est idempotent : il peut être relancé sans perdre les données et répare aussi une ancienne table incomplète (table d'état, table de copies, trigger, RLS, droits `service_role`, rechargement PostgREST).
+3. Renseignez `SUPABASE_URL` (par exemple `https://xxxx.supabase.co`, sans `/rest/v1`), `SUPABASE_SERVICE_ROLE_KEY` (la clé **secret** `sb_secret_...` ou l'ancienne clé `service_role`, jamais la clé publishable/anon) et éventuellement `SUPABASE_STATE_TABLE`. Les alias `SUPABASE_SECRET_KEY` et `SUPABASE_SERVICE_KEY` sont aussi acceptés.
+4. Déployez. Après tout changement de clé ou d'URL sur Railway, faites un redéploiement pour que le serveur relise les variables, puis cliquez sur **Réessayer** dans la carte **Sauvegarde Supabase** du panel admin si besoin.
 
-Le script `schema.sql` prépare la table, les permissions et le rechargement de l'API. Il se termine par un résultat visible : `etat`, `lignes`, `derniere_sauvegarde`, `recherches`, `comptes` et `message`. **Il n'y a plus besoin de renvoyer du SQL quand vous ajoutez des recherches** : ZNK COP crée la ligne `id = 1` et la met à jour automatiquement.
+Le script `schema.sql` prépare la table, les permissions et le rechargement de l'API. Il se termine par un résultat visible : `etat`, `lignes`, `derniere_sauvegarde`, `recherches`, `liens`, `comptes`, `annonces`, `favoris`, `notifications_envoyees`, `reglages` et `message`. **Il n'y a plus besoin de renvoyer du SQL quand vous ajoutez des recherches** : ZNK COP crée la ligne `id = 1` et la met à jour automatiquement. Le serveur envoie la clé sur l'en-tête `apikey` et réessaie automatiquement avec `Authorization: Bearer` si Supabase répond 401/403.
 
 Le fichier [`supabase/recovery.sql`](supabase/recovery.sql) sert uniquement à contrôler ou restaurer une sauvegarde existante. Il vérifie le nombre de recherches, comptes, annonces et favoris sauvegardés, liste les recherches et crée une copie de sécurité horodatée.
 

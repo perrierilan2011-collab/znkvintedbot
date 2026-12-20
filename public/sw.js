@@ -1,4 +1,4 @@
-const VERSION = '1.21.0';
+const VERSION = '1.22.0';
 const CACHE = `znk-cop-${VERSION}`;
 const SHELL = [
   '/',
@@ -19,6 +19,7 @@ const SHELL = [
   '/fonts/Montserrat-Bold.ttf',
   '/fonts/Montserrat-ExtraBold.ttf',
   '/fonts/jetbrains-mono-latin.woff2',
+  '/logo-mark.png',
   '/manifest.webmanifest',
   '/icons/favicon-32.png',
   '/icons/icon-192.png',

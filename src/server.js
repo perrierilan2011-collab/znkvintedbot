@@ -897,6 +897,15 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   }
 });
 
+app.post('/api/admin/persistence/retry', requireAdmin, async (req, res) => {
+  try {
+    const result = await persistence.retry();
+    res.json({ result, persistence: persistence.status() });
+  } catch (error) {
+    sendApiError(res, error);
+  }
+});
+
 app.post('/api/admin/scan-all', requireAdmin, (req, res) => {
   try {
     const scheduled = engine.rescheduleAllMonitors();

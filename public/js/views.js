@@ -2097,9 +2097,17 @@ export function renderAdminPage() {
           </div>
           <div class="admin-server-card">
             <span class="admin-server-label">Sauvegarde Supabase</span>
-            <strong>${persistence.configured ? 'Synchronisation active' : 'Stockage local uniquement'}</strong>
+            <strong>${persistence.configured ? (persistence.ready ? 'Synchronisation active' : 'Synchronisation en erreur') : 'Stockage local uniquement'}</strong>
             <span>${persistence.lastSavedAt ? `Dernière sauvegarde ${relativeTime(persistence.lastSavedAt)}` : persistence.restoredAt ? `Restauré ${relativeTime(persistence.restoredAt)}` : 'Aucune sauvegarde distante'}</span>
             ${persistence.lastError ? `<span class="admin-error">${esc(persistence.lastError)}</span>` : ''}
+            ${
+              persistence.configured
+                ? `<div class="admin-server-copy-row">
+                    <span data-i18n-skip>${esc(persistence.table || 'znk_state')}${persistence.keyKind ? ` · ${esc(persistence.keyKind)}` : ''}</span>
+                    <button class="btn btn-quiet btn-sm" type="button" data-action="persistence-retry">${ICON('refresh')}<span>${esc(t('Réessayer'))}</span></button>
+                  </div>`
+                : ''
+            }
           </div>
           <div class="admin-server-card">
             <span class="admin-server-label">Base locale</span>
@@ -2360,7 +2368,7 @@ export function renderApplicationPage() {
         <span class="app-phone-speaker"></span>
         <div class="app-phone-screen">
           <div class="app-phone-top">
-            <span class="wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></span>
+            <span class="wordmark"><span class="brand-mark" aria-hidden="true"><img src="/logo-mark.png" alt="" width="21" height="15" /></span><span>ZNK</span><span class="wordmark-accent">COP</span></span>
             <span class="live-dot"></span>
           </div>
           <div class="app-phone-notification">

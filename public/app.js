@@ -1795,6 +1795,9 @@ async function handleAction(action, element) {
       await loadAdmin();
       toast({ type: 'success', title: 'Panel actualisé' });
       break;
+    case 'persistence-retry':
+      await retryPersistence();
+      break;
     case 'admin-rescan-all':
       await rescanAllMonitors(element);
       break;
@@ -2826,6 +2829,29 @@ async function submitMonitor(event) {
     if (error.code !== 'AUTH_REQUIRED') setFormError(error.message);
   } finally {
     setFormLoading(submit, false);
+  }
+}
+
+async function retryPersistence() {
+  try {
+    const data = await api('/api/admin/persistence/retry', { method: 'POST' });
+    await loadAdmin();
+    const status = data?.persistence;
+    if (status?.ready && !status?.lastError) {
+      toast({ type: 'success', title: 'Connexion Supabase rétablie' });
+    } else {
+      toast({
+        type: 'error',
+        title: 'Connexion Supabase impossible',
+        message: status?.lastError || 'Vérifiez SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY.',
+      });
+    }
+  } catch (error) {
+    toast({
+      type: 'error',
+      title: 'Connexion Supabase impossible',
+      message: error.message || '',
+    });
   }
 }
 

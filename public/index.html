@@ -18,8 +18,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ZNK COP" />
-    <script src="/js/theme-init.js?v=1.21.0"></script>
-    <link rel="stylesheet" href="/styles.css?v=1.21.0" />
+    <script src="/js/theme-init.js?v=1.22.0"></script>
+    <link rel="stylesheet" href="/styles.css?v=1.22.0" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Aller au contenu</a>
@@ -28,6 +28,7 @@
 
     <div class="desktop-titlebar" id="desktop-titlebar">
       <div class="desktop-titlebar-brand" aria-hidden="true">
+        <img class="desktop-titlebar-mark" src="/logo-mark.png" alt="" width="20" height="14" />
         <span class="desktop-titlebar-name">ZNK <em>COP</em></span>
         <span class="desktop-titlebar-divider"></span>
         <span class="desktop-titlebar-caption">Centre d'opérations Vinted</span>
@@ -125,7 +126,7 @@
     <div class="boot-screen" id="boot-screen" aria-live="polite">
       <div class="boot-inner">
         <div class="boot-brand">
-          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="brand-mark" aria-hidden="true"><img src="/logo-mark.png" alt="" width="39" height="28" /></span>
           <span class="boot-wordmark wordmark"><span>ZNK</span><span class="wordmark-accent">COP</span></span>
         </div>
         <div class="boot-line"><span></span></div>
@@ -138,7 +139,7 @@
         <div class="auth-panel">
           <div class="auth-top">
             <div class="auth-wordmark wordmark">
-              <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="brand-mark" aria-hidden="true"><img src="/logo-mark.png" alt="" width="39" height="28" /></span>
               <span>ZNK</span><span class="wordmark-accent">COP</span>
             </div>
             <button class="icon-btn auth-theme-toggle" type="button" data-theme-toggle aria-label="Activer le thème clair" title="Activer le thème clair">
@@ -255,7 +256,7 @@
       <aside class="sidebar" id="sidebar" aria-label="Navigation ZNK COP">
         <div class="sidebar-head">
           <a class="wordmark sidebar-wordmark" href="/" data-nav="overview" aria-label="ZNK COP — vue d'ensemble">
-            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="brand-mark" aria-hidden="true"><img src="/logo-mark.png" alt="" width="39" height="28" /></span>
             <span>ZNK</span><span class="wordmark-accent">COP</span>
           </a>
           <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Fermer le menu">
@@ -333,7 +334,7 @@
             </button>
           </div>
           <div class="sidebar-version">
-            <span>ZNK COP <span id="app-version">v1.21.0</span></span>
+            <span>ZNK COP <span id="app-version">v1.22.0</span></span>
             <span class="sidebar-version-links">
               <button class="footer-link" type="button" data-action="open-cookie-settings">Cookies</button>
               <a href="https://www.vinted.fr" target="_blank" rel="noopener noreferrer">Vinted ↗</a>
@@ -864,6 +865,6 @@
 
     <input type="file" id="import-monitors-file" accept="application/json,.json" aria-label="Importer" hidden />
 
-    <script type="module" src="/app.js?v=1.21.0"></script>
+    <script type="module" src="/app.js?v=1.22.0"></script>
   </body>
 </html>
