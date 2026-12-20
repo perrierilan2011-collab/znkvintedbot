@@ -12,6 +12,7 @@ import {
   notificationMatchesItem,
 } from '../public/js/notification-prefs.js';
 import { buildPushPayload } from '../src/push.js';
+import { toPublicItem } from '../src/engine.js';
 
 function makeDirectory(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -151,6 +152,47 @@ test('push payload opens Vinted or the dashboard and keeps the image setting', (
   const testPayload = buildPushPayload(prefs, null, { test: true });
   assert.equal(testPayload.url, '/notifications');
   assert.equal(testPayload.test, true);
+});
+
+test('live item payloads from inserted rows keep image and price for push notifications', () => {
+  const live = toPublicItem({
+    id: 77,
+    vintedId: '987654',
+    title: 'Nike Vomero 5',
+    brand: 'Nike',
+    size: '42,5',
+    condition: 'Très bon état',
+    priceCents: 4500,
+    totalPriceCents: 5400,
+    currency: 'EUR',
+    imageUrl: 'https://images1.vinted.net/live.webp?s=abc',
+    url: 'https://www.vinted.fr/items/987654-nike-vomero-5',
+    domain: 'www.vinted.fr',
+    favouriteCount: 2,
+    monitorId: 'monitor-1',
+    discoveredAt: new Date().toISOString(),
+    notificationStatus: 'queued',
+    monitor_name: 'Nike 42',
+    monitor_domain: 'www.vinted.fr',
+    monitor_is_public: false,
+  });
+  const prefs = normalizeNotificationPrefs({
+    ...DEFAULT_NOTIFICATION_PREFS,
+    language: 'fr',
+    showImage: true,
+    showPrice: true,
+    showBrand: true,
+    showMonitor: true,
+    minPrice: 30,
+    maxPrice: 60,
+  });
+
+  assert.equal(notificationMatchesItem(prefs, live), true);
+  const payload = buildPushPayload(prefs, live);
+  assert.equal(payload.image, 'https://images1.vinted.net/live.webp?s=abc');
+  assert.match(payload.body, /45,00\s€/);
+  assert.match(payload.body, /Nike Vomero 5/);
+  assert.equal(payload.monitorName, 'Nike 42');
 });
 
 test('the PWA exposes installable icons, a manifest and push handlers', () => {

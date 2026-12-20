@@ -269,32 +269,43 @@ export function toPublicMonitor(monitor, engine = null) {
 }
 
 export function toPublicItem(row) {
+  const vintedId = row.vinted_id ?? row.vintedId ?? null;
+  const priceCents = row.price_cents ?? row.priceCents ?? null;
+  const totalPriceCents = row.total_price_cents ?? row.totalPriceCents ?? null;
+  const imageUrl = row.image_url ?? row.imageUrl ?? null;
+  const favouriteCount = row.favourite_count ?? row.favouriteCount ?? null;
+  const discoveredAt = row.discovered_at ?? row.discoveredAt ?? null;
+  const postedAt = row.posted_at ?? row.postedAt ?? null;
+  const postedAgeMinutes = row.posted_age_minutes ?? row.postedAgeMinutes;
+  const isBaseline = Boolean(row.is_baseline ?? row.isBaseline);
+  const notificationStatus = row.notification_status ?? row.notificationStatus ?? 'none';
+  const domain = row.domain ?? row.monitor_domain ?? row.monitor?.domain ?? null;
   return {
     id: row.id,
-    vintedId: row.vinted_id,
+    vintedId,
     title: row.title,
     brand: row.brand,
     size: row.size,
     condition: row.condition,
     category: row.category || null,
     color: row.color || null,
-    priceCents: row.price_cents,
-    totalPriceCents: row.total_price_cents,
-    currency: row.currency,
-    imageUrl: row.image_url,
+    priceCents,
+    totalPriceCents,
+    currency: row.currency || 'EUR',
+    imageUrl,
     url: row.url,
-    domain: row.domain,
-    favouriteCount: row.favourite_count,
-    discoveredAt: row.discovered_at,
-    postedAt: row.posted_at || null,
-    postedAgeMinutes: Number.isFinite(row.posted_age_minutes) ? row.posted_age_minutes : null,
-    isBaseline: Boolean(row.is_baseline),
-    notificationStatus: row.notification_status,
-    isNew: !row.is_baseline && Date.now() - new Date(row.discovered_at).getTime() < TWENTY_FOUR_HOURS,
+    domain,
+    favouriteCount,
+    discoveredAt,
+    postedAt,
+    postedAgeMinutes: Number.isFinite(postedAgeMinutes) ? postedAgeMinutes : null,
+    isBaseline,
+    notificationStatus,
+    isNew: !isBaseline && Boolean(discoveredAt) && Date.now() - new Date(discoveredAt).getTime() < TWENTY_FOUR_HOURS,
     monitor: {
       id: row.monitor_id ?? row.monitorId ?? null,
       name: row.monitor_name || row.monitor?.name || 'Recherche',
-      domain: row.monitor_domain || row.domain,
+      domain: row.monitor_domain || row.monitor?.domain || domain,
       isPublic: Boolean(row.monitor_is_public ?? row.monitor?.isPublic),
     },
   };
